@@ -45,6 +45,8 @@ const RANGE := 45.0
 ## cells count as this many steps further, so that any real way wins.
 const FALLBACK_CELLS := 4
 const FALLBACK_STEPS := 10000
+## The height of a cell over a void (LevelGenerator.Layout.abyss): lower than anyone steps down to.
+const VOID := -1000000.0
 
 
 ## The field of one group of players for one class of body.
@@ -158,6 +160,8 @@ class Field:
 		var heights := _level.heights
 		var vault := _level.vault
 		var vaulted := not vault.is_empty()
+		var abyss := _level.layout.abyss
+		var holed := abyss > -INF
 		for x in SwarmNav.SIZE:
 			var fx := (_ox + x) * SwarmNav.FINE
 			if fx < 0 or fx + 1 >= side:
@@ -165,6 +169,10 @@ class Field:
 				continue
 			var k := row + fx
 			_height[out + x] = maxf(maxf(heights[k], heights[k + 1]), maxf(heights[k + side], heights[k + side + 1]))
+			# A cell with any of the void in it is no way anywhere.
+			if holed and minf(minf(heights[k], heights[k + 1]), minf(heights[k + side], heights[k + side + 1])) < abyss:
+				_height[out + x] = SwarmNav.VOID
+				continue
 			# Where the ground meets the vault nobody goes, however high they climb.
 			if vaulted and minf(minf(vault[k] - heights[k], vault[k + 1] - heights[k + 1]),
 					minf(vault[k + side] - heights[k + side], vault[k + side + 1] - heights[k + side + 1])) < Level.PASSAGE:
@@ -174,6 +182,7 @@ class Field:
 	func _widen_row() -> void:
 		var z := _row
 		var s := SwarmNav.SIZE
+		var holed := _level.layout.has_abyss()
 		for x in s:
 			var k := z * s + x
 			var h := _height[k]
@@ -185,6 +194,11 @@ class Field:
 				h = maxf(h, _height[k - s])
 			if z < s - 1:
 				h = maxf(h, _height[k + s])
+			# And it keeps off the edge of a void.
+			if holed and (_height[k] == SwarmNav.VOID or (x > 0 and _height[k - 1] == SwarmNav.VOID) \
+					or (x < s - 1 and _height[k + 1] == SwarmNav.VOID) or (z > 0 and _height[k - s] == SwarmNav.VOID) \
+					or (z < s - 1 and _height[k + s] == SwarmNav.VOID)):
+				h = SwarmNav.VOID
 			_wide[k] = h
 
 	## The goal cells: those round each player that are level with their feet, else the player's own.
@@ -200,6 +214,9 @@ class Field:
 			if gx < 0 or gz < 0 or gx >= s or gz >= s:
 				continue
 			var floor_y := _level.height_at(p.x, p.z)
+			# One in the air over a void: the ground level with their feet, if there is any round them.
+			if floor_y < _level.layout.abyss:
+				floor_y = p.y
 			var found := false
 			for dz in range(-around, around + 1):
 				for dx in range(-around, around + 1):
@@ -212,7 +229,7 @@ class Field:
 						_steps[k] = maxi(absi(dx), absi(dz))
 						found = true
 			var own := gz * s + gx
-			if not found and _steps[own] < 0:
+			if not found and _steps[own] < 0 and _height[own] != SwarmNav.VOID:
 				_steps[own] = 0
 		# The search needs the seeds in order of their steps.
 		for d in around + 1:
@@ -241,7 +258,7 @@ class Field:
 						if maxi(absi(dx), absi(dz)) != d or x < 0 or z < 0 or x >= s or z >= s:
 							continue
 						var k := z * s + x
-						if _steps[k] < 0 and _height[k] < floor_y - 0.35:
+						if _steps[k] < 0 and _height[k] < floor_y - 0.35 and _height[k] != SwarmNav.VOID:
 							_steps[k] = SwarmNav.FALLBACK_STEPS + d
 							_queue[_tail] = k
 							_tail += 1
@@ -437,6 +454,7 @@ func _probe(p: Vector3, flat: Vector2, dist: float, rise: float) -> bool:
 	var heights := level.heights
 	var vault := level.vault
 	var vaulted := not vault.is_empty()
+	var abyss := level.layout.abyss
 	var side := level._hsize
 	var x := (p.x + level.outer_half) / Level.HCELL
 	var z := (p.z + level.outer_half) / Level.HCELL
@@ -449,7 +467,7 @@ func _probe(p: Vector3, flat: Vector2, dist: float, rise: float) -> bool:
 		var k2 := int(z) * side + int(x)
 		var h := heights[k2]
 		# The rock of a vault is a wall however high the body climbs.
-		if h - y > rise or (vaulted and vault[k2] - h < Level.PASSAGE):
+		if h - y > rise or h < abyss or (vaulted and vault[k2] - h < Level.PASSAGE):
 			return true
 		y = h
 	return false

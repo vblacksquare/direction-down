@@ -10,7 +10,8 @@ extends Node
 
 ## Planet id -> [seed, the stage it is built as]. --mood=ID shows one of its moods (PlanetMoodDef).
 const PLANETS := {"planet1": [7, 1], "ashen_coast": [11, 2], "native_city": [5, 3],
-	"hollow": [20, 2], "salt_waste": [21, 2], "frozen_reach": [22, 2], "storm_roost": [23, 2], "great_roots": [24, 2], "warm_mire": [25, 2], "barren_fields": [26, 2]}
+	"hollow": [20, 2], "salt_waste": [21, 2], "frozen_reach": [22, 2], "storm_roost": [23, 2], "great_roots": [24, 2], "warm_mire": [25, 2], "barren_fields": [26, 2],
+	"threshold": [27, 4]}
 ## Points a player could stand on: [name, x, z, looked at x, looked at z, pitch (degrees)].
 const VIEWS := {"planet1": [
 	["spawn_north", 0, 0, -5, -55, -6], ["spawn_east", 0, 0, 80, 10, -6], ["spawn_south", 0, 0, -10, 80, -6],
@@ -59,6 +60,14 @@ const VIEWS := {"planet1": [
 	["spawn_west", 0, 0, -60, 0, -6], ["tree", -6, -52, -6, -130, -2], ["elevator", 56, 8, 136, -8, -2],
 	["ancients", -12, 76, 14, 132, -3], ["harvester", -159, 28, -130, 10, 2], ["gully", -92, -82, -150, -54, -14],
 	["terraces", -104, 109, -146, 160, -2], ["road", 66, 45, 150, 45, -6], ["farms", -36, 14, -90, -12, -4],
+], "threshold": [
+	["dock_north", 0, 150, 0, 90, -4], ["dock_south", 0, 150, 0, 210, -4], ["anchor", 0, -92, 0, -150, -2],
+	["hole_dock", 0, 150, 0, 90, 8], ["hole_anchor", 0, -105, 0, -165, 10], ["hole_east", 77, 14, 160, 6, 2],
+	["hole_west", -112, -5, -190, -16, 2], ["hole_down", -25, 156, -90, 140, -46], ["hole_up", 0, -60, 0, -120, 30],
+	# The station (seed 27 sets the ring on the +x side of the way).
+	["dock_east", 4, 150, 80, 140, -2], ["dock_west", -4, 150, -80, 140, -2], ["fork", 2, 104, 0, 40, -4],
+	["ring", 68, 58, 73, 10, -5], ["hall", -40, 68, -62, 40, -3], ["colonnade", -52, 32, -52, -10, -2],
+	["yard", 4, -56, 0, -100, 1], ["crossing", 14, 30, -50, 26, -6], ["anchor_back", 0, -146, 0, -60, 1],
 ]}
 ## Views from the air: [name, x, metres above the ground there, z, looked at x, metres above the ground there, z].
 const WIDE := {"planet1": [
@@ -88,6 +97,9 @@ const WIDE := {"planet1": [
 ], "barren_fields": [
 	["wide_spawn", 55, 34, 70, -15, 0, -30], ["wide_north", -120, 48, -30, -20, 0, -160],
 	["wide_east", 50, 52, 120, 160, 0, -20],
+], "threshold": [
+	["wide_station", 150, 200, 210, -10, 132, 0], ["wide_hole", 0, 30, -62, 0, 148, -200],
+	["wide_under", 170, 112, 40, 20, 134, 20],
 ]}
 ## The times of the run at which each weather is shot: far enough apart that the ground changes at once, early
 ## enough that the sea is still out.

@@ -57,8 +57,11 @@ func _run() -> void:
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-## Leaves only these planets and the first one, the only green one, on the story.
+## Leaves only these planets and the first one, the only green one, on the story, and no planet where the journey ends:
+## round follows round here; the end of the story is in chapter_end.gd and chapter_end_net.gd.
 func _only(ids: String) -> void:
+	for id in Journey.ends():
+		Content.planets.erase(id)
 	for def: PlanetDef in Content.planets.values():
 		def.green = false
 		if not def.id in ids.split(","):

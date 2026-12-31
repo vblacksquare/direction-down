@@ -97,7 +97,8 @@ static func shadow(c: Control) -> void:
 
 ## What tells the variations of one ability apart (_varied_icon): muted, for our light is.
 const STAR_WASHES: Array[Color] = [Color("#7f6bd6"), Color("#c9596b"), Color("#4fa79a"), Color("#c99a4e"), Color("#5b86d0")]
-const STAR_SIGN := """<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="M16 1 L19.4 12.6 L31 16 L19.4 19.4 L16 31 L12.6 19.4 L1 16 L12.6 12.6 Z" fill="%s" stroke="#14101f" stroke-width="2"/></svg>"""
+const STAR_SIGN := """<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">""" \
+	+ """<path d="M16 1 L19.4 12.6 L31 16 L19.4 19.4 L16 31 L12.6 19.4 L1 16 L12.6 12.6 Z" fill="%s" stroke="#14101f" stroke-width="2"/></svg>"""
 
 
 ## A label in the display face. Set the text with .to_upper().

@@ -164,7 +164,9 @@ func _check_run() -> void:
 	_world.journey.depart(false)
 	_fly()
 	await _play(5)
-	_check("the story goes on to a planet that is there", [_world.stages.info.stage, _world.stages.info.planet], [1, ""])
+	# The only planet left to draw, and then where the journey ends.
+	_check("the story goes on to a planet that is there", [_world.stages.info.stage, _world.stages.info.planet],
+		[1, "threshold"])
 	await _play(120)
 	_world.finish_run(false)
 	_check("... and ends with a summary", _world.run_summary.players.size(), 2)

@@ -33,13 +33,6 @@ pids+=($!)
 "$godot" --headless --path "$root" -- --server --no-lobby --port=$port --mods-dir="$work/server_mods" \
 	--mods-cfg="$work/server_mods.cfg" --config="$work/server.cfg" >"$work/server.log" 2>&1 &
 pids+=($!)
-sleep 2
-
-# The one a player starts with "Play": it knows the mod's release from its own mods.cfg.
-printf '[sources]\n\nexample_shock="test/shock@v1.0.0"\n' > "$work/host_mods.cfg"
-"$godot" --headless --path "$root" -- --server --local --no-lobby --port=$((port + 1)) --mods-dir="$work/server_mods" \
-	--mods-cfg="$work/host_mods.cfg" >"$work/host.log" 2>&1 &
-pids+=($!)
 
 client() { # client <mods dir> <api url> <log> [port]
 	"$godot" --headless --path "$root" -- --connect=127.0.0.1:${4:-$port} --bot --name=Tester \
@@ -53,7 +46,16 @@ fail() {
 	exit 1
 }
 
+listening() { # listening <log>: waits for the server that writes it
+	for _ in $(seq 300); do
+		grep -q "\[server\] listening on" "$1" && return
+		sleep 0.2
+	done
+	fail "the server did not start"
+}
+
 # Download failure: nothing installed, not joined.
+listening "$work/server.log"
 client "$work/broken_mods" "http://127.0.0.1:$http/nowhere" "$work/broken.log" && fail "failed download must exit non-zero"
 grep -q "download failed" "$work/broken.log" || fail "no download error"
 [ -z "$(ls -A "$work/broken_mods")" ] || fail "files left after a failed download"
@@ -72,6 +74,12 @@ grep -q "joined as Tester" "$work/server.log" || fail "server did not accept the
 grep -q "\[report\] client Tester" "$work/client.log" || fail "client did not play"
 
 # The host's mod, by the release the host has it from.
+# The one a player starts with "Play": it knows the mod's release from its own mods.cfg.
+printf '[sources]\n\nexample_shock="test/shock@v1.0.0"\n' > "$work/host_mods.cfg"
+"$godot" --headless --path "$root" -- --server --local --no-lobby --port=$((port + 1)) --mods-dir="$work/server_mods" \
+	--mods-cfg="$work/host_mods.cfg" >"$work/host.log" 2>&1 &
+pids+=($!)  # only now: it exits when nobody has joined for 30 s
+listening "$work/host.log"
 rm -f "$work/client_mods.cfg"
 client "$work/friend_mods" "http://127.0.0.1:$http" "$work/friend.log" $((port + 1)) || true
 for _ in $(seq 20); do

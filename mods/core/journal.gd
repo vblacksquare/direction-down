@@ -82,6 +82,13 @@ func _records() -> void:
 	_record("stone_left", stone)
 	_record("return", "won")
 	_record("stone_last", stone)
+	# The end of the chapter.
+	var at_threshold := {"needs": {"planets": ["threshold"]}}
+	_record("station", "planet:threshold", at_threshold)
+	_record("guard_plate", "seen:threshold_holder", at_threshold)
+	_record("dock_report", "boss:threshold_holder", at_threshold)
+	_record("carried_out", "left:threshold", at_threshold)
+	_record("on_watch", "held:threshold", at_threshold)
 
 
 func _place(id: String, found_by: String, extra: Dictionary = {}) -> void:

@@ -120,6 +120,7 @@ func setup_server(p_world: World) -> void:
 	Hooks.on("camp.cleared", _on_camp, 1000)
 	Hooks.on("planet.cleared", _on_planet, 1000)
 	Hooks.on("evacuation.vote", _on_vote, 1000)
+	Hooks.on("evacuation.hold", _on_hold, 1000)
 
 
 ## A player says something, with `team_only` to their own team alone. False if it goes nowhere.
@@ -275,6 +276,11 @@ func _on_camp(ctx: Dictionary) -> void:
 func _on_planet(ctx: Dictionary) -> void:
 	if ctx.world == world:
 		system("CHAT_PLANET_CLEARED", [world.journey.cleared])
+
+
+func _on_hold(ctx: Dictionary) -> void:
+	if ctx.world == world:
+		system("CHAT_HOLD_TAKEN" if ctx.holding else "CHAT_HOLD_LEFT", [_name_of(ctx.player)])
 
 
 ## A vote is a key held down by one player: it is told a few times, then not.

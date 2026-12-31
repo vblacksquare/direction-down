@@ -2040,6 +2040,25 @@ func lie(def_id: String, anim_name: String, at: Vector3, yaw: float) -> EnemyCas
 	return null
 
 
+## A body that is no enemy and stays: `anim_name` once from `since` seconds into it, then its end (World.lay_body).
+## Null until the type's animation is loaded.
+func lay_body(def_id: String, anim_name: String, at: Vector3, yaw: float, since: float,
+		size: float) -> EnemyCasts.Figure:
+	var figure := lie(def_id, anim_name, at, yaw)
+	if figure:
+		if size > 0.0:
+			figure.size = size
+		figure.dormant = false
+		figure.corpse = true
+		# It neither burns nor makes way for the next dead.
+		figure.kept = true
+		figure.burn_from = INF
+		# With its strike's time for a windup, a clip that has one is played as it is written too.
+		var strike := float(_anims[figure.type].socket_of(anim_name).get("time", 0.0))
+		figure.cast = EnemyCasts.make(anim_name, strike, 0.0, since)
+	return figure
+
+
 ## The arriving figure nearest to `at` (null: every one) is the enemy in `slot`.
 func land(slot: int, at: Variant = null) -> void:
 	var nearest: EnemyCasts.Figure

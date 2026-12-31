@@ -123,6 +123,8 @@ static func new_state() -> Dictionary:
 		"run_time": 0.0,
 		# Crouched on the ground this frame (see crouching()): the others' clients draw it, weapons stay quiet.
 		"crouching": false,
+		# It holds a place of the finale (Evacuation): the keys do nothing to it.
+		"holding": false,
 		# The share of its speed a drawn weapon leaves (Abilities.move_mult). Set before every step, so never sent.
 		"aim_mult": 1.0,
 		# The share of its speed the ground leaves (Level.ground_mult: water of a tide). Set before every step as well.
@@ -149,7 +151,7 @@ static func new_state() -> Dictionary:
 const _REPLICATED := ["grounded", "air_jumps", "coyote_time", "jump_buffer", "stun_time", "slow_mult",
 	"slow_time", "burst_time", "burst_vel", "burst_hover", "burst_wait", "invuln_time", "cap_speed", "cap_time",
 	"slide_vel", "slide_push", "slide_rest", "slide_time", "hop_time", "carry", "crouching", "combo", "run_time",
-	"grip", "on_back", "back_ride", "ride"]
+	"grip", "on_back", "back_ride", "ride", "holding"]
 
 
 ## The names of everything replicated: the game's, then what mods added (ModApi.motor_state), by name, so the order the
@@ -242,7 +244,7 @@ static func jump_velocity(stats: Dictionary) -> float:
 ## A body that flies never does.
 static func crouching(state: Dictionary, frame: Array, stats: Dictionary = {}) -> bool:
 	return int(frame[5]) & NetConst.BTN_CROUCH != 0 and not flies(stats) and bool(state.get("grounded", false)) \
-		and float(state["stun_time"]) <= 0.0 and float(state["burst_time"]) <= 0.0
+		and not state.get("holding", false) and float(state["stun_time"]) <= 0.0 and float(state["burst_time"]) <= 0.0
 
 
 static func flies(stats: Dictionary) -> bool:
@@ -282,7 +284,9 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	# Mods take part with the same arguments: they run on the server and in the owning client's prediction alike. A dead
 	# body only falls.
 	var hooked: bool = body.get("alive") != false
-	if hooked and Hooks.has_handlers("move.before"):
+	# Who holds a place stands as if stunned, and nothing of a mod's moves them either.
+	var held: bool = hooked and state.get("holding", false)
+	if hooked and not held and Hooks.has_handlers("move.before"):
 		var ctx := {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta, "cancel": false,
 			"time": state.get("time", 0.0)}
 		if Hooks.emit("move.before", ctx).cancel:
@@ -292,7 +296,8 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	var buttons := int(frame[5])
 	var yaw := float(frame[3])
 	var move := Vector2(float(frame[1]), float(frame[2])).limit_length(1.0)
-	if float(state["stun_time"]) > 0.0:
+	var stunned := float(state["stun_time"]) > 0.0 or held
+	if stunned:
 		move = Vector2.ZERO
 		buttons = 0
 		state["burst_time"] = 0.0
@@ -302,7 +307,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	var aim := Vector2(wish.x, wish.z)
 	var grounded: bool = state.get("grounded", false)
 	# A stunned or dead body falls like any other.
-	var flying := flies(stats) and hooked and float(state["stun_time"]) <= 0.0
+	var flying := flies(stats) and hooked and not stunned
 	var crouch := buttons & NetConst.BTN_CROUCH != 0 and not flies(stats)
 	var speed := float(stats.get("move_speed", 5.0)) * (1.0 + float(stats.get("move_speed_pct", 0.0)) / 100.0) \
 		* Dials.of("player_speed")
@@ -311,7 +316,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 	var walk := speed
 	var run_delay := tuned(stats, "auto_run_delay")
 	var on_the_move := float(state["run_time"]) + (delta if aim != Vector2.ZERO else -delta * AUTO_RUN_FORGET)
-	state["run_time"] = clampf(on_the_move, 0.0, run_delay) if float(state["stun_time"]) <= 0.0 else 0.0
+	state["run_time"] = clampf(on_the_move, 0.0, run_delay) if not stunned else 0.0
 	var running := buttons & NetConst.BTN_SPRINT != 0 or float(state["run_time"]) >= run_delay
 	if running and not (crouch and grounded) and float(stats.get("sprint", 0.0)) > 0.0:
 		speed *= tuned(stats, "sprint_mult") * (1.0 + float(stats.get("sprint_pct", 0.0)) / 100.0)
@@ -348,7 +353,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		state["carry"] = not bursting
 		slide = Vector3.ZERO
 	# On the ground a stun stops the body at once, and a weapon swing holds it to a walk.
-	if grounded and (float(state["stun_time"]) > 0.0 or float(state["cap_time"]) > 0.0):
+	if held or (grounded and (stunned or float(state["cap_time"]) > 0.0)):
 		state["carry"] = false
 	var v := body.velocity
 	var horizontal := Vector2(v.x, v.z)
@@ -409,7 +414,7 @@ static func step(body: CharacterBody3D, frame: Array, stats: Dictionary, state: 
 		going = going * share if bursting else going.limit_length(FOG_MAX_SPEED * share)
 		v.x = going.x
 		v.z = going.y
-	if hooked and Hooks.has_handlers("move.velocity"):
+	if hooked and not held and Hooks.has_handlers("move.velocity"):
 		v = Hooks.emit("move.velocity", {"body": body, "frame": frame, "stats": stats, "motor": state, "delta": delta,
 			"velocity": v, "time": state.get("time", 0.0)}).velocity
 	var fall := -v.y

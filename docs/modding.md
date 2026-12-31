@@ -1549,6 +1549,13 @@ func _pop(world: World, death: Dictionary) -> bool:
 
 For an enemy of the game: `Content.enemies["spider"].death = "none"`, also from a `client` mod.
 
+**A body that stays** (since API 1.35). `world.lay_body(def_id, clip, at, yaw, since = 0.0, size = 0.0)`, on a client,
+lays the model of an enemy type where you say as a body of no enemy: it plays `clip` once and holds its end, neither
+burns nor is pushed out by the other dead, and goes with the level. `size` is times its model, 0 for the definition's own:
+a death view passes its `death.scale`, so that a boss that died bigger lies bigger. Move it by the `at` and `yaw` of what
+it returns; `world.body_lies(body)` says whether it is still there. Null means the model is not loaded yet: ask again on
+a later frame. Let the `death_view` that lays it return true: the ordinary body is not drawn then.
+
 ### Who lives where
 
 Each planet has its own creatures. `"fauna"` of a planet names them with their weights, as `"weather"` names its
@@ -2629,6 +2636,7 @@ api.planet({"id": "ice", "ambient_life": ["snail", "ash"]})
 | `places` | As for a sound of the place: how many there are follows how much of these there is around |
 | `weather`, `not_weather`, `planets`, `min_difficulty`, `max_difficulty` | As for a sound of the place |
 | `speed`, `flee` | Metres a second (drift: how hard the wind takes it); how near a body frightens a crawler or a flyer |
+| `way` | Drift: the `Vector3` the flakes are carried along, about 1 long (since API 1.35; default `Vector3(0.8, -0.32, 0.45)`) |
 | `hop`, `height`, `rise` | Crawler: height of a hop; flyer, swarm, flock, drift: `Vector2` of height above the ground; swarm: how far a mote floats up before starting again |
 | `fades` | -1 to 1: how much of it is gone once the planet is spent; below 0 that much is missing at first |
 
@@ -4029,6 +4037,11 @@ player dodges does not fling him. A hook sees and may change it as `tags.knock` 
 
 - `"current": 1.8, "current_radius": 22.0` on an attack: while it is under way, whoever stands that near its first point
   is carried towards it, m/s. The server moves them and the client predicts it (`world.current_at(feet)`).
+- A current's telegraph may shelter and lift (since API 1.35), set in `aim` so that the client predicts the same.
+  `t.lee`, boxes `[centre, size, yaw]`: whoever stands up to `EnemyAttacks.LEE_REACH` (9 m) behind one of them, down the
+  current, is not carried. `t.aloft`, `[height, times]`: whoever is higher than that above the first point is carried
+  that many times as hard. `t.within`, `[middle, radius]`: nobody farther than that from the middle is carried.
+  `t.current_kind`, a name: the currents of one kind do not add up, the strongest counts.
 - A telegraph's `safe`, `[[position, radius], ...]`, are circles the blow passes by: they are cut out of the red and
   ringed in a warm colour. A shape of your own sets them in `aim` (`t.safe = [...]`).
 - `"strike_view": func(world, telegraph)`: what the clients see at the moment the blow lands. It is called once: by the
@@ -4201,6 +4214,20 @@ The run is won if anybody is saved. Its numbers (`src/server/evacuation.gd`, cha
 | `poison`, `poison_every` | `void_poison`, 10 | The effect, and the seconds between its stacks |
 | `rush` | 1.6 | 1: the fog comes evenly; more: fast at first, slower near the zone |
 | `burn` | 5 | Seconds the sector burns after the shot, until the run ends |
+| `at` | `"boss"` | Since API 1.35. Where the zone opens: at the boss point, or `"landing"`, where the party came down. With `landing` the void fog starts some 70 m beyond the boss point, so that it follows whoever runs from there |
+| `leaves` | `false` | Since API 1.35. `true`: the countdown starts by itself as the zone opens (`evacuation.leave` is told with `player` `{"kind": "none"}`, and may refuse it: the zone then waits for a player) |
+| `end` | `"fire"` | Since API 1.35. What becomes of those who stay behind: `"fire"`, the ship burns the sector, or `"swallowed"`, there is no sight, no gun and no fire: the ship only comes for the party, and whoever is neither aboard nor holding at the end dies. No fog closes in either: the ground past the front goes black, cracks and lifts off towards where the planet's sun stands, and the sky stays clear |
+| `hold_radius` | 0 | Since API 1.35. Above 0: within this many metres of the boss point a living player may take the boss's place by holding "interact" for a second and a half, and let go of it the same way. Who holds it cannot walk or fight, and `move.before` and `move.velocity` are not run for them; nothing hurts them (the fog, and the void too: who took the place in the air over it is set down at the boss point and pays nothing); they count as much as those aboard, and everybody is told who it is. A death lets go of the place (a command's, a mod's, also one undone at once). Who loses the connection holds it still: while somebody holds, the run is not lost by nobody being alive, the countdown runs on (and is cut short, with nobody to wait for). The run is won if anybody left or anybody stayed |
+| `hold_ready_time` | 10 | Since API 1.35. `ready_time` while somebody holds the boss point: the choice ends the run for them, and there is time to take it back |
+| `title` | `""` | Since API 1.35. With `end` `"swallowed"`, a translation key: what the HUD calls the countdown |
+
+With `"at": "landing", "leaves": true, "end": "swallowed", "hold_radius": 6.0` together the way back is a long one, its
+countdown starts by itself, and somebody may stay. `World.evacuation_state()` says `at`, `end`,
+`hold_at`, `hold_radius`, `holding` (peer ids), `holders` (their names, also of one who has left the game) and `span` (the whole countdown in seconds) as well. Who holds is in
+their movement state too (`motor.holding`). The hook `evacuation.hold` (`world, player, holding`) says when a place is
+taken or let go, and the client hook `evacuation.view` (`world, state, time_left, share`), every frame of an evacuation,
+how far the way off has gone: `share` grows to 0.8 with the countdown and to 1 as the ship leaves. Draw what falls
+apart by it.
 
 To stage an
 ending of your own, cancel it and call `world.finish_run(true)` when it is over:
@@ -4227,7 +4254,7 @@ position is put on the ground. Options, all optional:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `finale` | `""` | What the death leads to: `""` nothing but the reward (gold, `drops`), `"victory"`, `"evacuation"` (its landing zone is at the boss point) or a word of your own for `finale.start` |
+| `finale` | `""` | What the death leads to: `""` nothing but the reward (gold, `drops`), `"victory"`, `"evacuation"` (its landing zone is at the boss point unless its rules say otherwise) or a word of your own for `finale.start` |
 | `health_mult` | 1 | Times the health the definition and the difficulty give |
 | `count_players` | `true` | `health_per_player` counts the players of the run; `false`: as for one; a number: as for that many |
 | `music` | the boss's | A music track; `""` leaves the music as it is |
@@ -4495,6 +4522,7 @@ console's stay. A value outside the limits is kept within them.
 | `evacuation_height` | 12 | 1-200 | Metres above or below the zone's ground that still count as in it |
 | `evacuation_time` | 180 | 1-3600 | Seconds of the countdown |
 | `evacuation_ready_time` | 3 | 0-3600 | ... how many are left once every living player is in the zone; as many as `evacuation_time` or more: never cut short (since API 1.20) |
+| `evacuation_hold_ready_time` | 10 | 0-3600 | ... the same with somebody holding the boss point (rule `hold_radius`; since API 1.35) |
 | `evacuation_poison_time` | 60 | 0-3600 | ... how many of the last ones the void fog poisons |
 | `evacuation_poison_every` | 10 | 0.5-600 | Seconds between two stacks of the poison |
 | `evacuation_rush` | 1.6 | 0.1-10 | How the fog comes: 1 evenly, above 1 fast at first |
@@ -4520,6 +4548,7 @@ In the console: `rules`, `rule revive_time 2`, `rule revive_time reset`; `reset`
 A match is played by a mode. The lobby shows the chosen one as a card with a picture, which opens a page with two tabs,
 the story's chapters and the trials, and a card for every mode; the host chooses (a dedicated server: `"mode"` in `settings` of its config file, or `--mode=<id>`). The
 game has one chapter, «Начало» (`story`, the default), and one trial (`trial`): the same journey, with run modifiers.
+Both go by the drawn journey ([the journey](#the-journey)).
 A mod adds its own of either kind.
 
 ```gdscript
@@ -4597,6 +4626,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `fauna` | Enemy id -> its weight here: of the creatures only these live on the planet, see [Who lives where](#who-lives-where) |
 | `picture` | A picture of it (`.png`, `.jpg`, `.webp`, best 1280x576) for the lobby's cards of the modes that begin here |
 | `journey_order` | 0 or more (100): [the journey](#the-journey) comes here; negative: it does not. The order of a run is drawn; only a mode with a planet of its own goes by this number |
+| `journey_end` | `true` (since API 1.35): a drawn journey ends here: it comes after the planets of a round, always, and nowhere from here ([the journey](#the-journey)) |
 | `green` | `true`: living green land, a run may begin here (since API 1.31) |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
@@ -4629,6 +4659,21 @@ Since API 1.31 `layout.tones`, one number for every sample of `layout.terrain` (
 darkens (to -1) the ground there on top of what its form gives it: furrows, a beaten track. What your code wants to know
 about the level later goes into `layout.notes`: the third sowing of the Barren Fields
 (`mods/core/planet_barren_fields.gd`) finds its fields that way.
+
+**A void** (since API 1.35). A level may hang over nothing: islands in the air, a chasm with no floor. Set
+`layout.abyss` to a height, in metres: ground lower than it is no ground at all. Nothing is drawn or collides there, no
+far land or border fog is laid round the level, and `layout.is_void(x, z)` (also `world.level.is_void`) asks. Fill the
+terrain of the empty places well below the line (the line less `LevelGenerator.VOID_DROP` will do), so that no triangle of the ground reaches into them. The edges are walls of nothing:
+
+- A player who drops under the line is put back where they last had firm ground under their feet and pays a fifth of
+  their full health, which never kills (the hook `player.swallowed` may change the place and the share).
+- An ordinary enemy that drops dies and counts as killed; a boss is put back on the ground.
+- Nobody on foot walks over the edge by itself; whoever is thrown, shoved or leaping goes over. Flyers keep their height
+  over the void.
+- Items land on the nearest ground; chests, structures, camps and enemies are never put over the void or on its very
+  edge (`layout.is_firm(x, z, margin)` asks, `world.level.firm_near(p, margin)` finds the nearest ground).
+
+A level without `abyss` (`-INF`, the usual) is as it always was.
 
 **Tides** (since API 1.11, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
 Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the
@@ -4719,6 +4764,19 @@ api.planet({"id": "meadow", "green": true, ...})          # ... and one a run ma
 api.journey(["ice", "", "ashen_coast"])                   # or the whole route; "" is the first planet
 ```
 
+**The end of the journey** (since API 1.35). A planet with `"journey_end": true` is where a drawn journey is over. It
+follows the four planets of the first round, always (fewer planets: all of them), and nothing is flown to from it: no
+next planet, no second round, no vote to fly home in its evacuation. It is out of the draw whatever its
+`journey_order`. The game has one of its own. With several such planets the run's seed draws one, so
+a mod may bring an end of its own beside the game's, or take the game's out (`api.remove("planet", id)`) and
+round follows round without end, as before. Stages are then counted on ("Stage 5", no "Loop 2"). A run saved further on,
+under the old rounds, flies to the end after the planet it stands on. A mod's fixed route (`api.journey`) and a mode with
+a `planet` of its own are not touched.
+
+```gdscript
+api.planet({"id": "last_door", "journey_end": true, "boss": "keeper_of_the_door", ...})
+```
+
 A mode with a `planet` of its own begins its journey there and goes on in a fixed order: by `journey_order`, equal ones in
 the order of registration. `level.choose` may still change any stage, and the hook `evacuation.end` (`home`, mutable) may
 send the ship home or on whatever the players voted. A run that stands on another planet than its stage has (saved before
@@ -4769,6 +4827,31 @@ The route's keys are `route` (`false` leaves the gyroscope empty), `route_color`
 
 The chart table's keys are `chart` (`false` leaves the table bare), `chart_land`, `chart_high`, `chart_water`,
 `chart_landing` (colours) and `chart_rise` (how many times higher than usual the land stands).
+
+Since API 1.35 the same hook shows what is in the glass at the end of the way home: `window` is a shader of your own for
+the surface `ship_window` (it is given the float `dying`, 0 to 1 as the ending goes on, and `glass_color`),
+`window_params` are values for its other uniforms, and the light the window throws on those in the hall goes from
+`ending_light` at `ending_light_from` to `ending_light_to`. Ask for `ctx.from`, the id of the planet that is left, and
+an empty `ctx.to` to do it for your planet only. The hook is also asked about every planet as a match loads, so that no
+window's shader is compiled as a flight begins.
+
+The flight to your planet (since API 1.35) is told apart by `ctx.to`, its id (`ctx.from` is the planet that burns). Put
+something ahead in the glass with a shader of your own that includes `res://src/client/ship_window.gdshaderinc`: it has
+the ship's stars (`ship_sky(dir)`) and the burning planet with the panes over whatever you give as the far sky
+(`ship_glass(dir, behind, aslant)`, `aslant` 0 to 1 how aslant the pane is seen); `ship_window.gdshader` is the three
+lines to copy. `window_approach` changes uniforms of your window as the ship comes near (uniform name -> [at the start,
+once there]; about two thirds of the way are gone after `approach_time` seconds), and `ahead_color`, `ahead_energy` and
+`ahead_dir` are a second light through the glass that comes up late in the flight.
+
+```gdscript
+api.on("flight.look", func(ctx):
+	if ctx.to != "my_planet":
+		return
+	ctx.look.window = "res://mods/my_mod/ahead.gdshader"
+	ctx.look.window_approach = {"moon_radius": [0.02, 0.3]}
+	ctx.look.ahead_color = Color(0.4, 0.8, 1.0)
+	ctx.look.ahead_energy = 4.0)
+```
 
 ### Options on the lobby's card
 
@@ -5206,6 +5289,7 @@ during a run unless a handler lowers it.
 | `player.left` | `world, player, name, on_purpose` (false: the connection was lost): a player is about to go, its body is still there |
 | `player.dying` | `world, player, attacker, hp, cancel`: a player has run out of health; cancel and he lives on with `hp` (1) |
 | `player.died` | `world, player, attacker` |
+| `player.swallowed` | `world, player, position` (where they were) and mutable `to, share`: a player has dropped into a level's void (Layout.abyss); they are put at `to`, and pay `share` of their full health (0.2), which never kills (since API 1.35) |
 | `player.revived` | `world, player, by` (the reviver, may be `none`) |
 | `player.killed` | `world, player, attacker` (the other player who brought them down, or whose ally did), `tags` (of the blow; `ally`: the slot), `effects` (id -> stacks they died with): after `player.died` (since API 1.18) |
 | `player.place` | `world, player, reason` ("start": a run begins, "respawn", "level": the next level, "flight": aboard the ship between two planets, "joined": into a run under way) and mutable `position, yaw`: a player is about to appear (since API 1.18) |
@@ -5248,6 +5332,8 @@ during a run unless a handler lowers it.
 | `boss.phase` | `world, enemy, def_id, phase` (1 = the first), `fight` and mutable `items` (what the phase gives), `tide` (where the phase calls the sea), `immune` (seconds nothing hurts it) and `attacks` (EnemyAttackDef ids that replace what its items give; null: those) |
 | `boss.killed` | `world, enemy, def_id, fight` |
 | `finale.start` | `world, finale` (the boss's, default `victory`; empty: nothing follows but the reward), `def_id, fight, cancel`: the boss fell, and with it all of its group; `victory` wins the run at once, `evacuation` brings the landing zone and the void fog; cancel to stage your own ending, and end the run yourself with `world.finish_run(true)` |
+| `evacuation.hold` | `world, player, holding`: somebody took the boss point's place (rule `hold_radius`), or let go of it |
+| `evacuation.view` | clients, every frame of an evacuation: `world, state` (`World.evacuation_state()`), `time_left, share` (0 to 1: how far the way off has gone, to 0.8 with the countdown, to 1 as the ship leaves); once more with share 0 when it is gone |
 | `evacuation.start` | `world, position, rules` (mutable: the rules `evacuation_*` and what the boss changed): the boss is dead and the ship aims |
 | `evacuation.open` | `world, position, radius`: the ship has locked on, the landing zone is open |
 | `evacuation.leave` | `world, player, time` (mutable: seconds until departure), `cancel`: a player in the zone wants to leave, the void fog is about to come |
@@ -5355,7 +5441,8 @@ mods.
 | `currency.changed` | `world, player, id, amount, before`: what a player has of a mod's currency changed |
 | `hud.update` | `world, player, vitals, abilities, items, effects, boss, bosses, hint, center, run_time, difficulty, threat`: every frame, what the HUD shows of the player, for a HUD of a mod's own; `boss` is the main fight's, else the nearest boss's, or {}, and `bosses` every boss being fought |
 | `finale.look` | `part, look` (mutable): the looks of the finale as they are made, `sight` (the gun's sight: `OrbitalSight.LOOK`) or `fire` (the burning land: `Hellfire.LOOK`); change colours, pictures or the model in `look` |
-| `flight.look` | `look` (mutable): the looks of the ship's hall and of the planet in its glass (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19; the hall is the round one, with a route in its gyroscope, since 1.26) |
+| `flight.look` | `look` (mutable): the looks of the ship's hall and of the planet in its glass (`ShipBayView.LOOK`) as they are made; change colours, the model or the shader (since API 1.19; the hall is the round one, with a route in its gyroscope, since 1.26). `from`, `to` (since API 1.35): the planet that burns and the one flown to, `to` "" on the way home |
+| `ending.hold` | `level` and mutable `at` (the middle of the row on the floor), `toward` (the way they face; what they hold runs that way, and up as far as it points up), `edge` (metres from them to the drop), `settle` (func(quiet), 0 as it starts, 1 once all is quiet, below 0 once the picture is gone): the picture of those who stayed to hold is set up (`EndingHold`; since API 1.35) |
 <!-- client-hooks:end -->
 
 `client.event` gets everything the server shows players, as `kind` and `args`. Events are sent unreliably
@@ -5740,7 +5827,8 @@ No opening lasts longer than 20 seconds. `screen.time` is how far it is, `screen
 ## The endings
 
 Since API 1.22. Between the end of a run and its table of results each player sees a short ending: a few lines over a
-picture, skipped by any key or button, for that player only. The game has two: `home` (a won journey: the party aboard
+picture, skipped by any key or button, for that player only. The chapter's own end (since API 1.35) is told with
+priority 10. Besides it the game has `home` (a won journey: the party aboard
 the ship, the burned planet going dark in the window) and `lost` (the camera rises over the last to fall, after a few
 seconds beside those whose death is worth a look, while the enemies walk off). Nothing waits for it: records, statistics and the vote for the next run start as the run ends. One
 who joins after the end gets the results at once.
@@ -5750,7 +5838,7 @@ An ending is data, like the intro. A client or both-side mod adds one, or replac
 ```gdscript
 api.ending({"id": "home_alone", "won": true, "priority": 1,
     "when": {"journey": true, "players_max": 1},
-    "picture": "ship",  # "ship", "world" or "" for none of the game's
+    "picture": "ship",  # "ship", "world", "hold" or "" for none of the game's
     "lines": [["MYMOD_END_1", 4.0], ["MYMOD_END_2", 4.0]]})
 ```
 
@@ -5766,6 +5854,7 @@ of two equals. None: the results come at once.
 | `burned` | that planet was burned on the way |
 | `planets_min`, `planets_max` | so many planets were cleared |
 | `lost_min`, `lost_max` | so many of the party did not come back |
+| `held_min`, `held_max` | since API 1.35: so many stayed to hold the boss point (they are not among the lost) |
 | `players_min`, `players_max` | so many set out |
 | `time_min`, `time_max` | the run took so many seconds |
 
@@ -5779,11 +5868,19 @@ whose `when` holds, so that one ending speaks of many runs:
 ]
 ```
 
-A line's words may hold `{names}` (who did not come back), `{planets}` and `{minutes}`.
+A line's words may hold `{names}` (who did not come back), `{held}` (who stayed to hold, since API 1.35), `{planets}`
+and `{minutes}`.
+
+`"picture"` may also be `"hold"` (since API 1.35): the place as it was left, with those who stayed to hold it (the class
+`EndingHold`), shown after the screen has gone dark. An ending of `"ship"` or `"hold"` may take up to 30 s.
 
 `build` is a `func(screen: EndingScreen)` that draws on the screen over the picture, or all of it with `"picture": ""`.
 `length` sets the seconds; no ending lasts longer than 30. `screen.facts` are the facts above, `screen.time` how far
 it is, `screen.finish()` ends it.
+
+Since API 1.35 the picture of those who stayed behind (`EndingHold`, a row of heroes) is placed by the client hook `ending.hold`: `level`, and, mutable, `at` (the middle of the row, on the floor),
+`toward` (the way they face; what they hold runs that way, and up as far as it points up), `edge` (metres from them to the drop) and `settle`, a `func(quiet: float)` called every
+frame with 0 as the picture starts, 1 once all is quiet and a value below 0 once the picture is gone.
 
 The game's endings are changed and removed like other content:
 `api.patch("ending", "lost", func(def): def.lines = [["MYMOD_LOST", 3.0]])`, `api.remove("ending", "home")`.

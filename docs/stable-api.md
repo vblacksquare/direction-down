@@ -126,7 +126,7 @@ What `api.after` returns.
 | `func set_weather(id: String) -> bool` | Server, since API 1.21: brings a weather over the level and keeps it; "" gives the level its own back |
 | `func current_at(feet: Vector3) -> Vector3` | Metres a second the water and the attacks under way drag whoever stands there |
 | `func item_open(id: String) -> bool` | Server: whether a card may be given: not locked, or somebody in the match has earned it |
-| `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home |
+| `func evacuation_state() -> Dictionary` | The evacuation as this side knows it: its stage, landing zone and votes to fly home; since API 1.35 also where the zone is (`at`), how it ends (`end`), the boss point and who holds it (`hold_at`, `hold_radius`, `holding`, `holders`) |
 | `func capture_input(id: String, what: Dictionary) -> void` | Client: takes the input from the game under an id: `{"move", "look", "actions", "cursor"}` |
 | `func release_input(id: String) -> void` | Client: gives it back |
 | `func set_pause(source: String, on: bool, reason_key: String = "") -> bool` | Server: a source holds the match still, or lets it go |
@@ -164,6 +164,8 @@ What `api.after` returns.
 | `func fx_root() -> Node3D` | Client: the node effects hang on, for `Fx.play` |
 | `func drawn_enemy(slot: int) -> Dictionary` | Client, since 1.19: an enemy as it is drawn now: `{"def_id", "position", "yaw", "size", "health"}`, or {} |
 | `func boss_state(fight: int = 0) -> Dictionary` | Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {} |
+| `func lay_body(def_id: String, clip: String, at: Vector3, yaw: float, since: float = 0.0, size: float = 0.0) -> EnemyCasts.Figure` | Client, since 1.35: the model of an enemy type laid in the world as a body of no enemy (what stays where something fell): it plays `clip` once, from `since` seconds into it, and holds its end until the level or the fight's state is gone. Move it by its `at` and `yaw`. `size`: times its model, 0 for the definition's own (a death view's `scale` keeps the size it died at). Null while the model is not loaded: ask again on a later frame |
+| `func body_lies(body: EnemyCasts.Figure) -> bool` | Client, since 1.35: whether a body of `lay_body` is still there |
 | `func leave_mark(mark_id: String, at: Vector3, size := Vector2.ZERO, yaw := 0.0) -> bool` | Client, since 1.19: leaves a mark (`api.ground_mark`) on the ground |
 | `func vary_enemy_clip(slot: int, suffix: String) -> void` | Client, since 1.34: the clip of the attack an enemy is at goes on as `<clip><suffix>`, of the same length |
 | `func attack_shown(id: int) -> bool` | Client, since 1.34: whether an attack is still shown, by the `id` its views are given |

@@ -5,7 +5,7 @@ extends RefCounted
 const CardKit := preload("card_kit.gd")
 const Star := preload("star_tools.gd")
 const InnatePack := preload("innate_pack.gd")
-const Trigger := ItemTriggers.Trigger
+const Trigger := ItemTriggers.Trigger  # gdlint: ignore=constant-name
 
 const GHOST := Color(0.35, 0.85, 1.0)
 const GOLD := Color(0.95, 0.75, 0.3)

@@ -32,13 +32,21 @@ func update(view: EvacuationView, p: Player) -> void:
 		return
 	_time.visible = stage == "leaving"
 	_course.text = view.course()
+	if _course.text == "":
+		_course.text = _holders(view)
 	_course.visible = _course.text != ""
+	if view.gunless():
+		_update_swallowed(view, p, stage)
+		return
 	match stage:
 		"charge":
 			_say("HUD_EVACUATION_CHARGE", "")
 		"open":
-			_say("HUD_EVACUATION_ZONE", "HUD_EVACUATION_ZONE_ABOUT_JOURNEY" if Journey.on()
-				else "HUD_EVACUATION_ZONE_ABOUT")
+			var about_zone := "HUD_EVACUATION_ZONE_ABOUT"
+			if Journey.goes_on(view.world.level_info()):
+				about_zone = "HUD_EVACUATION_ZONE_ABOUT_LAST" if Journey.next_is_end(view.world.level_info()) \
+					else "HUD_EVACUATION_ZONE_ABOUT_JOURNEY"
+			_say("HUD_EVACUATION_ZONE", about_zone)
 		"burning":
 			_say("HUD_EVACUATION_BURN", "")
 		"leaving":
@@ -49,15 +57,53 @@ func update(view: EvacuationView, p: Player) -> void:
 			elif kills:
 				about = "HUD_EVACUATION_KILLS"
 			_say("HUD_EVACUATION_LEAVING", about)
-			var left := view.time_left()
-			# Red, and marked for who can't tell: the time kills.
-			_time.text = ("! " if kills and Access.marks() else "") + EvacuationView.time_text(left)
-			_time.modulate = UiStyle.blood if kills else Color.WHITE
-			if ceili(left) != _shown:
-				_shown = ceili(left)
-				# Cut short, the last seconds are struck by the ship instead (EvacuationView).
-				if _shown in range(1, TICKS + 1) and not view.state.hurried:
-					Sfx.play("countdown_tick")
+			_count(view, kills)
+
+
+func _count(view: EvacuationView, kills: bool) -> void:
+	var left := view.time_left()
+	# Red, and marked for who can't tell: the time kills.
+	_time.text = ("! " if kills and Access.marks() else "") + EvacuationView.time_text(left)
+	_time.modulate = UiStyle.blood if kills else Color.WHITE
+	if ceili(left) != _shown:
+		_shown = ceili(left)
+		# Cut short, the last seconds are struck by the ship instead (EvacuationView).
+		if _shown in range(1, TICKS + 1) and not view.state.hurried:
+			Sfx.play("countdown_tick")
+
+
+## The words of a way off without a gun: what falls, and where to be.
+func _update_swallowed(view: EvacuationView, p: Player, stage: String) -> void:
+	match stage:
+		"charge":
+			_say(view.title(), "HUD_COLLAPSE_SOON")
+		"open":
+			_say(view.title(), "HUD_COLLAPSE_COMING")
+		"burning":
+			_say(view.title(), "HUD_COLLAPSE_END")
+		"leaving":
+			var kills := Evacuation.fog_kills(view.state, view.clock)
+			var about := "HUD_COLLAPSE_KILLS" if kills else "HUD_COLLAPSE_COMING"
+			if p == view.world.local_player and p.motor.get("holding", false):
+				about = "HUD_COLLAPSE_HOLDING"
+			elif Evacuation.in_zone(view.state, p.position):
+				about = "HUD_COLLAPSE_ALL_INSIDE" if view.state.hurried else "HUD_COLLAPSE_INSIDE"
+			_say(view.title(), about)
+			# How far the dock still is, for whoever has to get there.
+			if view.dock(p) != null:
+				var at: Vector3 = view.dock(p)
+				_about.text += " · " + Describe.t("PING_METRES") % roundi(p.position.distance_to(at))
+			_count(view, kills)
+
+
+## Who holds the boss point, by name ("" for nobody, and for this player alone: the line above says it).
+func _holders(view: EvacuationView) -> String:
+	var own := view.world.local_player
+	if own and view.state.get("holding", []) == [own.peer_id]:
+		return ""
+	# By the names the server sent: one who has left the game holds it still.
+	var names: Array = view.state.get("holders", [])
+	return Describe.t("HUD_HOLD_WHO") % ", ".join(names) if not names.is_empty() else ""
 
 
 func _say(title: String, about: String) -> void:

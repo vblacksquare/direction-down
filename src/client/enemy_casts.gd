@@ -27,6 +27,8 @@ class Figure:
 	var slot := -1  # an arrival: the enemy it becomes. A corpse: the enemy it was
 	var gen := -1
 	var corpse := false
+	# A corpse that is not counted with the dead, so that no other pushes it out (World.lay_body).
+	var kept := false
 	var elite := 0  # EliteDef.table() index + 1
 	var size := 1.0  # beside the elite's (EnemyView._size)
 	# A corpse: its turn beside the yaw (a climber's), and when it starts to burn and how long that takes.
@@ -90,7 +92,7 @@ func stop(slot: int, name: String) -> void:
 func add_corpse(figure: Figure) -> void:
 	figure.corpse = true
 	figures.append(figure)
-	var corpses := figures.filter(func(f: Figure) -> bool: return f.corpse)
+	var corpses := figures.filter(func(f: Figure) -> bool: return f.corpse and not f.kept)
 	if corpses.size() > MAX_CORPSES:
 		figures.erase(corpses[0])
 

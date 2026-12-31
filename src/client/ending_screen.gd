@@ -10,6 +10,7 @@ signal finished
 const LONGEST := 30.0
 ## The least and the most the game's own two pictures take; a mod's `length` says otherwise.
 const SHIP_TAKES := Vector2(12.0, 18.0)
+const HOLD_TAKES := Vector2(12.0, 24.0)
 const WORLD_TAKES := Vector2(4.5, 6.0)
 ## Seconds until the first line: aboard the ship after the old picture has gone dark and the new one come up.
 const SHIP_LEAD := 2.6
@@ -60,7 +61,7 @@ func _init(p_def: EndingDef = null, p_facts: Dictionary = {}) -> void:
 		total += float(entry[1])
 	length = def.length
 	if length <= 0.0:
-		var takes := SHIP_TAKES if def.picture == "ship" else WORLD_TAKES
+		var takes := SHIP_TAKES if def.picture == "ship" else HOLD_TAKES if def.picture == "hold" else WORLD_TAKES
 		length = clampf(_lead() + total + TAIL, takes.x, takes.y)
 	length = minf(length, LONGEST)
 
@@ -115,7 +116,7 @@ func advance(delta: float) -> void:
 	var bar := BAR * smoothstep(0.0, BARS_COME, time)
 	_bars[0].anchor_bottom = bar
 	_bars[1].anchor_top = 1.0 - bar
-	_curtain.color.a = curtain_at(time) if def.picture == "ship" else 0.0
+	_curtain.color.a = curtain_at(time) if _another_place() else 0.0
 	_hint.modulate.a = smoothstep(DEAF, DEAF + 1.0, time)
 	var from := _lead()
 	line.text = ""
@@ -169,7 +170,12 @@ func _input(event: InputEvent) -> void:
 
 
 func _lead() -> float:
-	return SHIP_LEAD if def.picture == "ship" else WORLD_LEAD
+	return SHIP_LEAD if _another_place() else WORLD_LEAD
+
+
+## The picture is of somewhere else than the fight was looked at from: the screen goes dark between the two.
+func _another_place() -> bool:
+	return def.picture in ["ship", "hold"]
 
 
 func _block(color: Color, top: float, bottom: float) -> ColorRect:

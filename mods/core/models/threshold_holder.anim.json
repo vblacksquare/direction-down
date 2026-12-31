@@ -1,0 +1,350 @@
+{
+	"version": 2,
+	"vertices": 55498,
+	"bones": 36,
+	"ids_per_row": 55,
+	"table_rows": 1010,
+	"frames": 3439,
+	"data": "threshold_holder.vat",
+	"bounds": {
+		"position": [
+			-8.5288,
+			-3.7593,
+			-9.6206
+		],
+		"size": [
+			18.5976,
+			17.9016,
+			21.0878
+		]
+	},
+	"height": 12.9433,
+	"clips": {
+		"idle": {
+			"start": 0,
+			"frames": 144,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"idle@3": {
+			"start": 144,
+			"frames": 144,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"walk": {
+			"start": 288,
+			"frames": 78,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 1.6129032258064515
+		},
+		"walk@3": {
+			"start": 366,
+			"frames": 78,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 1.6129032258064515
+		},
+		"sweep": {
+			"start": 444,
+			"frames": 157,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"palm": {
+			"start": 601,
+			"frames": 169,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sweep@3": {
+			"start": 770,
+			"frames": 157,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"palm@3": {
+			"start": 927,
+			"frames": 169,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stones@3": {
+			"start": 1096,
+			"frames": 43,
+			"fps": 30.000000000000004,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stones_loop@3": {
+			"start": 1139,
+			"frames": 120,
+			"fps": 60.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"stones_end@3": {
+			"start": 1259,
+			"frames": 25,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"lash": {
+			"start": 1284,
+			"frames": 169,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stones": {
+			"start": 1453,
+			"frames": 43,
+			"fps": 30.000000000000004,
+			"loop": false,
+			"speed": 0.0
+		},
+		"stones_loop": {
+			"start": 1496,
+			"frames": 120,
+			"fps": 60.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"stones_end": {
+			"start": 1616,
+			"frames": 25,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"press": {
+			"start": 1641,
+			"frames": 79,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"haul": {
+			"start": 1720,
+			"frames": 181,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"letgo": {
+			"start": 1901,
+			"frames": 97,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"caught": {
+			"start": 1998,
+			"frames": 109,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"haulback": {
+			"start": 2107,
+			"frames": 193,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roar": {
+			"start": 2300,
+			"frames": 73,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"arrival": {
+			"start": 2373,
+			"frames": 313,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"wait": {
+			"start": 2686,
+			"frames": 240,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"wake": {
+			"start": 2926,
+			"frames": 91,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"reel": {
+			"start": 3017,
+			"frames": 37,
+			"fps": 30.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"death": {
+			"start": 3054,
+			"frames": 385,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 601,
+			"frames": 169,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		}
+	},
+	"sockets": {
+		"sweep": {
+			"clip": "sweep",
+			"time": 1.3,
+			"position": [
+				0.0,
+				1.0,
+				-6.0
+			]
+		},
+		"palm": {
+			"clip": "palm",
+			"time": 1.5,
+			"position": [
+				1.5,
+				0.3,
+				-7.0
+			]
+		},
+		"lash": {
+			"clip": "lash",
+			"time": 1.6,
+			"position": [
+				1.5,
+				0.5,
+				-7.0
+			]
+		},
+		"stones": {
+			"clip": "stones",
+			"time": 1.4,
+			"position": [
+				0.0,
+				10.5,
+				-3.5
+			]
+		},
+		"press": {
+			"clip": "press",
+			"time": 1.4,
+			"position": [
+				1.5,
+				0.3,
+				-6.5
+			]
+		},
+		"haul": {
+			"clip": "haul",
+			"time": 1.8,
+			"position": [
+				-3.0,
+				6.0,
+				3.0
+			]
+		},
+		"letgo": {
+			"clip": "letgo",
+			"time": 2.0,
+			"position": [
+				-5.7,
+				5.2,
+				3.7
+			]
+		},
+		"caught": {
+			"clip": "caught",
+			"time": 0.6,
+			"position": [
+				-5.7,
+				5.2,
+				3.7
+			]
+		},
+		"haulback": {
+			"clip": "haulback",
+			"time": 1.7,
+			"position": [
+				0.0,
+				0.5,
+				-6.0
+			]
+		},
+		"roar": {
+			"clip": "roar",
+			"time": 0.85,
+			"position": [
+				0.0,
+				10.5,
+				-3.5
+			]
+		},
+		"arrival": {
+			"clip": "arrival",
+			"time": 4.2,
+			"position": [
+				1.5,
+				0.3,
+				-7.0
+			]
+		},
+		"attack": {
+			"clip": "attack",
+			"time": 1.5,
+			"position": [
+				1.5,
+				0.3,
+				-7.0
+			]
+		},
+		"sweep@3": {
+			"clip": "sweep@3",
+			"time": 1.3,
+			"position": [
+				0.0,
+				1.0,
+				-6.0
+			]
+		},
+		"palm@3": {
+			"clip": "palm@3",
+			"time": 1.5,
+			"position": [
+				1.5,
+				0.3,
+				-7.0
+			]
+		},
+		"stones@3": {
+			"clip": "stones@3",
+			"time": 1.4,
+			"position": [
+				0.0,
+				10.5,
+				-3.5
+			]
+		}
+	}
+}

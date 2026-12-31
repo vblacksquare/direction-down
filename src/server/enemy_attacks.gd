@@ -34,6 +34,8 @@ const THROW_AT := 0.25
 const VOLLEY_SLACK := 1.25
 ## Volley: how high on a body its shots are aimed, metres for one of ordinary size.
 const CHEST := 1.0
+## How far behind a box of a telegraph's "lee" its current does not reach, metres.
+const LEE_REACH := 9.0
 
 var world: World
 ## slot -> {"gen", "cooldowns": {attack id: seconds}, "abilities": {ability id: seconds}, "wait": seconds, "busy": seconds}
@@ -731,15 +733,44 @@ static func current_of(t: Dictionary, feet: Vector3) -> Vector3:
 	# Nothing right at the middle, so nobody shakes about there.
 	if away > float(current[1]) or away < 1.0:
 		return Vector3.ZERO
-	return flat / away * float(current[0])
+	var way := flat / away
+	# "within": [middle, radius]: it carries nobody farther than that from the middle.
+	var within: Array = t.get("within", [])
+	if not within.is_empty() and Vector2(feet.x - (within[0] as Vector3).x,
+			feet.z - (within[0] as Vector3).z).length() > float(within[1]):
+		return Vector3.ZERO
+	# "lee": boxes [centre, size, yaw] that shelter whoever stands just behind one of them, down the current.
+	var lee: Array = t.get("lee", [])
+	if not lee.is_empty() \
+			and beam_reach(lee, feet, Vector2(way.x, way.z), LEE_REACH, feet.y + 1.0) < LEE_REACH:
+		return Vector3.ZERO
+	# "aloft": [height, times]: that much harder on whoever is so high above where it leads.
+	var aloft: Array = t.get("aloft", [])
+	var high := not aloft.is_empty() and feet.y - (t.points[0] as Vector3).y > float(aloft[0])
+	return way * float(current[0]) * (float(aloft[1]) if high else 1.0)
 
 
 ## The currents of the attacks under way at `feet`.
 func current_at(feet: Vector3) -> Vector3:
 	var out := Vector3.ZERO
+	var kinds := {}
 	for c: Dictionary in casts:
-		out += current_of(c.telegraph, feet)
+		out += current_share(c.telegraph, feet, kinds)
 	return out
+
+
+## What the current of `t` adds to those counted already. The currents of one "current_kind" do not add up: the
+## strongest of them counts, and `kinds` holds it. Server and clients.
+static func current_share(t: Dictionary, feet: Vector3, kinds: Dictionary) -> Vector3:
+	var one := current_of(t, feet)
+	var kind: String = t.get("current_kind", "")
+	if kind == "":
+		return one
+	var strongest: Vector3 = kinds.get(kind, Vector3.ZERO)
+	if one.length_squared() <= strongest.length_squared():
+		return Vector3.ZERO
+	kinds[kind] = one
+	return one - strongest
 
 
 ## How far from its middle a wave is `seconds` after the blow. Server and clients.

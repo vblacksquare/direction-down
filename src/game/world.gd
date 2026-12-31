@@ -30,6 +30,10 @@ const RESUME_COUNTDOWN := 3.0
 const DIFFICULTY_PER_MINUTE: float = Dials.RULES.difficulty_per_minute[0]
 ## How far to the side of the reviver a revived player appears.
 const REVIVE_DISTANCE := 1.2
+## Over a void (LevelGenerator.Layout.abyss): the share of its full health a swallowed hero pays, and the seconds
+## nothing hurts them once they stand again.
+const SWALLOW_SHARE := 0.2
+const SWALLOW_GRACE := 1.5
 ## ENet drops a silent peer after 3-8 s (default is up to 30): a crashed client should pause the
 ## match soon, and free its name before the player reconnects.
 const PEER_TIMEOUT_MIN_MS := 3000
@@ -799,10 +803,11 @@ func _reachable(peer: int) -> bool:
 	return peer in multiplayer.get_peers() and enet.get_peer(peer).get_state() == ENetPacketPeer.STATE_CONNECTED
 
 
-## A player who left or came back dead can leave a run with no one to carry it on.
+## A player who left or came back dead can leave a run with no one to carry it on. Not while somebody holds the boss
+## point (Evacuation.holding, connected or not): the countdown runs out and the run is won.
 func _end_run_if_nobody_alive() -> void:
 	if not run_over and not players.is_empty() and alive_player_count() == 0 and GameModeDef.now().lose_when_all_dead \
-			and not respawns.waiting():
+			and not respawns.waiting() and evacuation.holding.is_empty():
 		_end_run(false)
 
 
@@ -988,15 +993,18 @@ func pick_enemy_spawn_point() -> Variant:
 	var near := Dials.of("enemy_spawn_near")
 	var far := maxf(Dials.of("enemy_spawn_far"), near)
 	var tries := int(Dials.of("enemy_spawn_tries"))
-	# Under a vault most spots are rock: more tries, and only open ones count.
+	# Under a vault most spots are rock and over a void most are nothing: more tries, and only open ones count.
 	var vaulted := not level.vault.is_empty()
-	if vaulted:
+	var holed := level.layout.has_abyss()
+	if vaulted or holed:
 		tries *= 4
 	for attempt in tries:
 		var angle := rng.randf() * TAU
 		var dist := rng.randf_range(near, far)
 		p = level.clamp_inside(center + Vector3(cos(angle), 0.0, sin(angle)) * dist)
 		if vaulted and (level.room(p.x, p.z) < Level.HEADROOM or not level.is_open(p.x, p.z)):
+			continue
+		if holed and not (level.layout.is_firm(p.x, p.z, Level.EDGE_CLEAR) and level.is_open(p.x, p.z)):
 			continue
 		p.y = level.height_at(p.x, p.z) + 2.0
 		p = level.under_roof(p, 2.0)
@@ -1008,10 +1016,37 @@ func pick_enemy_spawn_point() -> Variant:
 			return p
 		if fallback == null:
 			fallback = p
-	# With nothing open found round them under a vault, none this time.
-	if vaulted:
+	# With nothing open found round them under a vault or over a void, none this time.
+	if vaulted or holed:
 		return fallback
 	return p if fallback == null else fallback
+
+
+## Server: `p` has dropped under the void's line (LevelGenerator.Layout.abyss). They stand again where they last had
+## firm ground under their feet, else where players come in, and pay a share of their full health, which never kills
+## (hook player.swallowed: the place and the share). Nothing hurts who holds the boss point (Evacuation): one who took
+## the place in the air over the void is set down at the point and pays nothing.
+func swallow(p: Player) -> void:
+	var holds: bool = evacuation.holding.has(p.peer_id)
+	var to := p.firm_at if p.firm_level == level.get_instance_id() else level.player_spawn_point(rng)
+	if holds:
+		to = evacuation.hold_at
+	var ctx := {"world": self, "player": {"kind": "player", "id": p.peer_id}, "position": p.position,
+		"to": level.firm_near(to), "share": 0.0 if holds else SWALLOW_SHARE}
+	Hooks.emit("player.swallowed", ctx)
+	if p.alive and not holds:
+		var price := float(p.stats["max_health"]) * clampf(float(ctx.share), 0.0, 1.0)
+		p.hp = maxf(p.hp - price, minf(p.hp, 1.0))
+		p.motor["invuln_time"] = maxf(float(p.motor["invuln_time"]), SWALLOW_GRACE)
+	# Whatever carried it over the edge is over.
+	p.motor["burst_time"] = 0.0
+	p.motor["burst_wait"] = 0.0
+	p.motor["burst_vel"] = Vector3.ZERO
+	p.motor["slide_vel"] = Vector3.ZERO
+	p.motor["slide_push"] = 0.0
+	p.motor["carry"] = false
+	p.motor["cap_time"] = 0.0
+	p.teleport(ctx.to)
 
 
 ## Test switch (--test-effects): every effect in turn, on players and on enemies near them.
@@ -1117,7 +1152,8 @@ func ref_invulnerable(r: Dictionary) -> bool:
 		return false
 	var p: Player = players.get(r.id)
 	return p != null and (p.god or float(p.motor["invuln_time"]) > 0.0
-		or (evacuation != null and evacuation.saved.has(r.id)) or (scenes != null and scenes.shields(r.id)))
+		or (evacuation != null and (evacuation.saved.has(r.id) or evacuation.holding.has(r.id)))
+		or (scenes != null and scenes.shields(r.id)))
 
 
 ## Armor added (or removed) by status effects.
@@ -1379,6 +1415,7 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		p.hp = 0.0
 		p.effects.clear()
 		p.clear_barriers()
+		evacuation.let_go(p)  # before the hook: a handler may revive the player at once
 		# Announced before the hook: a handler may revive the player at once.
 		push_event(["died", p.player_name, killer.player_name, teams.team_of(p.peer_id), teams.team_of(killer.peer_id)]
 			if killer else ["died", p.player_name])
@@ -2237,6 +2274,8 @@ func _came_back(np: Player) -> void:
 	if left.has("peer"):
 		enemies.sides.owner_returned(int(left.peer), np.peer_id)
 		evacuation.came_back(int(left.peer), np.peer_id)
+	# Whoever left holding a place holds it still, if it is still there to hold.
+	np.motor["holding"] = evacuation.holding.has(np.peer_id)
 
 
 @rpc("any_peer", "reliable")
@@ -2750,7 +2789,7 @@ func _s_level_ready() -> void:
 ## The way off the planet (Evacuation.state()); on join and on every change.
 @rpc("authority", "reliable")
 func _s_evacuation(state: Dictionary) -> void:
-	if state.get("stage", "") == "leaving" and Journey.on():
+	if state.get("stage", "") == "leaving" and Journey.goes_on(_level_info):
 		LevelPrep.expect(Stages.after(_level_info))
 	evacuation_view.apply(state)
 	RunEnding.foresee(self, evacuation_view.state)
@@ -3326,6 +3365,18 @@ func fx_root() -> Node3D:
 ## of its type), "health" (0 to 1)}; {} if none is drawn there.
 func drawn_enemy(slot: int) -> Dictionary:
 	return enemy_view.drawn(slot) if enemy_view and not is_bot else {}
+
+
+## Client: a body of an enemy type that is no enemy: `clip` once (from `since` seconds into it), then its end, for as
+## long as the level and the fight's state are. Its `at` and `yaw` may be moved. `size`: times its model (0: the size of
+## its definition). Null while the type's model is not loaded.
+func lay_body(def_id: String, clip: String, at: Vector3, yaw: float, since: float = 0.0, size: float = 0.0) -> EnemyCasts.Figure:
+	return enemy_view.lay_body(def_id, clip, at, yaw, since, size) if enemy_view and not is_bot else null
+
+
+## Client: whether a body of lay_body is still there.
+func body_lies(body: EnemyCasts.Figure) -> bool:
+	return enemy_view != null and body != null and body in enemy_view.casts.figures
 
 
 ## Client: the clip an enemy plays for the attack it is at now goes on as `<clip><suffix>`, another take of the same length

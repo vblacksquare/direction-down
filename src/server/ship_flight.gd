@@ -160,6 +160,8 @@ func _way() -> Dictionary:
 		"run": int(world.stages.info.get("run", 0))}
 	while ahead.size() < ROUTE_AHEAD:
 		ahead.append(info.planet)
+		if Journey.over_at(info):
+			break
 		info = info.merged({"stage": info.stage + 1, "planet": Journey.planet_after(info)}, true)
 	return {"done": done.slice(-ROUTE_BEHIND), "ahead": ahead}
 

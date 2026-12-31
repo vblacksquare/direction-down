@@ -243,6 +243,9 @@ var _blow: Dictionary = {}
 ## Owning client: the cursor is free, for the open character sheet or by its own key. The hero still walks and
 ## attacks; the mouse points instead of turning him.
 var sheet_open := false
+## Server, over a void: where it last had firm ground under its feet, and the level that was on (its instance id).
+var firm_at := Vector3.ZERO
+var firm_level := 0
 ## Owning client: weapons clicked but not used yet: ability id -> seconds the click still counts (CLICK_BUFFER).
 var _clicked: Dictionary = {}
 ## Held buttons the player may have set to switch by a press.
@@ -602,7 +605,27 @@ func server_tick(delta: float) -> void:
 			world.ref_heal(me, healed, me, "regen")
 		else:
 			hp = minf(hp + healed, stats["max_health"])
+	if world.level.layout.has_abyss():
+		_mind_the_void()
 	_keep_past()
+
+
+## Server, over a void (LevelGenerator.Layout.abyss): keeps the last place where there was firm ground under its feet
+## (or under a body in flight), and gives whoever has dropped under the void's line to the world (World.swallow).
+func _mind_the_void() -> void:
+	var layout := world.level.layout
+	if waiting:
+		return
+	if position.y < layout.abyss:
+		world.swallow(self)
+		return
+	if not layout.is_firm(position.x, position.z, Level.EDGE_CLEAR) or bool(motor["on_back"]) \
+			or not (motor["ride"] as Array).is_empty():
+		return
+	var ground := layout.terrain_at(position.x, position.z)
+	if bool(motor["grounded"]) or (PlayerMotor.flies(stats) and position.y > ground - 0.1):
+		firm_at = position if bool(motor["grounded"]) else Vector3(position.x, ground, position.z)
+		firm_level = world.level.get_instance_id()
 
 
 func _body_falls() -> bool:
@@ -627,6 +650,12 @@ func holds_interact() -> bool:
 	return alive and int(last_frame[5]) & NetConst.BTN_INTERACT_HELD != 0 and float(motor["stun_time"]) <= 0.0
 
 
+## Client: the interact key is down in the last frame sent (holds_interact reads what has reached the server).
+func presses_interact() -> bool:
+	return alive and not history.is_empty() and int(history.back()[5]) & NetConst.BTN_INTERACT_HELD != 0 \
+		and float(motor["stun_time"]) <= 0.0
+
+
 ## On the end screen input only moves the body: what was under way when the run ended plays out the way the
 ## client predicts it, and nothing is used or touched. The last to die may have died in the air: that body comes down.
 func end_screen_tick(delta: float) -> void:
@@ -636,6 +665,8 @@ func end_screen_tick(delta: float) -> void:
 			_simulate(frame, delta)
 	if _body_falls():
 		_fall(delta)
+	if world.level.layout.has_abyss():
+		_mind_the_void()
 	_keep_past()
 
 
@@ -753,7 +784,7 @@ func _apply_frame(frame: Array, delta: float) -> void:
 			if not (Content.actions[id] as ActionDef).hold and ActionDef.pressed(frame, id):
 				Hooks.emit("action.pressed", {"world": world, "player": {"kind": "player", "id": peer_id}, "action": id})
 	world.lag_comp.shooter = 0
-	if not stunned and int(frame[5]) & NetConst.BTN_INTERACT:
+	if not stunned and not motor.get("holding", false) and int(frame[5]) & NetConst.BTN_INTERACT:
 		world.player_interact(self)
 
 

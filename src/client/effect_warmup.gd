@@ -340,6 +340,10 @@ func _add_finale() -> void:
 		_stage.add_child(fog)
 		fog.show())
 	_todo.append(func() -> void:
+		var front := SwallowFront.new()
+		_stage.add_child(front)
+		front.sample())
+	_todo.append(func() -> void:
 		var fire := Hellfire.new()
 		_stage.add_child(fire)
 		fire.warm())
