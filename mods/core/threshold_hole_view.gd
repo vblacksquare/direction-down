@@ -28,6 +28,8 @@ const ASH := Color(0.47, 0.47, 0.47)
 var held := false
 ## 0 to 1: the hole gone quiet (the watch relieved). Set by the picture of that ending.
 var calm := 0.0
+## Below 0: nothing. Else the share shown whatever is told: the station is held (keep).
+var kept := -1.0
 
 ## Its own seconds, for what drifts; faster while the hole pulls.
 var clock := 0.0
@@ -77,9 +79,19 @@ func pull(amount: float, seconds: float) -> void:
 func swallow(share: float) -> void:
 	var leap := absf(share - _want) > LEAP
 	_want = share
-	if leap or _age < FRESH:
+	if kept < 0.0 and (leap or _age < FRESH):
 		_shown = share
 		_update()
+
+
+## The station is shown swallowed this far and no further than that, at once, while the finale's clock may go on saying
+## otherwise; below 0 lets it follow what is told again.
+func keep(share: float) -> void:
+	if share == kept:
+		return
+	kept = share
+	_shown = share if share >= 0.0 else _want
+	_update()
 
 
 ## The share of the station swallowed that is on screen now.
@@ -114,9 +126,10 @@ func advance(delta: float) -> void:
 	_pulling = move_toward(_pulling, target, delta / (RISE if target > _pulling else FALL))
 	# Everything runs harder as it pulls and as it swallows, and settles when the watch is relieved.
 	clock += delta * (1.0 + 6.0 * _pulling + 2.5 * _shown) * (1.0 - 0.8 * calm)
-	_shown = lerpf(_shown, _want, 1.0 - exp(-FOLLOW * delta))
-	if absf(_shown - _want) < 0.001:
-		_shown = _want
+	var want := kept if kept >= 0.0 else _want
+	_shown = lerpf(_shown, want, 1.0 - exp(-FOLLOW * delta))
+	if absf(_shown - want) < 0.001:
+		_shown = want
 	_update()
 
 

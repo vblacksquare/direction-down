@@ -119,5 +119,5 @@ void fragment() {
 	// Heated as it falls: from the ember's red to the gold of the disk it joins.
 	vec3 glow = mix(vec3(0.34, 0.075, 0.012), vec3(1.25, 0.5, 0.11), smoothstep(0.45, 1.0, heat));
 	glow = mix(glow, glow * vec3(0.9, 0.45, 0.3), smoothstep(0.2, 0.8, dusk)) * (1.0 - smoothstep(0.84, 0.97, dusk));
-	ALBEDO = mix(col, glow * (1.0 + 0.6 * boost), heat * heat);
+	ALBEDO = mix(col, glow * (1.0 + 0.6 * boost), heat * heat * (1.0 - 0.85 * calm)) * (1.0 - 0.4 * calm);
 }

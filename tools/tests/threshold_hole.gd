@@ -2,7 +2,7 @@ extends Node
 ## The black hole over the Threshold: the planet has its air; a server takes the calls and draws nothing; a client's level
 ## gets the hole with what moves and hangs round it; what was said before the view was there is shown at once; the station
 ## is only swallowed further, a pull sets in within half a second and lets go, a pause holds the picture, and the next run
-## comes to a whole station. Exits with code 1 if a check fails.
+## comes to a whole station; the pictures of both ways out are built, and those who hold stop the hole. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/threshold_hole.gd
 
@@ -39,6 +39,7 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	_check_without_picture()
 	_check_picture()
+	_check_endings()
 	print("[test] threshold_hole: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -152,3 +153,37 @@ func _check_picture() -> void:
 	Hole.pull(0.5, 1.0)
 	Hole.swallow(0.2)
 	_check("... and the calls are still safe", Hole.swallowed(), 0.2)
+
+
+## The pictures of the two ways out: the hole in the ship's glass, and those who hold.
+func _check_endings() -> void:
+	var level := _level(true)
+	var view := Hole.current()
+	var look := ShipBayView.LOOK.duplicate(true)
+	Hooks.emit("flight.look", {"look": look})
+	_check("the ship shows the hole from here", [look.window, load(str(look.window)) is Shader],
+		[Hole.WINDOW, true])
+	_check("... and its light goes out on their backs", look.ending_light_to < look.ending_light_from, true)
+
+	var party := [{"peer": 1, "character": "main", "skin": null, "items": {}},
+		{"peer": 2, "character": "hex_guns", "skin": null, "items": {}},
+		{"peer": 3, "character": "ruda_fire", "skin": null, "items": {}}]
+	var picture := EndingHold.new(level, party)
+	add_child(picture)
+	Hole.swallow(1.0)
+	picture.open()
+	_check("those who stayed are all there", picture.heroes.size(), party.size())
+	_check("... the first of them in the middle",
+		absf(picture.heroes[0].global_position.x - Site.ANCHOR.x) < 0.5, true)
+	_check("... at the far end of the station", picture.heroes[0].global_position.z < Site.ANCHOR.y - 30.0, true)
+	_check("the watch holds the hole back at once", view.shown(), Hole.HELD)
+	for i in 300:
+		Hole.swallow(1.0)
+		picture.advance(0.1, i * 0.1)
+		view.advance(0.1)
+	_check("... for all the finale's clock may say", view.shown(), Hole.HELD)
+	_check("... and it grows quiet", view.calm, 1.0)
+	_check("... the camera drawn back", picture.camera.global_position.z > picture.heroes[0].global_position.z + 10.0, true)
+	picture.free()
+	_check("with the picture gone the hole is as told", [view.shown(), view.calm], [1.0, 0.0])
+	level.free()
