@@ -417,8 +417,8 @@ static func _mix() -> void:
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("SFX"), glue)
 	var duck := AudioEffectCompressor.new()
 	duck.sidechain = "SFX"
-	duck.threshold = -20.0
-	duck.ratio = 2.5
+	duck.threshold = -16.0  # only for what is really loud, and not far: the music is still heard in a fight
+	duck.ratio = 2.0
 	duck.attack_us = 3000.0
 	duck.release_ms = 260.0
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), duck)

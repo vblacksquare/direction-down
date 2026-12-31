@@ -76,7 +76,7 @@ Every file is about equally loud; `volume_db` puts it in its place. The place is
 | −30 to −36 | `step`, `ui_hover`, `ui_slider`, the loops of the place (calls −25 to −28) |
 
 `Settings._mix` adds three effects: a compressor on `SFX` (a horde presses itself down instead of piling
-up), one on `Music` that listens to `SFX` (the music steps back under loud blows) and a limiter on `Master`.
+up), one on `Music` that listens to `SFX` (the music steps back a little under loud blows) and a limiter on `Master`.
 
 Under water `WaterMuffle` puts a light low pass (2 kHz) before that limiter, over everything: while the eye is under the
 surface, and for just under a second as the local player plunges in (the water seldom closes over his head).
@@ -332,6 +332,9 @@ if it is at that tempo (32272 samples a beat at 44.1 kHz) and 8, 20 or 40 bars l
 
 The endings `run_won` / `run_lost` are sounds (HUD above), written by the same script. They are music of 14 s, so the
 track is silent under them (`Music.play_ending`); they fade out if the next run starts sooner.
+
+**Loudness**, near LUFS (`volume_db` 0): the menu -16, the ship -17, the bosses -13.5; the run -22 with the atmosphere alone,
+-19 with the rhythm, -15 with all four layers, which peak at -1.6 dB.
 
 **Player** (`src/autoload/music.gd`, client only): the layers of a track play through
 `AudioStreamSynchronized`, and menu, run, ship and the boss tracks are clips of one `AudioStreamInteractive` with a
