@@ -2889,6 +2889,10 @@ the `death` clip plays: the limbs first, `glow_from` last.
 it. `mods/core/ruda_wake.gd`, the embers and ribbons behind the mage in flight, is an example. In the warm-up of a match
 (`args.warmup`) there is no player: show what the effect is made of and stand still.
 
+The game plays `step` for whoever plays a character, once every 1.7 m, which fits the hero's stride. A model with a stride
+of its own sets `"own_steps": true` (since API 1.36) and says itself when a foot is down, from its aura: `Drag` in
+`mods/core/toll_fx.gd` is an example. A walker (`rig`) needs none of it.
+
 ### Weapon classes
 
 A weapon that is not swung is an ability with a `weapon`. Its class brings the magazine, the timing, the damage, the

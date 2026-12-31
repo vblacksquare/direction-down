@@ -173,7 +173,7 @@ func register() -> void:
 	api.character({"id": "toll", "power": BODY_POWER, "color": COLOR, "model": "models/toll.glb",
 		"without": ["skill_sprint", "skill_slide", "skill_dash"],
 		"items": {"toll_blade": 1, "toll_chain": 1, "toll_run": 1, "toll_debt": 1, "toll_duel": 1},
-		"animations": {"attack": "toll_cut"}, "aura": "toll_shroud",
+		"animations": {"attack": "toll_cut"}, "aura": "toll_shroud", "own_steps": true,
 		"surfaces": LOOK, "swings": _swings(), "stance": {"clip": "stance"}})
 	api.on("ability.check", _on_check)
 	api.on("move.velocity", _on_velocity)
@@ -198,7 +198,7 @@ func _sounds() -> void:
 	api.sound({"id": "toll_heave", "files": take.call("keeper/keeper_swing", 3), "volume_db": -11.0, "pitch_random": 0.08, "max_distance": 50.0})
 	# The blade in the ground.
 	api.sound({"id": "toll_thump", "files": take.call("guardian/guardian_slam", 3), "volume_db": -13.0, "pitch_random": 0.08, "max_distance": 60.0})
-	api.sound({"id": "toll_step", "files": take.call("guardian/guardian_slam", 3), "volume_db": -27.0, "pitch_random": 0.1, "max_distance": 25.0})
+	api.sound({"id": "toll_step", "files": take.call("guardian/guardian_slam", 3), "volume_db": -21.0, "pitch_random": 0.1, "max_distance": 25.0})
 	# His skull as it falls, and the flower as it opens.
 	api.sound({"id": "toll_skull", "files": take.call("weapons/spear_hit", 4), "volume_db": -16.0, "pitch_random": 0.08, "max_distance": 25.0})
 	api.sound({"id": "toll_bloom", "files": take.call("guardian/guardian_bell", 3), "volume_db": -21.0, "pitch_random": 0.02, "max_distance": 30.0})
