@@ -40,6 +40,9 @@ func _physics_process(_delta: float) -> void:
 	_check_without_picture()
 	_check_picture()
 	_check_endings()
+	_check_bodies()
+	_check_late_pull()
+	_check_glass()
 	print("[test] threshold_hole: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -160,7 +163,7 @@ func _check_endings() -> void:
 	var level := _level(true)
 	var view := Hole.current()
 	var look := ShipBayView.LOOK.duplicate(true)
-	Hooks.emit("flight.look", {"look": look})
+	Hooks.emit("flight.look", {"look": look, "from": Site.ID, "to": ""})
 	_check("the ship shows the hole from here", [look.window, load(str(look.window)) is Shader],
 		[Hole.WINDOW, true])
 	_check("... and its light goes out on their backs", look.ending_light_to < look.ending_light_from, true)
@@ -177,13 +180,15 @@ func _check_endings() -> void:
 	Hooks.emit("flight.look", {"look": other, "from": "green", "to": "ice"})
 	_check("no other flight is touched", other, ShipBayView.LOOK)
 
-	var party := [{"peer": 1, "character": "main", "skin": null, "items": {}},
-		{"peer": 2, "character": "hex_guns", "skin": null, "items": {}},
-		{"peer": 3, "character": "ruda_fire", "skin": null, "items": {}}]
+	var party := _party(["navij", "hex", "ruda"])
 	var picture := EndingHold.new(level, party)
 	add_child(picture)
 	Hole.swallow(1.0)
 	picture.open()
+	# The camera's air is that of the station held, not of the swallowed one it was opened over.
+	_check("the camera is not left in the dark of the swallowed station",
+		[is_equal_approx(picture.camera.environment.ambient_light_energy, level.air.ambient_energy),
+			picture.camera.environment.ambient_light_sky_contribution > 0.9], [true, true])
 	_check("those who stayed are all there", picture.heroes.size(), party.size())
 	_check("... the first of them in the middle",
 		absf(picture.heroes[0].global_position.x - Site.ANCHOR.x) < 0.5, true)
@@ -195,7 +200,122 @@ func _check_endings() -> void:
 		view.advance(0.1)
 	_check("... for all the finale's clock may say", view.shown(), Hole.HELD)
 	_check("... and it grows quiet", view.calm, 1.0)
+	_check("... and each is put out once stone", picture._stilled.size(), party.size())
 	_check("... the camera drawn back", picture.camera.global_position.z > picture.heroes[0].global_position.z + 10.0, true)
 	picture.free()
 	_check("with the picture gone the hole is as told", [view.shown(), view.calm], [1.0, 0.0])
 	level.free()
+
+
+func _party(ids: Array) -> Array:
+	return range(ids.size()).map(func(i: int) -> Dictionary:
+		return {"peer": i + 1, "character": ids[i], "skin": null, "items": {}})
+
+
+## Every body of the game takes the chain its own way, and one a mod brings without the bones asked for still stands there.
+func _check_bodies() -> void:
+	var odd := CharacterDef.new()
+	odd.id = "test_boneless"
+	odd.model = "res://mods/core/models/barrel.glb"
+	Content.characters[odd.id] = odd
+	var level := _level(true)
+	var ids := ["navij", "ruda", "toll", "hex", odd.id]
+	var picture := EndingHold.new(level, _party(ids))
+	add_child(picture)
+	picture.open()
+	_check("all of them are there", picture.heroes.size(), ids.size())
+	for i in ids.size():
+		var rest: EndingHold.Holding = picture._rests[i]
+		var grip := rest.grip()
+		var feet: Vector3 = (picture.heroes[i].get_parent() as Node3D).global_position
+		var hands: bool = ids[i] in ["navij", "ruda", "toll"]
+		_check("%s: hands on the chain or the front of the body" % ids[i], [rest.has_hands(), grip.size()],
+			[hands, 2 if hands else 1])
+		for point in grip:
+			_check("%s: the chain leaves from the body" % ids[i],
+				[Vector2(point.x - feet.x, point.z - feet.z).length() < 1.6, point.y - feet.y > 0.2,
+					point.y - feet.y < 2.6], [true, true, true])
+	for id: String in ["ruda", "toll", "hex"]:
+		_check("%s is its own model" % id, Models.path_of(id) != Models.PLAYER, true)
+	_check("the mage holds as she does everything, in the air", picture._rests[1]._pose, EndingHold.HOLD_RUDA)
+	_check("the dead man holds on his feet", picture._rests[2]._pose, EndingHold.HOLD)
+	_check("a chain for each", picture._chains.size(), ids.size())
+	for i in 100:
+		picture.advance(0.2, i * 0.2)
+	picture.free()
+
+	# Bones of other names altogether, and arms alone.
+	for arms: bool in [false, true]:
+		var place := Node3D.new()
+		add_child(place)
+		var model := Node3D.new()
+		place.add_child(model)
+		var skeleton := Skeleton3D.new()
+		model.add_child(skeleton)
+		var names := ["forearm.L", "hand.L", "forearm.R", "hand.R"] if arms else ["limb", "tail"]
+		for i in names.size():
+			skeleton.add_bone(names[i])
+			skeleton.set_bone_rest(i, Transform3D(Basis.IDENTITY, Vector3(0.1 * i, 0.5 + 0.1 * i, 0.0)))
+		skeleton.reset_bone_poses()
+		var held := EndingHold.Holding.new(model, {}, 0)
+		_check("a body of a mod's own bones holds too", [held.has_hands(), held.grip().size()],
+			[arms, 2 if arms else 1])
+		place.free()
+	level.free()
+	Content.characters.erase(odd.id)
+
+
+## A pull told of before there is anything to show it is shown for what is left of it.
+func _check_late_pull() -> void:
+	Hole.pull(1.0, 60.0)
+	var level := _level(true)
+	var view := Hole.current()
+	_run_on(view, 1.0)
+	_check("a sky made in the middle of a pull is pulling", view.pulling(), 1.0)
+	level.free()
+	Hole.pull(1.0, 0.0)
+	level = _level(true)
+	view = Hole.current()
+	_run_on(view, 1.0)
+	_check("... and not after it", view.pulling(), 0.0)
+	level.free()
+
+
+## The hook "flight.look" may write into what it is handed, and every window a flight may show is drawn by the warm-up.
+func _check_glass() -> void:
+	Hooks.on("flight.look", func(ctx: Dictionary) -> void:
+		ctx.look.window_params["test_param"] = 1.0
+		ctx.look.window_approach["test_grows"] = [0.0, 1.0])
+	var level := _level(true)
+	var bay := ShipBayView.new()
+	add_child(bay)
+	bay.setup(level, {"from": "frozen_reach", "to": "ashen_coast", "boards": []}, "")
+	_check("a mod writes into the looks of a flight",
+		[bay.looks().window_params.get("test_param"), bay.looks().window_approach.has("test_grows")], [1.0, true])
+	bay.advance(10.0, -1.0, 0.1)
+	bay.free()
+	bay = ShipBayView.new()
+	add_child(bay)
+	bay.sample()
+	_check("... and of the warm-up's", bay.looks().window_params.get("test_param"), 1.0)
+	var drawn: Array = []
+	for mesh: MeshInstance3D in bay.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.get_surface_override_material_count():
+			var material := mesh.get_surface_override_material(i) as ShaderMaterial
+			if material and material.shader:
+				drawn.append(material.shader.resource_path)
+	_check("the warm-up draws every window", [ShipBayView.LOOK.window in drawn, Hole.APPROACH in drawn,
+		Hole.WINDOW in drawn], [true, true, true])
+	bay.free()
+	level.free()
+
+	var stage := Node3D.new()
+	add_child(stage)
+	Fx.show("threshold_sky", stage, {"warmup": true})
+	_check("... and the sky of the planet", stage.get_child_count(), View.SHADERS.size())
+	stage.free()
+	stage = Node3D.new()
+	add_child(stage)
+	Fx.show("threshold_sky", stage, {})
+	_check("... which is drawn for nothing else", stage.get_child_count(), 0)
+	stage.free()

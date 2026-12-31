@@ -28,9 +28,9 @@ float noise2(vec2 x) {
 	return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
 }
 
-// A line of half width `half_width` where `d` is nothing, held a pixel wide far off and faded there.
-float line_at(float d, float half_width) {
-	float px = max(fwidth(d), 0.0001);
+// A line of half width `half_width` where `d` is nothing, held a pixel wide far off and faded there. `px`: the metres a
+// pixel covers, taken once for all of them outside any branch, where a derivative is nobody's guess.
+float line_at(float d, float half_width, float px) {
 	float thin = 1.0 - smoothstep(half_width - px, half_width + px, d);
 	return thin * clamp(half_width * 2.5 / px, 0.0, 1.0);
 }
@@ -42,11 +42,11 @@ void vertex() {
 
 // The writing cut into one slab in twenty: a long line and groups of strokes off it, to one side, to the other or
 // through it, each group a letter; how deep the cut is at `from` (metres from the slab's middle).
-float engraved(vec2 from, float seed) {
+float engraved(vec2 from, float seed, float px) {
 	if (fract(seed * 7.0) > 0.5) {
 		from = from.yx;
 	}
-	float cut = line_at(abs(from.y), 0.022) * step(abs(from.x), 0.86);
+	float cut = line_at(abs(from.y), 0.022, px) * step(abs(from.x), 0.86);
 	float place = floor(from.x / 0.34 + 0.5);
 	if (abs(place) <= 2.0) {
 		float pick = fract(sin(place * 12.9898 + seed * 78.233) * 43758.5453);
@@ -59,7 +59,7 @@ float engraved(vec2 from, float seed) {
 		for (float k = 0.0; k < count; k += 1.0) {
 			stroke = min(stroke, abs(along - (k - (count - 1.0) * 0.5) * 0.075));
 		}
-		cut = max(cut, line_at(stroke, 0.017) * (1.0 - step(0.0, reach)));
+		cut = max(cut, line_at(stroke, 0.017, px) * (1.0 - step(0.0, reach)));
 	}
 	return cut;
 }
@@ -92,7 +92,9 @@ void fragment() {
 	}
 	float edge = min(min(in_slab.x, size_x - in_slab.x), min(in_slab.y, deep_y - in_slab.y));
 	// How much of the small work shows: it melts away before it would shimmer.
-	float near = 1.0 - smoothstep(0.018, 0.075, max(fwidth(at.x), fwidth(at.z)));
+	float foot = max(fwidth(at.x), fwidth(at.z));
+	float near = 1.0 - smoothstep(0.018, 0.075, foot);
+	float px = max(foot, 0.0001);
 	// The edges are chipped: the joint opens here and there into a bite out of the stone.
 	float bite = smoothstep(0.5, 0.78, noise2(at.xz * 2.3 + 5.0)) * (0.35 + 0.65 * noise2(at.xz * 7.0));
 	float chip = near * step(0.02, bite) * (1.0 - smoothstep(bite * 0.2, bite * 0.2 + 0.025, edge));
@@ -115,14 +117,14 @@ void fragment() {
 	if (mended > 0.5) {
 		vec3 plate = mix(iron, rust, smoothstep(0.62, 0.9, noise2(at.xz * 0.33 + 3.0)));
 		plate *= 0.86 + 0.28 * tone + 0.1 * noise2(at.xz * 2.1);
-		float rib = line_at(abs(fract(at.x / 0.62) - 0.5) * 0.62, 0.035);
+		float rib = line_at(abs(fract(at.x / 0.62) - 0.5) * 0.62, 0.035, px);
 		plate *= 1.0 - 0.3 * rib;
 		vec2 stud = min(in_slab, vec2(size_x, deep_y) - in_slab) - vec2(0.24);
 		plate *= 1.0 + 0.55 * (1.0 - smoothstep(0.04, 0.08, length(stud)));
 		c = plate;
 	}
 	// A channel of iron runs east and west under every fifth row.
-	float channel = step(mod(row, 5.0), 0.5) * line_at(abs(in_slab.y - DEEP * 0.5), 0.24);
+	float channel = step(mod(row, 5.0), 0.5) * line_at(abs(in_slab.y - DEEP * 0.5), 0.24, px);
 	// Where feet have gone for an age there are scores, thin and pale, a few to a slab.
 	if (near > 0.0 && tone < 0.7) {
 		for (int i = 0; i < 3; i++) {
@@ -132,7 +134,7 @@ void fragment() {
 			vec2 from = in_slab - middle;
 			float along = dot(from, vec2(cos(a), sin(a)));
 			float aside = abs(dot(from, vec2(-sin(a), cos(a))) + 0.05 * (noise2(at.xz * 4.0) - 0.5));
-			float score = line_at(aside, 0.011) * (1.0 - smoothstep(0.35, 0.95, abs(along))) * near;
+			float score = line_at(aside, 0.011, px) * (1.0 - smoothstep(0.35, 0.95, abs(along))) * near;
 			c *= 1.0 + 0.42 * score;
 		}
 	}
@@ -140,15 +142,15 @@ void fragment() {
 	float marked = hash2(vec2(row * 3.0, column + 13.0));
 	if (marked > 0.95 && mended < 0.5 && size_x > 2.4) {
 		vec2 from = in_slab - vec2(size_x, deep_y) * 0.5;
-		float cut = engraved(from, marked * 71.0) * near;
-		float lip = engraved(from + vec2(0.0, 0.035), marked * 71.0) * near;
+		float cut = engraved(from, marked * 71.0, px) * near;
+		float lip = engraved(from + vec2(0.0, 0.035), marked * 71.0, px) * near;
 		c = mix(c, c * 1.3, lip * (1.0 - cut) * 0.7);
 		c = mix(c, seam, cut * 0.7);
 	}
 	c = mix(c, iron * (0.8 + 0.3 * step(0.5, fract(at.x / 0.45))), channel);
 	// The worn edge of a slab catches the light, the seam between two is dark.
 	c *= 1.0 + 0.11 * smoothstep(0.26, 0.09, edge);
-	float gap = line_at(edge, 0.052);
+	float gap = line_at(edge, 0.052, px);
 	// Cracks across a few of them.
 	if (tone > 0.8) {
 		vec2 from = in_slab - vec2(size_x, deep_y) * 0.5;
@@ -157,7 +159,7 @@ void fragment() {
 		// It runs straight and turns sharply, as stone breaks, and dies out before it has crossed far.
 		float jag = abs(fract(along * 1.15 + tone * 9.0) - 0.5) * 0.3 + (noise2(at.xz * 4.0) - 0.5) * 0.16;
 		float d = abs(from.x * cos(turn) + from.y * sin(turn) + jag);
-		gap = max(gap, line_at(d, 0.011) * (1.0 - smoothstep(0.7, 1.5, abs(along))));
+		gap = max(gap, line_at(d, 0.011, px) * (1.0 - smoothstep(0.7, 1.5, abs(along))));
 	}
 	c = mix(c, seam, gap * 0.85);
 	// A bite out of an edge shows the darker heart of the stone.

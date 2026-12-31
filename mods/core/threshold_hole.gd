@@ -22,26 +22,33 @@ const GROWN := 3.0
 
 ## The last calls, kept for a view that is not there yet (a late joiner's level still being built).
 static var _pull := 0.0
-static var _pull_seconds := 0.0
+## When the pull last asked for is over, seconds of the engine's ticks.
+static var _pull_until := 0.0
 static var _swallow := 0.0
 static var _view: WeakRef
 
 
 static func register(api: ModApi) -> void:
+	# Made while the game starts, on a thread of its own, where there is a picture to show them in.
+	if DisplayServer.get_name() != "headless":
+		Table.prepare()
+	# Drawn by nobody but the loading's warm-up (and the tests): what the first sight of the sky has to compile.
+	api.vfx({"id": "threshold_sky", "play": _warm})
 	api.on("level.dressed", func(ctx: Dictionary) -> void: _dress(ctx))
 	api.on("client.tick", func(ctx: Dictionary) -> void: _hold(ctx))
 	api.on("client.run_started", func(ctx: Dictionary) -> void: _begin(ctx))
-	api.on("flight.look", func(ctx: Dictionary) -> void: _window(ctx.look, str(ctx.get("to", ""))))
+	api.on("flight.look", func(ctx: Dictionary) -> void:
+		_window(ctx.look, str(ctx.get("from", "")), str(ctx.get("to", ""))))
 	api.on("ending.hold", func(ctx: Dictionary) -> void: _watch(ctx))
 
 
 ## For `seconds` the hole draws harder, up to `amount` (0 to 1): the Holder lets the chains run out.
 static func pull(amount: float, seconds: float) -> void:
 	_pull = clampf(amount, 0.0, 1.0)
-	_pull_seconds = maxf(seconds, 0.0)
+	_pull_until = _now() + maxf(seconds, 0.0)
 	var view := current()
 	if view:
-		view.pull(_pull, _pull_seconds)
+		view.pull(_pull, maxf(seconds, 0.0))
 
 
 ## The end of the station: how far the hole has swallowed it, 0 to 1. Said as often as liked, with the value of now.
@@ -72,6 +79,7 @@ static func forget(view: View) -> void:
 	if current() == view:
 		_view = null
 		_pull = 0.0
+		_pull_until = 0.0
 		_swallow = 0.0
 
 
@@ -85,14 +93,57 @@ static func _dress(ctx: Dictionary) -> void:
 	(ctx.level as Level).add_child(view)
 	view.setup(ctx)
 	view.swallow(_swallow)
+	# Said before there was anything to show it: what is left of it.
+	if _pull_until > _now():
+		view.pull(_pull, _pull_until - _now())
+
+
+## Everything the sky of this planet draws with, once, on things too small to see: no shader of it is compiled as the
+## level comes. The hole itself fills the picture; the rest are slivers of each.
+static func _warm(parent: Node3D, args: Dictionary) -> void:
+	if not args.get("warmup", false):
+		return
+	Table.prepare()
+	var sliver := BoxMesh.new()
+	sliver.size = Vector3.ONE * 0.01
+	for path: String in View.SHADERS:
+		var material := ShaderMaterial.new()
+		material.shader = load(path)
+		var drawn: GeometryInstance3D
+		if path == View.HOLE:
+			material.set_shader_parameter("lens", Table.lens())
+			material.set_shader_parameter("streaks", Table.streaks())
+			material.set_shader_parameter("cloud", Table.cloud())
+			var quad := QuadMesh.new()
+			quad.size = Vector2(2.0, 2.0)
+			var sheet := MeshInstance3D.new()
+			sheet.mesh = quad
+			drawn = sheet
+		else:
+			var many := MultiMesh.new()
+			many.transform_format = MultiMesh.TRANSFORM_3D
+			many.use_custom_data = true
+			many.mesh = sliver
+			many.instance_count = 1
+			var one := MultiMeshInstance3D.new()
+			one.multimesh = many
+			drawn = one
+		drawn.material_override = material
+		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		drawn.custom_aabb = AABB(Vector3.ONE * -9000.0, Vector3.ONE * 18000.0)
+		parent.add_child(drawn)
+
+
+static func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 ## The ship's glass: on the way here the hole ahead, and on the way home from here (`to` is nowhere) the hole left
 ## behind, with its light.
-static func _window(look: Dictionary, to: String) -> void:
+static func _window(look: Dictionary, from: String, to: String) -> void:
 	if to == Site.ID:
 		_way_there(look)
-	elif to.is_empty() and PlanetDef.current != null and PlanetDef.current.id == Site.ID:
+	elif to.is_empty() and from == Site.ID:
 		_way_home(look)
 
 
@@ -148,6 +199,7 @@ static func _hold(ctx: Dictionary) -> void:
 static func _begin(ctx: Dictionary) -> void:
 	if not bool(ctx.joined):
 		_pull = 0.0
+		_pull_until = 0.0
 		_swallow = 0.0
 		var view := current()
 		if view:

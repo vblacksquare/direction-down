@@ -191,28 +191,36 @@ vec3 hole_look(vec3 dir, vec3 seen_from, float dusk) {
 	float side = 1.0 - 0.55 * across.x;
 	col += vec3(3.4, 2.4, 1.3) * ring * side * (1.0 + 0.9 * boost) + vec3(0.34, 0.16, 0.05) * rim * side;
 
-	// The disk, where the bent ray passes its plane: nearest first.
+	// The disk, where the bent ray passes its plane: nearest first. Where it is met and how wide a pixel is there is
+	// worked out for every pixel of the sky, disk or none: a derivative taken inside a branch is anybody's guess on some
+	// drivers.
+	float first = atan(-si, e.y * ci) + PI_F;
+	int images = plain ? 2 : 3;
+	float met[3];
+	float rads[3];
+	float azs[3];
+	vec2 blurs[3];
+	for (int k = 0; k < images; k++) {
+		float phi = first + float(k) * PI_F;
+		met[k] = textureLod(lens, vec2(u_at, (phi / TURNS * 191.0 + 0.5) / 192.0), 0.0).r;
+		rads[k] = 1.0 / clamp(met[k], 1.0 / (OUTER * 1.02), 1.0 / INNER);
+		// The point met, in the frame of the eye (z towards it), then round the plane of the disk.
+		vec3 at = vec3(sin(phi) * e.x, sin(phi) * e.y, cos(phi));
+		vec2 flat_at = vec2(at.x, at.y * si - at.z * ci);
+		azs[k] = atan(flat_at.y, flat_at.x);
+		vec2 round_it = normalize(flat_at + vec2(0.00001, 0.0));
+		blurs[k] = vec2(length(fwidth(round_it)) / (2.0 * PI_F), fwidth(rads[k]) / (rads[k] * log(OUTER / INNER)));
+	}
 	if (x < REACH) {
-		float first = atan(-si, e.y * ci) + PI_F;
 		vec3 lit = vec3(0.0);
 		float open = 1.0;
-		int images = plain ? 2 : 3;
 		for (int k = 0; k < images; k++) {
-			float phi = first + float(k) * PI_F;
-			float deep = textureLod(lens, vec2(u_at, (phi / TURNS * 191.0 + 0.5) / 192.0), 0.0).r;
 			// Outside the disk (or swallowed).
-			if (deep < 1.0 / (OUTER * 1.02) || deep > 1.0 / INNER) {
+			if (met[k] < 1.0 / (OUTER * 1.02) || met[k] > 1.0 / INNER) {
 				continue;
 			}
-			float rad = 1.0 / deep;
-			// The point met, in the frame of the eye (z towards it), then round the plane of the disk.
-			vec3 at = vec3(sin(phi) * e.x, sin(phi) * e.y, cos(phi));
-			vec2 flat_at = vec2(at.x, at.y * si - at.z * ci);
-			float az = atan(flat_at.y, flat_at.x);
-			float toward = -ci * sin(phi) * e.x;
-			vec2 round_it = normalize(flat_at);
-			vec2 blur = vec2(length(fwidth(round_it)) / (2.0 * PI_F), fwidth(rad) / (rad * log(OUTER / INNER)));
-			vec4 here = disk(rad, az, toward, min(blur, vec2(0.06, 0.12)));
+			float toward = -ci * sin(first + float(k) * PI_F) * e.x;
+			vec4 here = disk(rads[k], azs[k], toward, min(blurs[k], vec2(0.06, 0.12)));
 			// Every image after the first is dimmer, as the eye takes it.
 			here.rgb *= k == 0 ? 1.0 : (k == 1 ? 0.8 : 0.6);
 			lit += open * here.a * here.rgb;
