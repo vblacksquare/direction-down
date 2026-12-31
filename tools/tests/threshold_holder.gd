@@ -46,6 +46,7 @@ func _physics_process(_delta: float) -> void:
 	_check_registry()
 	_slot = _spawn()
 	_check_one_phase()
+	_check_walking()
 	_check_blows()
 	_check_lash()
 	_check_stones()
@@ -134,6 +135,27 @@ func _check_one_phase() -> void:
 
 
 ## Each blow on the ground: shown before it hurts, hits who stays in it, misses who got out of it.
+## It walks as it strikes with a `moves` attack, and the chain never lets it far from its point.
+func _check_walking() -> void:
+	_fresh()
+	_world.enemies.memories[_slot]["holder_home"] = _at
+	_place(_a, Vector3(40.0, 0.0, 0.0))
+	_place(_b, Vector3(40.0, 0.0, 3.0))
+	_cast("holder_sweep")
+	for k in 40:
+		_tick()
+		_world.enemies.step(DT)
+	_check("it walks as it reaps", _world.enemies.pos[_slot].distance_to(_at) > 0.2, true)
+	for k in roundi(16.0 / DT):
+		_fresh_hp()
+		_tick()
+		_world.enemies.step(DT)
+	var gone := Vector2(_world.enemies.pos[_slot].x - _at.x, _world.enemies.pos[_slot].z - _at.z).length()
+	# 14 m of chain (the design's figure), and a step over it before it turns back.
+	_check("... and the chain holds it by its point", [gone > 6.0, gone < 15.5], [true, true])
+	_fresh()
+
+
 func _check_blows() -> void:
 	# [attack, where one stands in it, where one gets to, out of it]
 	for row: Array in [["holder_arrival", Vector3(6.0, 0.0, 0.0), Vector3(22.0, 0.0, 0.0)],
