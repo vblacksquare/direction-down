@@ -83,9 +83,9 @@ vec3 space(vec3 dir, float spread, float clouded) {
 	float fine = textureLod(cloud, dir * 4.3 + vec3(0.2), 0.0).r;
 	float body = smoothstep(0.42, 0.82, big * 0.55 + small * 0.3 + fine * 0.15);
 	float lane = smoothstep(0.55, 0.72, small * 0.6 + fine * 0.4);
-	vec3 col = vec3(0.0055, 0.0085, 0.019);
-	col += vec3(0.011, 0.019, 0.042) * body * (0.45 + 0.9 * band) * clouded;
-	col += vec3(0.020, 0.024, 0.040) * band * smoothstep(0.35, 0.75, small) * (1.0 - lane * 0.8) * clouded;
+	vec3 col = vec3(0.0085, 0.0135, 0.03);
+	col += vec3(0.017, 0.031, 0.068) * body * (0.45 + 0.9 * band) * clouded;
+	col += vec3(0.028, 0.035, 0.06) * band * smoothstep(0.35, 0.75, small) * (1.0 - lane * 0.8) * clouded;
 	col += stars(dir, 62.0, 0.20, 0.085, spread) * 0.55;
 	col += stars(dir, 27.0, 0.07, 0.065, spread) * 1.1;
 	if (!plain) {
@@ -232,7 +232,7 @@ void fragment() {
 
 	// Under the decks there is something to be afraid of: far below, what has already been torn off runs north in one
 	// great ember river that winds down and in under the hole.
-	if (dir.y < -0.01 && !plain) {
+	if (dir.y < -0.01) {
 		float deep = smoothstep(0.01, 0.2, -dir.y);
 		vec3 eye = CAMERA_POSITION_WORLD;
 		float reach = (eye.y + DRAIN_DEPTH) / max(-dir.y, 0.03);
@@ -242,7 +242,8 @@ void fragment() {
 		float a = atan(p.y, p.x) + l * 2.1 - clock * 0.016;
 		vec2 round_it = vec2(cos(a), sin(a));
 		float big = textureLod(cloud, vec3(round_it * 0.66, l * 0.6 - clock * 0.004), 0.0).r;
-		float small = textureLod(cloud, vec3(round_it * 2.0, l * 1.7 - clock * 0.009 + 0.4), 0.0).r;
+		// On low settings the river is its broad wisps only.
+		float small = plain ? big : textureLod(cloud, vec3(round_it * 2.0, l * 1.7 - clock * 0.009 + 0.4), 0.0).r;
 		float wisp = smoothstep(0.5, 0.82, big * 0.66 + small * 0.34);
 		float near = exp(-far_off / 2200.0);
 		vec3 stuff = mix(vec3(0.022, 0.026, 0.046), vec3(0.24, 0.074, 0.017), smoothstep(0.1, 0.75, near)) * wisp;

@@ -13,9 +13,9 @@ const AIR := {
 	"shadow_opacity": 0.86,
 	# The cold from above, which keeps the shade readable.
 	"fill_color": Color(0.45, 0.68, 0.92),
-	"fill_energy": 0.62,
+	"fill_energy": 0.8,
 	"fill_pitch": -58.0,
-	"ambient_energy": 1.55,
+	"ambient_energy": 1.95,
 	"sky_zenith": Color(0.19, 0.31, 0.47),
 	"sky_horizon": Color(0.21, 0.29, 0.38),
 	"sky_ground": Color(0.2, 0.18, 0.15),
