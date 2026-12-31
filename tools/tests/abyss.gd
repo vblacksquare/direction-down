@@ -8,6 +8,7 @@ extends Node
 
 const ID := "threshold"
 const SEED := 11
+const Site := preload("res://mods/core/threshold_site.gd")
 ## One-way latency, ticks (100 ms).
 const LATENCY := 6
 ## A minute, ticks.
@@ -99,10 +100,11 @@ func _check_players() -> void:
 	_server.hp = full
 
 
-## A client walks off the side of the dock: the server swallows it, and its prediction follows.
+## A client walks off the north of the anchor: the server swallows it, and its prediction follows.
 func _check_prediction() -> void:
-	var dock := _deck_point(0.0, 150.0)
-	_server.teleport(dock + Vector3(0.0, 0.2, 0.0))
+	# The north side of the anchor is open to the hole: nothing stands along it.
+	var edge := _deck_point(0.0, Site.ANCHOR.y - Site.ANCHOR_RADIUS + 7.0)
+	_server.teleport(edge + Vector3(0.0, 0.2, 0.0))
 	_server.hp = float(_server.stats["max_health"])
 	var space := SubViewport.new()
 	space.own_world_3d = true
@@ -119,8 +121,8 @@ func _check_prediction() -> void:
 	client.set_process(false)
 	_client_world.local_player = client
 	client.sheet_open = true
-	# East of the dock is nothing.
-	client.yaw = -PI / 2.0
+	# North of it is nothing.
+	client.yaw = 0.0
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	await _play(60)
@@ -134,7 +136,7 @@ func _check_prediction() -> void:
 			break
 	Input.action_release("move_forward")
 	await _play(90)
-	_check("walking off the dock is swallowed", _swallowed.size(), 1)
+	_check("walking off the deck is swallowed", _swallowed.size(), 1)
 	_check("... the client had fallen with it", lowest < -20.0, true)
 	_check("... and stands where the server has it", [client.position.distance_to(_server.position) < 0.1,
 		client.position.y > -0.5, _world.level.is_void(client.position.x, client.position.z)], [true, true, false])

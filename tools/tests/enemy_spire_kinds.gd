@@ -34,3 +34,9 @@ func _run() -> void:
 	print("  nowhere to stand high up on: %s" % [none])
 	_check("most kinds are tried (%d of %d)" % [ids.size() - none.size(), ids.size()], none.size() * 2 < ids.size(), true)
 	_verdict("enemy_spire_kinds")
+
+
+## The flat ground round the kind tried is there for the planet's shape, not to be tried: on a plan of the planet's own
+## (the Threshold) pieces stand on it, and the top of their arches would be taken for a place on it.
+func _find() -> Array:
+	return super().filter(func(spot: Dictionary) -> bool: return spot.id != LevelBuiltinPieces.flat().id)
