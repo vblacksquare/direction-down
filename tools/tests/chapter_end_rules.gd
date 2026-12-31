@@ -1,0 +1,299 @@
+extends Node
+## The rules of the way off a boss may change (Evacuation): the zone where the party came down, a countdown that starts by
+## itself, no gun and no fire, and the boss point's place, which somebody may take and hold while the others leave. On the
+## server alone, with players who have no connection; chapter_end_net.gd has it with clients. Exits with code 1 if a
+## check fails.
+##
+## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/chapter_end_rules.gd
+
+const DT := NetConst.PHYS_DT * NetConst.ENEMY_TICK_EVERY
+## The way off of the story's end, shorter.
+const RULES := {"at": "landing", "leaves": true, "time": 30.0, "charge": 1.0, "end": "swallowed", "hold_radius": 6.0}
+
+var _world: World
+var _evac: Evacuation
+var _a: Player
+var _b: Player
+var _c: Player
+## The boss point, 100 m from where the party comes down.
+var _point: Vector3
+var _land: Vector3
+var _frames := 0
+var _failed := 0
+var _held: Array = []
+var _ended: Array = []
+var _leaves: Array = []
+var _refuse := false
+
+
+func _ready() -> void:
+	InputSetup.apply()
+	Mods.load_all("server")
+	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
+	Hooks.on("run.ended", func(ctx: Dictionary) -> void: _ended.append(ctx.won))
+	Hooks.on("evacuation.hold", func(ctx: Dictionary) -> void: _held.append([ctx.player.id, ctx.holding]))
+	Hooks.on("evacuation.leave", func(ctx: Dictionary) -> void:
+		_leaves.append(ctx.player.kind)
+		if _refuse:
+			ctx.cancel = true)
+	# Where the journey is over, so that the run ends here rather than flying on.
+	Net.args["start-planet"] = "threshold"
+	_world = World.new()
+	add_child(_world)
+	_world.setup_server(1)
+	_world.set_physics_process(false)
+
+
+func _physics_process(_delta: float) -> void:
+	_frames += 1
+	if _frames != 3:
+		return
+	_evac = _world.evacuation
+	var mid := _world.level.spawn_rect.get_center()
+	_land = Vector3(mid.x, _world.level.layout.terrain_at(mid.x, mid.y), mid.y)
+	var far := _land + Vector3(0.0, 0.0, -100.0)
+	_point = Vector3(far.x, _world.level.height_at(far.x, far.z), far.z)
+	_a = _player(1)
+	_b = _player(2)
+	_c = _player(3)
+	_check_opening()
+	_check_taking()
+	_check_holder()
+	_check_departure()
+	_check_only_holding()
+	_check_alone()
+	_check_reset_and_refusal()
+	print("[test] chapter_end_rules: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## A new run, the boss dead, the zone about to open.
+func _begin(rules: Dictionary = RULES) -> void:
+	_world.run_over = false
+	_world.run_time = 100.0
+	_evac.reset()
+	_held.clear()
+	_ended.clear()
+	_leaves.clear()
+	for p: Player in _world.players.values():
+		p.alive = true
+		p.waiting = false
+		p.hp = p.stats.max_health
+		p.effects.clear()
+		_press(p, false)
+		_at(p, _point + Vector3(30.0, 0.0, 30.0))
+	_evac.start(_point, rules.duplicate())
+
+
+func _check_opening() -> void:
+	_begin()
+	var s := _evac.state()
+	_check("the zone is where the party came down, not at the boss point", s.center, _land)
+	_check("... the boss point is told apart", [s.hold_at, s.hold_radius, s.end], [_point, 6.0, "swallowed"])
+	_check("... the fog starts a little beyond it, not at the far corner", s.fog_from, 170.0, 0.01)
+	_skip(0.9)
+	_check("nothing moves while the ship comes", [_evac.stage, _leaves], ["charge", []])
+	_skip(0.2)
+	_check("the countdown starts by itself as the zone opens", [_evac.stage, _leaves], ["leaving", ["none"]])
+	_check("... for the whole time", Evacuation.time_left(_evac.state(), _world.run_time), 30.0, 0.2)
+	_check("... the boss point is inside the fog's edge still", Evacuation.in_fog(_evac.state(), _point,
+		_world.run_time), false)
+	_check("... and nobody is aboard or holding yet", [_evac.saved, _evac.holding.size(), _evac.hurried], [[], 0, false])
+
+
+func _check_taking() -> void:
+	_begin()
+	_skip(1.1)
+	_at(_c, _point + Vector3(8.0, 0.0, 0.0))
+	_press(_c, true)
+	_skip(3.0)
+	_check("out of reach of the point the key does nothing", _evac.holding.size(), 0)
+	_press(_c, false)
+	_skip(0.1)
+	_at(_c, _point + Vector3(3.0, 0.0, 0.0))
+	_press(_c, true)
+	_skip(0.5)
+	_press(_c, false)
+	_skip(3.0)
+	_check("a touch of the key takes nobody's place", _evac.holding.size(), 0)
+	_press(_c, true)
+	_skip(Evacuation.HOLD_TIME - 0.2)
+	_check("not yet", _evac.holding.size(), 0)
+	_skip(0.25)
+	_check("held long enough, the place is taken", [_evac.holding, _c.motor.holding, _held],
+		[{3: "p3"}, true, [[3, true]]])
+	_skip(5.0)
+	_check("the same long press does not let go of it", _evac.holding.size(), 1)
+	_press(_c, false)
+	_skip(0.1)
+	_press(_c, true)
+	_skip(Evacuation.HOLD_TIME + 0.05)
+	_check("held again, it is let go", [_evac.holding.size(), _c.motor.holding, _held],
+		[0, false, [[3, true], [3, false]]])
+	_press(_c, false)
+	# A fallen teammate comes first: the same key brings them back.
+	_at(_b, _c.position + Vector3(1.0, 0.0, 0.0))
+	_b.alive = false
+	_press(_c, true)
+	_skip(3.0)
+	_check("beside a fallen teammate the key is for them", _evac.holding.size(), 0)
+	_b.alive = true
+	_press(_c, false)
+
+
+func _check_holder() -> void:
+	_begin()
+	_skip(1.1)
+	_hold_place(_c)
+	var me := {"kind": "player", "id": 3}
+	_check("nothing hurts who holds the point", _world.ref_invulnerable(me), true)
+	_check("... and others are as they were", _world.ref_invulnerable({"kind": "player", "id": 1}), false)
+	# The keys move nobody who holds it: forward, jump and crouch for a second.
+	var from := _c.position
+	var frame := [1, 0.0, -1.0, 0.0, 0.0, NetConst.BTN_JUMP | NetConst.BTN_JUMP_HELD | NetConst.BTN_SPRINT, [], 0]
+	_c.motor.grounded = true
+	for i in 60:
+		PlayerMotor.step(_c, frame, _c.stats, _c.motor, NetConst.PHYS_DT)
+	_check("... nor do their own keys move them", Vector2(_c.position.x - from.x, _c.position.z - from.z).length(), 0.0,
+		0.05)
+	_check("... and the hands are busy as if stunned", [_c.motor.crouching, _c.position.y - from.y < 0.5], [false, true])
+	# Late in the countdown the fog is over the boss point, and poisons everybody in it but the holder.
+	_at(_a, _point + Vector3(2.0, 0.0, 2.0))
+	_evac.rules.poison_time = 30.0
+	_evac.rules.poison_every = 0.5
+	_world.run_time = _evac.ends_at - 4.0
+	_skip(1.5)
+	_check("the fog has come over the point", Evacuation.in_fog(_evac.state(), _c.position, _world.run_time), true)
+	_check("... it poisons who stands there, not who holds it", [_a.effects.is_empty(), _c.effects.is_empty()],
+		[false, true])
+
+
+func _check_departure() -> void:
+	_begin()
+	_skip(1.1)
+	_hold_place(_c)
+	_at(_b, _land + Vector3(2.0, 0.0, 0.0))
+	_skip(0.6)
+	_check("one aboard and one holding: still somebody to wait for", _evac.hurried, false)
+	_at(_a, _land + Vector3(-2.0, 0.0, 0.0))
+	_skip(0.1)
+	_check("everybody aboard or holding: the last seconds run", [_evac.hurried,
+		Evacuation.time_left(_evac.state(), _world.run_time) <= 3.0], [true, true])
+	_at(_a, _point + Vector3(20.0, 0.0, 0.0))
+	_skip(Evacuation.SETTLE + 0.1)
+	_check("... one steps out: the whole countdown is back", [_evac.hurried,
+		Evacuation.time_left(_evac.state(), _world.run_time) > 20.0], [false, true])
+	_world.enemies.spawn(_world.enemies.defs[0].id, _point + Vector3(30.0, 2.0, 0.0), {}, 1.0)
+	_world.run_time = _evac.ends_at - 0.05
+	_skip(0.1)
+	_check("the ship takes who is in the zone; who holds is neither saved nor left", [_evac.stage, _evac.saved,
+		_evac.holding.keys()], ["burning", [2], [3]])
+	_check("... there is no fire", Evacuation.fire_radius(_evac.state(), _world.run_time + 3.0), 0.0)
+	_skip(Evacuation.LIFT + 0.2)
+	_check("... what stayed behind is swallowed", [_a.alive, _b.alive, _c.alive], [false, true, true])
+	_check("... and nothing burns: the enemies are where they were", _world.enemies.alive_count, 1)
+	_skip(float(_evac.rules.burn))
+	_check("the run is won, with one aboard and one left to hold", [_world.run_over, _ended], [true, [true]])
+	_world.enemies.clear()
+
+
+## Nobody aboard at all: the one who holds still wins it for everybody.
+func _check_only_holding() -> void:
+	_begin()
+	_skip(1.1)
+	_hold_place(_c)
+	_at(_a, _point + Vector3(20.0, 0.0, 0.0))
+	_at(_b, _point + Vector3(-20.0, 0.0, 0.0))
+	_world.run_time = _evac.ends_at - 0.05
+	_skip(Evacuation.LIFT + float(_evac.rules.burn) + 0.3)
+	_check("nobody made it to the dock, but the place is held: won", [_ended, _evac.saved, _a.alive, _c.alive],
+		[[true], [], false, true])
+	_begin()
+	_skip(1.1)
+	for p: Player in [_a, _b, _c]:
+		_at(p, _point + Vector3(20.0, 0.0, 0.0))
+	_world.run_time = _evac.ends_at - 0.05
+	_skip(Evacuation.LIFT + float(_evac.rules.burn) + 0.3)
+	_check("nobody aboard and nobody holding: lost", _ended, [false])
+
+
+func _check_alone() -> void:
+	for p: Player in [_a, _b]:
+		_world.players.erase(p.peer_id)
+	_begin()
+	_skip(1.1)
+	_hold_place(_c)
+	_skip(0.1)
+	_check("alone and holding: nobody to wait for", _evac.hurried, true)
+	_skip(3.0 + Evacuation.LIFT + float(_evac.rules.burn) + 0.3)
+	_check("... and the run is won", _ended, [true])
+	_begin()
+	_skip(1.1)
+	_at(_c, _land)
+	_skip(3.2 + Evacuation.LIFT + float(_evac.rules.burn) + 0.3)
+	_check("alone and aboard: won, nobody holds", [_ended, _evac.saved, _evac.holding.size()], [[true], [3], 0])
+	for p: Player in [_a, _b]:
+		_world.players[p.peer_id] = p
+
+
+func _check_reset_and_refusal() -> void:
+	_begin()
+	_skip(1.1)
+	_hold_place(_c)
+	_evac.came_back(3, 9)
+	_check("back under another number, the place is still held", _evac.holding.keys(), [9])
+	_evac.reset()
+	_check("another level lets go of everything", [_evac.holding.size(), _c.motor.holding, _evac.stage],
+		[0, false, "none"])
+	_refuse = true
+	_begin()
+	_skip(1.1)
+	_check("a mod may refuse the countdown that would start by itself", [_evac.stage, _leaves], ["open", ["none"]])
+	_refuse = false
+	_at(_a, _land)
+	_check("... and it can still be asked for", [_evac.try_leave(_a), _evac.stage], [true, "leaving"])
+	_begin({})
+	_check("a boss that asks for nothing has the way off it always had", [_evac.center, _evac.rules.end,
+		_evac.rules.leaves, _evac.state().hold_radius], [_point, "fire", false, 0.0])
+	_skip(3.1)
+	_press(_c, true)
+	_at(_c, _point)
+	_skip(3.0)
+	_check("... nobody starts it and nobody can stay behind", [_evac.stage, _evac.holding.size()], ["open", 0])
+
+
+func _player(peer: int) -> Player:
+	var p := _world._create_player(peer, "p%d" % peer, false, Vector3(0.0, 0.1, 0.0))
+	_world.set_character(p, "")
+	p.hp = p.stats.max_health
+	return p
+
+
+func _at(p: Player, at: Vector3) -> void:
+	p.teleport(Vector3(at.x, _world.level.height_at(at.x, at.z), at.z))
+
+
+## The key down or up, as the last frame of a client has it.
+func _press(p: Player, down: bool) -> void:
+	p.last_frame = [0, 0.0, 0.0, 0.0, 0.0, NetConst.BTN_INTERACT_HELD if down else 0, [], 0]
+
+
+func _hold_place(p: Player) -> void:
+	_at(p, _point + Vector3(2.0, 0.0, 0.0))
+	_press(p, true)
+	_skip(Evacuation.HOLD_TIME + 0.05)
+	_press(p, false)
+	_skip(0.1)
+
+
+func _skip(seconds: float) -> void:
+	for i in roundi(seconds / DT):
+		_world.run_time += DT
+		_evac.step(DT)
+
+
+func _check(what: String, got: Variant, want: Variant, tolerance: float = 0.0) -> void:
+	var ok: bool = absf(float(got) - float(want)) <= tolerance if tolerance > 0.0 or want is float else got == want
+	print("%s %s (got %s, want %s)" % ["  ok  " if ok else "FAILED", what, got, want])
+	if not ok:
+		_failed += 1

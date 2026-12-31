@@ -1117,7 +1117,8 @@ func ref_invulnerable(r: Dictionary) -> bool:
 		return false
 	var p: Player = players.get(r.id)
 	return p != null and (p.god or float(p.motor["invuln_time"]) > 0.0
-		or (evacuation != null and evacuation.saved.has(r.id)) or (scenes != null and scenes.shields(r.id)))
+		or (evacuation != null and (evacuation.saved.has(r.id) or evacuation.holding.has(r.id)))
+		or (scenes != null and scenes.shields(r.id)))
 
 
 ## Armor added (or removed) by status effects.
@@ -2237,6 +2238,8 @@ func _came_back(np: Player) -> void:
 	if left.has("peer"):
 		enemies.sides.owner_returned(int(left.peer), np.peer_id)
 		evacuation.came_back(int(left.peer), np.peer_id)
+	# Whoever left holding a place holds it still, if it is still there to hold.
+	np.motor["holding"] = evacuation.holding.has(np.peer_id)
 
 
 @rpc("any_peer", "reliable")

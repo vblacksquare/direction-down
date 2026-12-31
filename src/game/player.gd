@@ -753,7 +753,7 @@ func _apply_frame(frame: Array, delta: float) -> void:
 			if not (Content.actions[id] as ActionDef).hold and ActionDef.pressed(frame, id):
 				Hooks.emit("action.pressed", {"world": world, "player": {"kind": "player", "id": peer_id}, "action": id})
 	world.lag_comp.shooter = 0
-	if not stunned and int(frame[5]) & NetConst.BTN_INTERACT:
+	if not stunned and not motor.get("holding", false) and int(frame[5]) & NetConst.BTN_INTERACT:
 		world.player_interact(self)
 
 
