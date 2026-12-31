@@ -535,9 +535,11 @@ func _on_death(ctx: Dictionary) -> void:
 	if world.solids != null:
 		# What is left of it, for who comes later: a mark in the solids, under the deck.
 		var at: Vector3 = ctx.position
-		var stays := Fx.rest_spot(world.boss_fight.point(), at, Fx.land_stumps(world.level))
+		var size := world.enemies.scale_of(ctx.enemy)
+		var stays := Fx.rest_spot(world.boss_fight.point(), at, Fx.land_stumps(world.level),
+			size / Content.enemies[ID].size_scale())
 		world.solids.add({"center": at + Vector3(0.0, -30.0, 0.0), "size": Vector3(0.2, 0.2, 0.2), "yaw": 0.0,
-			"walkable": false, "data": {REMNANT_KEY: true, "stays": stays}})
+			"walkable": false, "data": {REMNANT_KEY: true, "stays": stays, "size": size}})
 
 
 # --- The darkness -------------------------------------------------------------

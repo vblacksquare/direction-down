@@ -18,6 +18,9 @@ const STANDS_OFF := 7.0
 ## Dead, it kneels this far north of its point. Stone as it is, it reaches 6 m south of where it kneels: the 6 m round
 ## the point, where one takes over, and a camera 6 m behind that hero, on any side, stay out of it.
 const RESTS_OFF := 20.0
+## ... of which this much is its own reach south; a bigger one (a mutation, a mod) kneels as much farther, up to twice.
+const RESTS_BODY := 5.9
+const RESTS_GROWN := Vector2(0.5, 2.0)
 ## Who dies farther from the point than this (called by a mod, sent off by the console) stays where it fell.
 const RESTS_NEAR := 30.0
 ## Where it may kneel, from the first spot, is searched this far aside and farther north, in these steps.
@@ -44,7 +47,7 @@ static func draw_solid(ctx: Dictionary, _dir: String) -> void:
 	elif data.has("holder_remnant"):
 		ctx.cancel = true
 		if world and world.fx_root():
-			Remnant.of(world).stays(data.stays)
+			Remnant.of(world).stays(data.stays, float(data.get("size", 0.0)))
 		return
 	else:
 		return
@@ -68,11 +71,13 @@ static func land_stumps(level: Level) -> Array:
 
 
 ## Where it comes to rest when it dies at `at`, its point being `point`, among `stones` (boxes [centre, size, yaw]).
-## The server and the clients come to the same spot.
-static func rest_spot(point: Vector3, at: Vector3, stones: Array) -> Vector3:
+## The server and the clients come to the same spot. `grown`: how big it died, times its own size.
+static func rest_spot(point: Vector3, at: Vector3, stones: Array, grown: float = 1.0) -> Vector3:
 	if Vector2(at.x - point.x, at.z - point.z).length() > RESTS_NEAR:
 		return at
-	var first := Vector3(clampf(at.x, point.x - 6.0, point.x + 6.0), at.y, point.z - RESTS_OFF)
+	var big := clampf(grown, RESTS_GROWN.x, RESTS_GROWN.y)
+	var off := RESTS_OFF + RESTS_BODY * (big - 1.0)
+	var first := Vector3(clampf(at.x, point.x - 6.0, point.x + 6.0), at.y, point.z - off)
 	var best := first
 	var score := INF
 	var north := 0.0
@@ -81,7 +86,7 @@ static func rest_spot(point: Vector3, at: Vector3, stones: Array) -> Vector3:
 		while aside <= RESTS_ASIDE:
 			var spot := first + Vector3(aside, 0.0, -north)
 			# The nearest of those with the fewest stones in them.
-			var in_it := stones.filter(func(s: Array) -> bool: return kneels_into(spot, s)).size()
+			var in_it := stones.filter(func(s: Array) -> bool: return kneels_into(spot, s, big)).size()
 			var this := in_it * 1000.0 + Vector2(aside, north).length()
 			if this < score:
 				best = spot
@@ -93,10 +98,10 @@ static func rest_spot(point: Vector3, at: Vector3, stones: Array) -> Vector3:
 
 ## Whether the stone kneeling at `spot` would be into a stone of the deck (its body: 6.5 m to each side, 9 m north of
 ## where it kneels and 6 m south of it).
-static func kneels_into(spot: Vector3, stone: Array) -> bool:
+static func kneels_into(spot: Vector3, stone: Array, grown: float = 1.0) -> bool:
 	var rel: Vector3 = (stone[0] as Vector3) - spot
 	var half: Vector3 = (stone[1] as Vector3) * 0.5
-	return absf(rel.x) < 6.5 + half.x and rel.z > -9.0 - half.z and rel.z < 6.0 + half.z
+	return absf(rel.x) < 6.5 * grown + half.x and rel.z > -9.0 * grown - half.z and rel.z < 6.0 * grown + half.z
 
 
 ## A stump of a broken pier (tools/blender/threshold_holder_stumps.py), as big as the box that stops bodies. Three of
@@ -351,8 +356,10 @@ static func dies(world: World, death: Dictionary) -> bool:
 	if world.fx_root() == null:
 		return false
 	var at: Vector3 = death.position
-	var end := Remnant.of(world)
-	return end.dies(at, float(death.yaw), rest_spot(Chain.point(world), at, land_stumps(world.level)))
+	var def: EnemyDef = Content.enemies[Site.BOSS]
+	var size := float(death.get("scale", def.size_scale()))
+	var rest := rest_spot(Chain.point(world), at, land_stumps(world.level), size / def.size_scale())
+	return Remnant.of(world).dies(at, float(death.yaw), rest, size)
 
 
 # --- Helpers ------------------------------------------------------------------
@@ -763,6 +770,7 @@ class Remnant extends Node3D:
 	var _from := Vector3.ZERO
 	var _to := Vector3.ZERO
 	var _yaw := 0.0
+	var _size := 0.0  # times its model, as it died
 	var _time := 0.0
 	var _done := 0
 
@@ -777,7 +785,8 @@ class Remnant extends Node3D:
 		return end
 
 	## It dies here and now. False when it cannot be drawn: the game's own death is shown then.
-	func dies(at: Vector3, yaw: float, to: Vector3) -> bool:
+	func dies(at: Vector3, yaw: float, to: Vector3, size: float) -> bool:
+		_size = size
 		_from = at
 		_yaw = yaw
 		_to = to
@@ -788,8 +797,9 @@ class Remnant extends Node3D:
 		return true
 
 	## Who comes later finds it as it was left.
-	func stays(at: Vector3) -> void:
+	func stays(at: Vector3, size: float) -> void:
 		if _figure == null and _time == 0.0:
+			_size = size
 			_from = at
 			_to = at
 			_yaw = 0.0
@@ -799,7 +809,7 @@ class Remnant extends Node3D:
 	func _lay(time: float) -> bool:
 		if _figure and world.body_lies(_figure):
 			return true
-		_figure = world.lay_body(Site.BOSS, "death", _from, _yaw, time)
+		_figure = world.lay_body(Site.BOSS, "death", _from, _yaw, time, _size)
 		return _figure != null
 
 	func _process(delta: float) -> void:
@@ -818,7 +828,7 @@ class Remnant extends Node3D:
 		_figure.at.y = world.level.height_at(_figure.at.x, _figure.at.z) + way.y
 		_figure.yaw = lerp_angle(_yaw, 0.0, way.x)
 		if _time < CHAIN_AT + 3.0:
-			Chain.of(world).fallen(_figure.at, _figure.yaw)
+			Chain.of(world).fallen(_figure.at, _figure.yaw, _size)
 		_beats()
 
 	## How much of the way to where it kneels is behind it (x) and how high it is over the deck (y), `time` seconds

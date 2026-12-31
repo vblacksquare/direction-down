@@ -138,6 +138,10 @@ func _check_rest(level: Level, home: Vector3, stumps: Array, run_seed: int, bad:
 			if (not on or stumps.any(func(s: Array) -> bool: return Fx.kneels_into(rest, s))) \
 					and not run_seed in bad.rest:
 				bad.rest.append(run_seed)
+			# Grown by half again (a mutation, a mod), it kneels as much farther, so the place stays as clear.
+			var large := Fx.rest_spot(home, at, stumps, 1.5)
+			if maxf(home.z - large.z - BODY.z * 1.5, 0.0) < PLACE + CAMERA and ring < 30.0 and not run_seed in bad.place:
+				bad.place.append(run_seed)
 			# While it is carried: over the place only when it is over heads there.
 			var far := Vector2(rest.x - at.x, rest.z - at.z).length()
 			for i in 60:
