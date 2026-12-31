@@ -279,6 +279,22 @@ func _check_files() -> void:
 		read.save.stats.Anna.sources, read.save.stats.Anna.dot_items, read.save.stats.Anna.found, read.save.facts.Anna],
 		["ruda", {"ruda_fire": 1, "ruda_hoarded": 8, "armor_plate": 3}, {"ruda_beam": 42.0}, {"burn": "ruda_sea"},
 		{"ruda_fire": true}, {"core:ruda_pyre": 1}])
+	# From before Toll's levy left his debt (0.8.1): [items, raised, the items and the raised of today].
+	for toll: Array in [
+			[{"toll_blade": 2, "toll_debt": 6}, {"toll_debt": {"share": 1, "back": 4}},
+				{"toll_blade": 2, "toll_debt": 6, "toll_levy": 5}, {"toll_debt": {"share": 1, "back": 4}, "toll_levy": {"back": 4}}],
+			[{"debt_respite": 3}, {}, {"debt_respite": 3, "toll_levy": 1}, {}],
+			[{"debt_eye": 3}, {"debt_eye": {"share": 2}}, {"debt_eye": 3, "toll_debt": 3},
+				{"debt_eye": {"share": 2}, "toll_debt": {"share": 2}}],
+			[{"toll_debt": 2, "debt_pledge": 1}, {}, {"toll_debt": 2, "debt_pledge": 1}, {}]]:
+		var save := good.duplicate(true)
+		_put(save, ["players", "Anna", "character"], "toll")
+		_put(save, ["players", "Anna", "items"], toll[0])
+		_put(save, ["players", "Anna", "raised"], toll[1])
+		var loaded_toll := _load(save)
+		_check("Toll of a save with %s has both halves of his debt" % [toll[0]], [loaded_toll.error,
+			RunKeeper.unfit(loaded_toll.save), loaded_toll.save.players.Anna.items, loaded_toll.save.players.Anna.raised],
+			["", "", toll[2], toll[3]])
 	var old := good.duplicate(true)
 	old.level.mode = "story"
 	old.level.options.modifiers = ["last_life"]

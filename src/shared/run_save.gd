@@ -373,7 +373,31 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 	out["planet_stage"] = r.whole(from.get("planet_stage", 0), 0, 100000)
 	# Nor what was bought, before chests grew dearer by it.
 	out["bought"] = r.counts(from.get("bought", {}))
+	_split_debt(out)
 	return out
+
+
+## Toll of a save from before his levy was a passive of its own (0.8.1): he held it and the debt in one, or in one
+## variation of it that belongs to either today. He gets the other half, with the levels that raised its number.
+static func _split_debt(player: Dictionary) -> void:
+	const NUMBERS := {"toll_debt": "share", "toll_levy": "back"}
+	if player.character != "toll" or not NUMBERS.keys().all(func(id: String) -> bool: return Content.items.has(id)):
+		return
+	var held := {}
+	for id: String in player.items:
+		var root := Content.root_of(id)
+		if NUMBERS.has(root):
+			held[root] = id
+	if held.size() != 1:
+		return
+	var other := "toll_levy" if held.has("toll_debt") else "toll_debt"
+	var times := int((player.raised.get(held.values()[0], {}) as Dictionary).get(NUMBERS[other], 0))
+	player.items[other] = 1 + times
+	if times > 0:
+		player.raised[other] = {NUMBERS[other]: times}
+	# The cards that wait may name a number that has moved: they are dealt anew.
+	for key: String in ["offer", "offer_stats", "offer_rarities"]:
+		player[key] = []
 
 
 ## A player of a version 1 save: what his inborn abilities have gained over the first copy is told in two copies each.
