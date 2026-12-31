@@ -62,8 +62,8 @@ const VIEWS := {"planet1": [
 	["terraces", -104, 109, -146, 160, -2], ["road", 66, 45, 150, 45, -6], ["farms", -36, 14, -90, -12, -4],
 ], "threshold": [
 	["dock_north", 0, 150, 0, 90, -4], ["dock_south", 0, 150, 0, 210, -4], ["anchor", 0, -92, 0, -150, -2],
-	["hole_dock", 0, 150, 0, 90, 8], ["hole_anchor", 0, -105, 0, -165, 10], ["hole_east", 0, -40, 60, -40, 2],
-	["hole_west", 0, -40, -60, -40, 2], ["hole_down", 30, 40, 90, -40, -38], ["hole_up", 0, -60, 0, -120, 30],
+	["hole_dock", 0, 150, 0, 90, 8], ["hole_anchor", 0, -105, 0, -165, 10], ["hole_east", 2, -68, 62, -68, 2],
+	["hole_west", -2, -68, -62, -68, 2], ["hole_down", 14, 30, 90, -40, -30], ["hole_up", 0, -60, 0, -120, 30],
 	# The station (seed 27 sets the ring on the +x side of the way).
 	["dock_east", 4, 150, 80, 140, -2], ["dock_west", -4, 150, -80, 140, -2], ["fork", 2, 104, 0, 40, -4],
 	["ring", 68, 58, 73, 10, -5], ["hall", -40, 68, -62, 40, -3], ["colonnade", -52, 32, -52, -10, -2],

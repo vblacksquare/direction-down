@@ -2629,6 +2629,7 @@ api.planet({"id": "ice", "ambient_life": ["snail", "ash"]})
 | `places` | As for a sound of the place: how many there are follows how much of these there is around |
 | `weather`, `not_weather`, `planets`, `min_difficulty`, `max_difficulty` | As for a sound of the place |
 | `speed`, `flee` | Metres a second (drift: how hard the wind takes it); how near a body frightens a crawler or a flyer |
+| `way` | Drift: the `Vector3` the flakes are carried along, about 1 long (since API 1.35; default `Vector3(0.8, -0.32, 0.45)`) |
 | `hop`, `height`, `rise` | Crawler: height of a hop; flyer, swarm, flock, drift: `Vector2` of height above the ground; swarm: how far a mote floats up before starting again |
 | `fades` | -1 to 1: how much of it is gone once the planet is spent; below 0 that much is missing at first |
 
