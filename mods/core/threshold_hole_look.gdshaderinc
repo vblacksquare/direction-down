@@ -13,8 +13,10 @@ uniform float radius = 0.22;
 // The disk: how far above its plane we look from, and how it lies across the sky.
 uniform float inclination = 0.105;
 uniform float roll = -0.16;
-// How far round the disk has gone, seconds (faster while the hole pulls).
+// How far round the disk has gone, seconds (faster while the hole pulls). The ship's window has this clock already.
+#ifndef SHIP_CLOCK
 uniform float clock = 0.0;
+#endif
 uniform float boost = 0.0;
 // How quiet the hole has gone (0 to 1: the watch relieved).
 uniform float calm = 0.0;
@@ -259,4 +261,10 @@ vec3 hole_look(vec3 dir, vec3 seen_from, float dusk) {
 		col = col * (1.0 - over) + vec3(1.9, 0.62, 0.16) * exp(-thin * thin) * over;
 	}
 	return col;
+}
+
+// For the ship's glass: the far cloud would pass for violet through it beside the gold, so it is greyed.
+vec3 through_dome(vec3 col) {
+	float luma = dot(col, vec3(0.3, 0.55, 0.15));
+	return mix(col, luma * vec3(0.8, 0.98, 1.18), 0.6 * (1.0 - smoothstep(0.03, 0.2, luma)));
 }

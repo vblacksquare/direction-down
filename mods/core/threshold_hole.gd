@@ -9,6 +9,9 @@ const Table := preload("threshold_hole_table.gd")
 ## What the glass of the ship shows as it leaves the station, and the way to it from the back of the hall.
 const WINDOW := "res://mods/core/threshold_hole_window.gdshader"
 const WINDOW_WAY := Vector3(0.43, 0.27, -1.0)
+## On the way here it is ahead and a little to the left, clear of the planet burning on the right.
+const APPROACH := "res://mods/core/threshold_hole_approach.gdshader"
+const AHEAD_WAY := Vector3(-0.35, 0.4, -0.93)
 ## Metres inside the anchor's edge those who stay stand.
 const BRINK := 3.5
 ## How far the station is shown swallowed once somebody holds it: it is taken no further.
@@ -28,7 +31,7 @@ static func register(api: ModApi) -> void:
 	api.on("level.dressed", func(ctx: Dictionary) -> void: _dress(ctx))
 	api.on("client.tick", func(ctx: Dictionary) -> void: _hold(ctx))
 	api.on("client.run_started", func(ctx: Dictionary) -> void: _begin(ctx))
-	api.on("flight.look", func(ctx: Dictionary) -> void: _window(ctx.look))
+	api.on("flight.look", func(ctx: Dictionary) -> void: _window(ctx.look, str(ctx.get("to", ""))))
 	api.on("ending.hold", func(ctx: Dictionary) -> void: _watch(ctx))
 
 
@@ -84,17 +87,39 @@ static func _dress(ctx: Dictionary) -> void:
 	view.swallow(_swallow)
 
 
-## The way home from here (EndingShip): the hole in the glass, and its light on their backs, gold going out.
-static func _window(look: Dictionary) -> void:
-	if PlanetDef.current == null or PlanetDef.current.id != Site.ID:
-		return
+## The ship's glass: on the way here the hole ahead, and on the way home from here (`to` is nowhere) the hole left
+## behind, with its light.
+static func _window(look: Dictionary, to: String) -> void:
+	if to == Site.ID:
+		_way_there(look)
+	elif to.is_empty() and PlanetDef.current != null and PlanetDef.current.id == Site.ID:
+		_way_home(look)
+
+
+## Small among the stars at first, then larger and larger, and its light creeping over the floor.
+static func _way_there(look: Dictionary) -> void:
+	var toward := AHEAD_WAY.normalized()
+	look.window = APPROACH
+	look.window_params = _sky(toward, 0.016)
+	look.window_approach = {"radius": [0.016, 0.098]}
+	look.ahead_color = Color(1.0, 0.72, 0.36)
+	look.ahead_energy = 5.5
+	look.ahead_dir = Vector3(toward.x, toward.y + 0.2, toward.z)
+
+
+## In the glass, and its light on their backs, gold going out (EndingShip).
+static func _way_home(look: Dictionary) -> void:
 	look.window = WINDOW
-	look.window_params = {"lens": Table.lens(), "streaks": Table.streaks(), "cloud": Table.cloud(),
-		"hole_dir": WINDOW_WAY.normalized(), "radius": 0.125}
+	look.window_params = _sky(WINDOW_WAY.normalized(), 0.125)
 	look.fire_color = Color(1.0, 0.7, 0.34)
 	look.ending_light = Color(1.0, 0.68, 0.32)
 	look.ending_light_from = 4.0
 	look.ending_light_to = 0.25
+
+
+static func _sky(toward: Vector3, angle: float) -> Dictionary:
+	return {"lens": Table.lens(), "streaks": Table.streaks(), "cloud": Table.cloud(), "hole_dir": toward,
+		"radius": angle, "plain": not bool(Settings.values.far_scenery)}
 
 
 ## Who stays to hold (EndingHold) stands at the anchor's far edge facing the hole, which grows quiet as they turn to
