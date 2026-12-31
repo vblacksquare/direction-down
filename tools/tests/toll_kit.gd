@@ -340,7 +340,7 @@ func _check_debt() -> void:
 	var owed := Toll.owed_to(p)
 	var health: float = p.hp
 	_blow(p)
-	_check_near("a blow that lands levies a tenth of the debt", p.hp - health, ceilf(owed * 0.1), 0.01)
+	_check_near("a blow that lands levies a tenth of the debt and a quarter more", p.hp - health, ceilf(owed * 0.1) * 1.25, 0.01)
 	_check("... and as much leaves it", Toll.owed_to(p), owed - ceili(owed * 0.1))
 	owed = Toll.owed_to(p)
 	health = p.hp
@@ -362,7 +362,9 @@ func _check_debt_ends() -> void:
 	var owed := Toll.owed_to(p)
 	for i in 5:
 		Hooks.emit("run.tick", {"world": _world, "delta": 0.2})
-	_check_near("it burns down evenly, a twentieth of his health a second (%d)" % owed, owed - Toll.owed_to(p), float(p.stats.max_health) * 0.05, 1.01)
+	_check_near("it burns down evenly, a tenth of it a second (%d)" % owed, owed - Toll.owed_to(p), owed * 0.1, 1.01)
+	var def: ItemDef = Content.items.toll_debt
+	_check("its burning is something levels slow", [def.value("drain", 1), def.value("drain", 3), def.value("drain", 99)], [10.0, 9.0, 4.0])
 	var full := float(p.stats.max_health)
 	p.stats["max_health"] = 600.0
 	for i in 3:

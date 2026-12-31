@@ -109,7 +109,7 @@ func _check_definitions() -> void:
 				var one := def.value(name, 1)
 				var some := def.value(name, 9)
 				better += int(not is_equal_approx(one, some))
-				if name in ["cooldown", "reload", "delay", "mana_cost", "rest"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
+				if name in ["cooldown", "reload", "delay", "mana_cost", "rest", "drain"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
 					_quiet("%s: %s gets shorter" % [id, name], some <= one, true)
 				else:
 					_quiet("%s: %s gets no worse" % [id, name], some >= one, true)
@@ -1212,7 +1212,7 @@ func _try_debt_anger(p: Player) -> bool:
 	_owed(p, e, 90.0)
 	_run(p, 0.5)
 	var angry := float(p.stats.attack_speed_pct)
-	for i in 60:
+	for i in 150:
 		_tick(p)
 		Hooks.emit("run.tick", {"world": _world, "delta": 0.2})
 	return angry >= before + 50.0 and is_equal_approx(float(p.stats.attack_speed_pct), before)
@@ -1233,7 +1233,7 @@ func _try_debt_install(p: Player) -> bool:
 	var owed := Toll.owed_to(p)
 	for i in 10:
 		Hooks.emit("run.tick", {"world": _world, "delta": 0.2})
-	return owed - Toll.owed_to(p) <= ceili(float(p.stats.max_health) * 0.05) + 1
+	return owed - Toll.owed_to(p) <= ceili(owed * 0.1) + 1
 
 
 func _try_debt_ash(p: Player) -> bool:

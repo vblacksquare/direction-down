@@ -234,7 +234,7 @@ Toll ([rebalance/toll.md](rebalance/toll.md)):
 | Ghost run | sprint 3.6, no harm for up to 4 s in 12 no such card 9 | 12.6 |
 | Chain, 25 m | takes him to anybody, up into the air as well, for 2 s; ready again at once after a kill in them; no such card | 9 |
 | Debt | 5% of the debt on top of other healing, at most once a second; a round figure | 1 |
-| Levy | 10% of the debt a blow that lands, 5 health at a debt of 50; 0.94 blows a second: 4.7 health a second | 4.7 |
+| Levy | 10% of the debt a blow that lands and a quarter more, 6.25 health at a debt of 50; 0.94 blows a second: 5.9 health a second | 5.9 |
 | Duel, 2 a minute | nobody else within 4 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.2 for each: 0.1 of damage and 0.1 of health | 9 |
 | Jump | 1.5 m | 1.3 |
 | Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1 | 12.1 |
