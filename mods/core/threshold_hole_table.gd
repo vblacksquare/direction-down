@@ -1,0 +1,120 @@
+extends RefCounted
+## What threshold_hole.gdshader reads instead of working it out every frame: the paths of light round a black hole that
+## does not turn, and the grain of what falls into it. A ray keeps to one plane, so its whole path is told by how close
+## it was aimed (x: in radii of the shadow) and how far round the hole it has come (phi). Integrated once a client, in
+## milliseconds; the picture then needs no steps at all.
+
+## The closest aim that is not swallowed, in radii of the horizon: 3 * sqrt(3) / 2.
+const CRITICAL := 2.598076
+## The widest aim in the table, in radii of the shadow; past it no light has met the disk. Also in the shader.
+const REACH := 8.0
+## How far round a path is followed: three times past the plane of the disk at most. Also in the shader.
+const TURNS := 3.0 * PI
+const AIMS := 320
+const STEPS := 192
+const SUBSTEPS := 4
+## The grain of the disk: round it, and across from its inner edge to its outer one.
+const ROUND := 768
+const ACROSS := 192
+
+static var _lens: ImageTexture
+static var _streaks: ImageTexture
+static var _cloud: ImageTexture3D
+
+
+## Red: 1 / (radius, in horizon radii) of the ray aimed at column x after it has come row phi round; 1 once swallowed,
+## at or below 0 once it has left. Green: by how much such a ray was bent in all, radians.
+## Columns crowd towards the edge of the shadow, where the paths differ most: x = 1 - t^2 inside, 1 + t^2 (REACH - 1)
+## outside, t from -1 to 1.
+static func lens() -> ImageTexture:
+	if _lens:
+		return _lens
+	var image := Image.create_empty(AIMS, STEPS, false, Image.FORMAT_RGF)
+	var h := TURNS / float(STEPS - 1) / SUBSTEPS
+	for i in AIMS:
+		var t := float(i) / (AIMS - 1) * 2.0 - 1.0
+		var x := 1.0 - t * t if t < 0.0 else 1.0 + t * t * (REACH - 1.0)
+		var u := 0.0
+		# u'' = -u + 1.5 u^2, u = 1 / r; far off the ray comes straight, aimed `b` off the middle.
+		var du := 1.0 / maxf(x * CRITICAL, 0.04)
+		var path := PackedFloat32Array()
+		path.resize(STEPS)
+		var turned := 0.0
+		var left := -1.0
+		var swallowed := false
+		for j in range(1, STEPS):
+			if swallowed:
+				path[j] = 1.0
+				continue
+			if left >= 0.0:
+				path[j] = u
+				continue
+			for s in SUBSTEPS:
+				du += 0.5 * h * (1.5 * u * u - u)
+				var next := u + h * du
+				turned += h
+				du += 0.5 * h * (1.5 * next * next - next)
+				if next >= 1.0:
+					swallowed = true
+					next = 1.0
+					u = next
+					break
+				if next <= 0.0 and du < 0.0:
+					left = turned - h * next / (next - u)
+					# A little under zero, so that the last step before it stays straight.
+					u = maxf(next, -0.1)
+					break
+				u = next
+			path[j] = u
+		var bent := 0.0
+		if x > 1.0:
+			bent = clampf((left if left >= 0.0 else TURNS) - PI, 0.0, TURNS - PI)
+		for j in STEPS:
+			image.set_pixel(i, j, Color(path[j], bent, 0.0))
+	image.convert(Image.FORMAT_RGH)
+	_lens = ImageTexture.create_from_image(image)
+	return _lens
+
+
+## Red: long thin streaks, drawn out round the disk. Green: broad rings across it. Blue: clots. It wraps round.
+static func streaks() -> ImageTexture:
+	if _streaks:
+		return _streaks
+	var fine := _noise(11, 1.0, 3)
+	var wide := _noise(23, 1.0, 2)
+	var clots := _noise(31, 1.0, 3)
+	var image := Image.create_empty(ROUND, ACROSS, false, Image.FORMAT_RGB8)
+	for j in ACROSS:
+		var across := float(j) / ACROSS
+		var ring := clampf(0.5 + wide.get_noise_2d(across * 17.0, 3.1) * 0.9
+				+ wide.get_noise_2d(across * 43.0, 9.7) * 0.5, 0.0, 1.0)
+		for i in ROUND:
+			var a := float(i) / ROUND * TAU
+			# Round a cylinder, so that it has no seam; far fewer features round it than across it.
+			var streak := fine.get_noise_3d(cos(a) * 2.4, sin(a) * 2.4, across * 38.0)
+			var clot := clots.get_noise_3d(cos(a) * 4.0, sin(a) * 4.0, across * 9.0)
+			image.set_pixel(i, j, Color(clampf(0.5 + streak * 1.15, 0.0, 1.0), ring,
+					clampf(0.5 + clot * 1.1, 0.0, 1.0)))
+	image.generate_mipmaps()
+	_streaks = ImageTexture.create_from_image(image)
+	return _streaks
+
+
+## A block of soft noise that wraps on all three sides: the faint cloud behind the hole, and what drifts under the deck.
+static func cloud() -> ImageTexture3D:
+	if _cloud:
+		return _cloud
+	var noise := _noise(5, 0.085, 4)
+	var slices := noise.get_seamless_image_3d(48, 48, 48)
+	_cloud = ImageTexture3D.new()
+	_cloud.create(slices[0].get_format(), 48, 48, 48, false, slices)
+	return _cloud
+
+
+static func _noise(number: int, frequency: float, octaves: int) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = number
+	noise.frequency = frequency
+	noise.fractal_octaves = octaves
+	return noise
