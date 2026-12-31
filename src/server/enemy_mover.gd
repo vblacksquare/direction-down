@@ -478,6 +478,14 @@ func _move(i: int) -> void:
 		_shoved[i] -= edt
 		if facing == Vector3.ZERO:
 			_yaw[i] = faced
+	# However it got there (off a back, carried on one, set back out of a neighbour, in a hop): one that stood over firm
+	# ground and was not shoved does not end its step over a void.
+	if _line > -INF and not flies and _shoved[i] <= 0.0:
+		var end := _pos[i]
+		if _level.height_at(end.x, end.z) < _line and _level.height_at(start.x, start.z) >= _line:
+			_pos[i] = Vector3(start.x, end.y, start.z)
+			_vel[i] = Vector3(0.0, _vel[i].y, 0.0)
+			_carrier[i] = -1
 	_moved[i] = _pos[i] - start
 
 
