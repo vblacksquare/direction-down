@@ -863,8 +863,9 @@ def crouch_walk():
 
 JUMPS = dict(TAIL, root=(0, 0, 0.02), hips=(-6, 0, -8), spine=(-3, 0, -2), chest=(2, 0, -8), neck=(0, 0, 6), head=(4, 0, 10), FR=(0.18, -0.20, 0.33), PR=(-46,), FL=(-0.18, 0.22, 0.42),
              PL=(-18,), YR=(-8,), YL=(8,), G=(0.255, 0.140, 1.060), B=(0.44, -0.72, -0.54), cloth=(6,))
-FALLS = dict(root=(0, 0, 0.0), hips=(-5, 0, -8), spine=(1, 0, 0), chest=(4, 0, -4), head=(-10, 0, 8), FR=(0.24, -0.15, 0.25), PR=(-32,), FL=(-0.21, 0.19, 0.31), PL=(-20,), YR=(-16,),
-             YL=(10,), G=(0.170, 0.300, 1.400), B=(0.40, -0.35, 0.85), E=(0.35, 0.85, 0.20), ER=(0.85, -0.2, -0.3), EL=(-0.6, 0.2, -0.75), cloth=(11,))
+# The sword stays where the jump has it, behind him and low; it only lags a little as he drops.
+FALLS = dict(TAIL, root=(0, 0, 0.0), hips=(-5, 0, -8), spine=(1, 0, 0), chest=(4, 0, -4), head=(-10, 0, 8), FR=(0.24, -0.15, 0.25), PR=(-32,), FL=(-0.21, 0.19, 0.31), PL=(-20,), YR=(-16,),
+             YL=(10,), G=(0.262, 0.120, 1.085), B=(0.44, -0.80, -0.36), cloth=(11,))
 
 
 def jump():
@@ -883,8 +884,8 @@ def fall():
 
 
 def land():
-    down = pose(root=(0, -0.02, -0.25), hips=(-14, 0, -10), spine=(-10, 0, -2), chest=(-14, 0, -4), neck=(4, 0, 4), head=(12, 0, 8), G=(0.165, 0.360, 1.090), B=(0.36, 0.80, -0.46),
-                cloth=(6,), FR=(0.27, -0.10, 0.115), FL=(-0.25, 0.15, 0.115))
+    """His knees give, and the sword comes down behind him where the guard has it."""
+    down = guard(root=(0, -0.02, -0.25), hips=(-14, 0, -10), spine=(-10, 0, -2), chest=(-14, 0, -4), neck=(4, 0, 4), head=(12, 0, 8), cloth=(6,), FR=(0.27, -0.10, 0.115), FL=(-0.25, 0.15, 0.115))
     return 0.55, through([(0.0, pose(FALLS, FR=(0.25, -0.10, 0.15), FL=(-0.23, 0.14, 0.15), PR=(-14,), PL=(-8,))), (0.10, down), (0.20, down), (0.55, guard())])
 
 
