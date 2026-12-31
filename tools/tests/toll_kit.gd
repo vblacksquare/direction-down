@@ -339,11 +339,15 @@ func _check_debt() -> void:
 	_check("half of what he lost is owed (%.1f lost)" % lost, [lost > 20.0, int(p.effects[e][1]) if p.effects.has(e) else 0], [true, roundi(lost * 0.5)])
 	var health: float = p.hp
 	_blow(p)
-	_check_near("a blow that lands brings a twentieth of his health", p.hp - health, 5.0, 0.7)
+	_check_near("a blow that lands brings a twentieth of what he lacks", p.hp - health, ceilf(lost * 0.05), 0.01)
 	_run(p, 0.5)
-	health = p.hp
+	p.hp = 10.0
 	_run(p, 0.8, ["toll_blade"])
-	_check("the next the next part (%.1f)" % (p.hp - health), p.hp - health > 3.5, true)
+	_check_near("the less he has left, the more", p.hp - 10.0, 5.0, 0.01)
+	p.hp = float(p.stats.max_health) - 30.0
+	_check("never more than he is owed", Toll.won_back(p, 1, 20.0), 1)
+	p.hp = float(p.stats.max_health)
+	_check("... and nothing to a whole one", Toll.won_back(p, 20, 20.0), 0)
 
 
 func _check_debt_ends() -> void:

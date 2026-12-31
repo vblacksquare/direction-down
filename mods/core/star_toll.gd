@@ -404,7 +404,7 @@ func _an_eye(world: World, p: Player, owed: int, met: Array[Dictionary]) -> int:
 
 func _pledge(world: World, p: Player, owed: int, _met: Array[Dictionary]) -> int:
 	var t := _trigger(world, p, "debt_pledge")
-	var back := mini(owed, ceili(float(p.stats["max_health"]) * t.value("back") / 100.0))
+	var back := Toll.won_back(p, owed, t.value("back"))
 	t.heal(back)
 	t.barrier(back, 8.0, t.value("barrier"))
 	return back

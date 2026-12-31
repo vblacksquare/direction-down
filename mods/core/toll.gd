@@ -71,7 +71,7 @@ const GHOST_REST := 6.0
 const REST_CUT := 1.0
 const AIR_GRACE := TollFx.AIR_GRACE
 
-## The debt: the share of a blow's damage that he may win back, for how long, and how much of his full health one blow of
+## The debt: the share of a blow's damage that he may win back, for how long, and how much of the health he lacks one blow of
 ## his that met somebody brings at most.
 const DEBT_SHARE := 50.0
 const DEBT_TIME := 3.0
@@ -677,10 +677,15 @@ func _collect(world: World, p: Player, met: Array[Dictionary]) -> void:
 	if other.is_valid():
 		settle(p, owed, other.call(world, p, owed, met))
 		return
-	var back := mini(owed, ceili(float(p.stats["max_health"]) * _value(p, "toll_debt", "back", DEBT_BACK) / 100.0))
+	var back := won_back(p, owed, _value(p, "toll_debt", "back", DEBT_BACK))
 	var ref := {"kind": "player", "id": p.peer_id}
 	world.ref_heal(ref, back, ref, "toll_debt")
 	settle(p, owed, back)
+
+
+## What one blow brings back of a debt: `share` percent of the health he lacks at that moment, and no more than he is owed.
+static func won_back(p: Player, owed: int, share: float) -> int:
+	return mini(owed, ceili(maxf(float(p.stats["max_health"]) - p.hp, 0.0) * share / 100.0))
 
 
 ## The health he is owed now.
