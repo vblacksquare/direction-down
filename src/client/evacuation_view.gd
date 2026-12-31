@@ -220,7 +220,7 @@ func _count_press(delta: float) -> void:
 		_was_holding = holds
 		_press_spent = true
 		_pressed = 0.0
-	if p == null or not p.holds_interact():
+	if p == null or not p.presses_interact():
 		_press_spent = false
 		_pressed = 0.0
 	elif _press_spent or hold_prompt(p) == "" or world.paused:
