@@ -4650,6 +4650,22 @@ darkens (to -1) the ground there on top of what its form gives it: furrows, a be
 about the level later goes into `layout.notes`: the third sowing of the Barren Fields
 (`mods/core/planet_barren_fields.gd`) finds its fields that way.
 
+**A void** (since API 1.35). A level may hang over nothing: a station, islands in the air, a chasm with no floor. Set
+`layout.abyss` to a height, in metres: ground lower than it is no ground at all. Nothing is drawn or collides there, no
+far land or border fog is laid round the level, and `layout.is_void(x, z)` (also `world.level.is_void`) asks. Fill the
+terrain of the empty places well below the line (the base game's station, `mods/core/threshold_plan.gd`, uses the line
+less `LevelGenerator.VOID_DROP`), so that no triangle of the ground reaches into them. The edges are walls of nothing:
+
+- A player who drops under the line is put back where they last had firm ground under their feet and pays a fifth of
+  their full health, which never kills (the hook `player.swallowed` may change the place and the share).
+- An ordinary enemy that drops dies and counts as killed; a boss is put back on the ground.
+- Nobody on foot walks over the edge by itself; whoever is thrown, shoved or leaping goes over. Flyers keep their height
+  over the void.
+- Items land on the nearest ground; chests, structures, camps and enemies are never put over the void or on its very
+  edge (`layout.is_firm(x, z, margin)` asks, `world.level.firm_near(p, margin)` finds the nearest ground).
+
+A level without `abyss` (`-INF`, the usual) is as it always was.
+
 **Tides** (since API 1.11, as are `shape` and the ground's colours). A planet with a `tide` has a sea that stands out, is announced, rises, stays and falls, round and round.
 Whoever has its feet in it, heroes and enemies alike, is slower. It follows from the level's seed and the time of the
 run, so everybody has the same sea and nothing is sent; chests and other objects are never put where it reaches.

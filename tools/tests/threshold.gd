@@ -40,7 +40,8 @@ func _run() -> void:
 	var mirrors := {}
 	var shapes := {}
 	for i in SEEDS:
-		var run_seed := 101 + i * 37
+		# The first two had a wall with air under it once.
+		var run_seed: int = [9, 12][i] if i < 2 else 101 + i * 37
 		var level := _build(run_seed, false)
 		mirrors[level.layout.notes.mirror] = true
 		shapes[hash(level.layout.terrain.to_byte_array())] = true
@@ -236,6 +237,7 @@ func _check_over_the_void(level: Level, run_seed: int) -> void:
 				hanging += 1
 				break
 	_per_seed("nothing solid is put down over the void", run_seed, hanging == 0)
+	_per_seed("nothing that stands on the ground has air under it", run_seed, _hovering(level) < 0.35)
 	var placed := 0
 	for p: Dictionary in level.layout.placements:
 		if p.kind == "piece" and p.props:
@@ -243,6 +245,20 @@ func _check_over_the_void(level: Level, run_seed: int) -> void:
 			_per_seed("no thing stands over the void", run_seed, level.layout.is_firm(p.center.x, p.center.z))
 	# A plan whose things are nearly all refused would pass the checks above and be bare.
 	_per_seed("the station is furnished", run_seed, placed >= 110)
+
+
+## The most air, metres, under a corner of a box that rests on the ground at its middle.
+func _hovering(level: Level) -> float:
+	var most := 0.0
+	for box: Array in level.layout.boxes:
+		var bottom: float = float(box[1]) - float(box[4]) * 0.5
+		if bottom - level.layout.terrain_at(box[0], box[2]) > 0.2:
+			continue
+		var hx: float = float(box[3]) * 0.5 - 0.12
+		var hz: float = float(box[5]) * 0.5 - 0.12
+		for corner: Vector2 in [Vector2(-hx, -hz), Vector2(hx, -hz), Vector2(-hx, hz), Vector2(hx, hz)]:
+			most = maxf(most, bottom - level.layout.terrain_at(float(box[0]) + corner.x, float(box[2]) + corner.y))
+	return most
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:
