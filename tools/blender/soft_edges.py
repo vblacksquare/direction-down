@@ -45,7 +45,8 @@ ROUND_LEAST = 0.45  # m, and one smaller than this is only a pebble
 WORN = re.compile(r"^(rock|rock_brown|cave)$")
 WORN_WIDEST, WORN_SHARE = 0.5, 0.19
 # A boulder of it, a part of at most so many faces and so many metres, is rounded whole, as wide and as tall as it was;
-# not the courses of a spire (one on another) and not a stone with snow on it, which lies on its flat faces.
+# not the courses of a spire (one on another), not a block somebody cut, and not a stone with snow on it, which lies on
+# its flat faces.
 BOULDER_FACES, BOULDER_MOST = 120, 7.0
 SNOW_SHRUNK = 0.94  # frozen_blocks.py lays snow on a face triangle by triangle, each drawn in by this
 SNOW_SLOPE = 0.16  # m, how wide the edge of such a cap slopes down
@@ -207,14 +208,31 @@ def _rounded(bm):
     bm.normal_update()
 
 
-def _as_large(bm, points):
-    """Smoothing draws a stone in: back to the box it filled, or it would stand over its own foot."""
+def _as_large(bm, points, old):
+    """Smoothing draws a stone in: back to the box it filled, or it would stand over its own foot, but nowhere out of what
+    it was (`old`, its tree), which stays solid."""
     low, high = points.min(axis=0), points.max(axis=0)
     now = np.array([v.co[:] for v in bm.verts])
     least, size = now.min(axis=0), np.maximum(np.ptp(now, axis=0), 1e-6)
     for v, at in zip(bm.verts, low + (now - least) / size * (high - low)):
         v.co = at.tolist()
+        near, normal, _, far = old.find_nearest(v.co)
+        if near is not None and far > 0.01 and (v.co - near).dot(normal) > 0.0:
+            v.co = near
     bm.normal_update()
+
+
+def _cut(points, faces):
+    """Whether this part is a block: nearly all of its surface looks along three directions square to each other."""
+    corner = points[np.asarray(faces)]
+    turned = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+    area = np.linalg.norm(turned, axis=1)
+    normal = turned / np.maximum(area, 1e-9)[:, None]
+    first = normal[area.argmax()]
+    second = normal[np.where(np.abs(normal @ first) < 0.15, area, -1.0).argmax()]
+    third = np.cross(first, second)
+    along = np.max(np.abs(normal @ np.stack([first, second, third / max(np.linalg.norm(third), 1e-9)]).T), axis=1) > 0.96
+    return area[along].sum() > 0.8 * area.sum()
 
 
 def soften_part(points, faces, corners, bevel, rounded=False, worn=False, loose=False):
@@ -223,11 +241,13 @@ def soften_part(points, faces, corners, bevel, rounded=False, worn=False, loose=
     bm, carried = _made(points, faces, corners)
     size = points.max(axis=0) - points.min(axis=0)
     boulder = loose and worn and bevel and len(faces) <= BOULDER_FACES and size.max() <= BOULDER_MOST and size.min() >= THINNEST
+    boulder = boulder and not _cut(points, faces)
     rounded = (rounded and len(faces) <= ROUND_FACES or boulder) and size.max() >= ROUND_LEAST
     if rounded:
+        old = BVHTree.FromBMesh(bm)
         _rounded(bm)
         if boulder:
-            _as_large(bm, points)
+            _as_large(bm, points, old)
         bevel = False
         COUNTS["rounded"] += 1
     widest, share = (WORN_WIDEST, WORN_SHARE) if worn else (WIDEST, SHARE)
