@@ -95,7 +95,8 @@ func weigh(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3, reach_y: f
 	var up := at.y - p.y
 	var dist := Vector2(at.x - p.x, at.z - p.z).length()
 	var ready := can_bite and def.pounce > 0.0 and dist <= def.pounce and _enemies._clock >= _leap_at[i]
-	if prey[0] == Prey.UNDER:
+	var where: int = prey[0]
+	if where == Prey.UNDER:
 		# Got at only from below what is over it, by leaping in under it; over the top there is no way down to it.
 		if def.pounce <= 0.0 or up > def.pounce or p.y > _world.level.height_at(at.x, at.z) - 0.5:
 			return Way.GO
@@ -107,13 +108,13 @@ func weigh(i: int, def: EnemyDef, p: Vector3, peer: int, at: Vector3, reach_y: f
 		return Way.STRAIGHT if dist <= HEAD_IN else Way.GO
 	# Down onto one below it, or at one that hangs within its leap.
 	if ready and (-up >= reach_y
-			or (prey[0] == Prey.IN_AIR and up >= reach_y * 0.5 and up <= def.pounce and hunts(i))):
+			or (where == Prey.IN_AIR and up >= reach_y * 0.5 and up <= def.pounce and hunts(i))):
 		return Way.LEAP
-	if prey[0] == Prey.STANDING:
+	if where == Prey.STANDING:
 		return Way.GO
 	if up > reach_y and not hunts(i):
 		return Way.WAIT
-	if prey[0] == Prey.ON_WALL and dist <= ALONG and hunts(i) and _at_the_wall(p, at, dist, prey[1]):
+	if where == Prey.ON_WALL and dist <= ALONG and hunts(i) and _at_the_wall(p, at, dist, prey[1]):
 		return Way.CLING
 	return Way.GO  # gdlint: ignore=max-returns
 

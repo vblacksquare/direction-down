@@ -278,7 +278,8 @@ class _Plan:
 		var best := INF
 		for k in CHASM.size() - 1:
 			var a: Vector2 = CHASM[k][0]
-			var ab: Vector2 = CHASM[k + 1][0] - a
+			var b: Vector2 = CHASM[k + 1][0]
+			var ab := b - a
 			var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
 			best = minf(best, p.distance_to(a + ab * t) - lerpf(CHASM[k][1], CHASM[k + 1][1], t))
 		if best > 6.0:
@@ -653,7 +654,8 @@ class _Plan:
 					var rect: Rect2 = pad[0]
 					var px := maxf(maxf(rect.position.x - x, x - rect.end.x), 0.0)
 					var pz := maxf(maxf(rect.position.y - z, z - rect.end.y), 0.0)
-					if px < pad[2] and pz < pad[2]:
+					var near: float = pad[2]
+					if px < near and pz < near:
 						var w := LevelNoise.smooth(0.0, pad[2], sqrt(px * px + pz * pz))
 						h = lerpf(pad[1], h, w)
 						flat = minf(flat, w)

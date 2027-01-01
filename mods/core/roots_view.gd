@@ -551,7 +551,7 @@ func _draw_limbs(into: _Skins, leaves: Dictionary, trunk: PackedVector3Array, ra
 		_tube(into, spine, limb_radii, 8, salt + k * 71 + 3, 0.0, floor_of, 0.0)
 		# The leaves it lifts into the light, in masses round its outer half, and moss that hangs below them.
 		for c in rng.randi_range(7, 10):
-			var at := rng.randi_range(steps / 2 - 1, steps)
+			var at := rng.randi_range((steps >> 1) - 1, steps)
 			var spread := long * 0.2 + 2.5
 			var up := rng.randf_range(-0.15, 0.6)
 			var where := spine[at] + Vector3(rng.randf_range(-spread, spread), spread * up,
@@ -596,9 +596,9 @@ func _card(into: _Skins, middle: Vector3, half_u: Vector3, half_v: Vector3, colo
 func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, sides: int, salt: int, glow: float,
 		floor_of: Callable, flare: float, solid: Callable = Callable()) -> void:
 	var rings := spine.size()
-	var phase := float(salt % 1000) * 0.0101
-	var twist := (0.06 + 0.05 * float(salt % 7) / 7.0) * (1.0 if salt % 2 == 0 else -1.0)
-	var tone := float(salt % 101) / 100.0
+	var phase := fmod(salt, 1000.0) * 0.0101
+	var twist := (0.06 + 0.05 * fmod(salt, 7.0) / 7.0) * (1.0 if (salt & 1) == 0 else -1.0)
+	var tone := fmod(salt, 101.0) / 100.0
 	var thick := 0.0
 	for r in radii:
 		thick = maxf(thick, r)
@@ -644,14 +644,14 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 	var chunk := 8
 	for from in range(0, rings - 1, chunk):
 		var to := mini(from + chunk, rings - 1)
-		var mesh := into.at(spine[(from + to) / 2])
+		var mesh := into.at(spine[(from + to) >> 1])
 		var base := mesh.verts.size()
 		for i in range(from, to + 1):
 			var low: float = floor_of.call(spine[i])
 			for j in sides + 1:
-				var w := j % sides
+				var w := posmod(j, sides)
 				var p := grid[i][w]
-				var round_ := grid[i][(w + 1) % sides] - grid[i][(w + sides - 1) % sides]
+				var round_ := grid[i][posmod(w + 1, sides)] - grid[i][posmod(w + sides - 1, sides)]
 				var forth := grid[mini(i + 1, rings - 1)][w] - grid[maxi(i - 1, 0)][w]
 				var normal := round_.cross(forth).normalized()
 				if normal.dot(p - spine[i]) < 0.0:
@@ -736,7 +736,7 @@ func _cap(into: _Skins, ring: PackedVector3Array, middle: Vector3, out: Vector3,
 	var tip := middle + along * radius * 0.9
 	for j in sides:
 		var a := ring[j]
-		var b := ring[(j + 1) % sides]
+		var b := ring[posmod(j + 1, sides)]
 		var normal := (b - a).cross(tip - a).normalized()
 		if normal.dot((a + b) * 0.5 - middle + along) < 0.0:
 			normal = -normal

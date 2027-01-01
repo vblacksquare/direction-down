@@ -68,7 +68,7 @@ func cast(attack_id: String) -> bool:
 	if _thinker:
 		return _thinker.turn_wish(false, attack_id)
 	var def: EnemyAttackDef = Content.enemy_attacks.get(attack_id)
-	if def == null or not world.enemies.ready_for(enemy, attack_id):
+	if not is_instance_valid(def) or not world.enemies.ready_for(enemy, attack_id):
 		return false
 	if not world.enemy_attacks.cast(def, enemy, world.enemies.pos[enemy]):
 		return false
@@ -81,7 +81,7 @@ func use_ability(ability_id: String) -> bool:
 	if _thinker:
 		return _thinker.turn_wish(true, ability_id)
 	var def: AbilityDef = Content.abilities.get(ability_id)
-	if def == null or not def.use.is_valid() or not world.enemies.ready_for(enemy, "ability " + ability_id):
+	if not is_instance_valid(def) or not def.use.is_valid() or not world.enemies.ready_for(enemy, "ability " + ability_id):
 		return false
 	world.enemies.cool_down(enemy, "ability " + ability_id, def.cooldown)
 	world.enemy_attacks.use_ability(def, enemy, target_position, world.enemies.sides.size_of(target))

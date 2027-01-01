@@ -161,11 +161,14 @@ static func _load_entry(entry: Dictionary) -> Array:
 
 ## [path, the three layers made of them]. Arithmetic alone: on any thread.
 static func _made_of(source: Array) -> Array:
-	if source[1] == null:
+	var albedo: Image = source[1]
+	if not is_instance_valid(albedo):
 		return [source[0]]
-	return [source[0], _prepare(source[1], Image.FORMAT_RGBA8),
-		_flat_normal() if source[2] == null else _prepare(source[2], Image.FORMAT_RG8),
-		_default_orm() if source[3] == null else _prepare(source[3], Image.FORMAT_RG8)]
+	var normal: Image = source[2]
+	var orm: Image = source[3]
+	return [source[0], _prepare(albedo, Image.FORMAT_RGBA8),
+		_prepare(normal, Image.FORMAT_RG8) if is_instance_valid(normal) else _flat_normal(),
+		_prepare(orm, Image.FORMAT_RG8) if is_instance_valid(orm) else _default_orm()]
 
 
 static func _pack(entries: Array[Dictionary], made: Array) -> Dictionary:

@@ -309,8 +309,8 @@ func _crowd_for(c: Dictionary, from: Vector3, yaw: float, tick: int, keep: bool 
 	var stride := clampi(ceili(live / float(SLICE_FROM)), 2, SLICE_MOST)
 	var near := e.near_slots(from, CLOSE)
 	var least: float = c.floor
-	var turn := _snapshot % stride
-	var looked := near.size() + (live - turn + stride - 1) / stride
+	var turn := posmod(_snapshot, stride)
+	var looked := near.size() + int(float(live - turn + stride - 1) / stride)
 	for k in looked:
 		var far_turn := k >= near.size()
 		var i := alive_slots[turn + (k - near.size()) * stride] if far_turn else near[k]
@@ -433,7 +433,7 @@ func _crowd_for(c: Dictionary, from: Vector3, yaw: float, tick: int, keep: bool 
 
 ## The mask in packets of its own, every MASK_EVERY-th snapshot.
 func _add_mask(packets: Array[PackedByteArray]) -> void:
-	if _snapshot % MASK_EVERY != 0:
+	if posmod(_snapshot, MASK_EVERY) != 0:
 		return
 	for offset in range(0, _mask.size(), EnemyCodec.MASK_CHUNK):
 		var part := _new_packet(offset)

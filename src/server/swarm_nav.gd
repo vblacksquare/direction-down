@@ -366,8 +366,8 @@ class Field:
 			best = k + s + 1
 		if best < 0:
 			return Vector3.ZERO
-		var to := Vector3((ox + best % s + 0.5) * SwarmNav.CELL - half - p.x, 0.0,
-			(oz + best / s + 0.5) * SwarmNav.CELL - half - p.z)
+		var to := Vector3((ox + posmod(best, s) + 0.5) * SwarmNav.CELL - half - p.x, 0.0,
+			(oz + int(float(best) / s) + 0.5) * SwarmNav.CELL - half - p.z)
 		return to.normalized()
 
 	## True if the diagonal cell n, past the sides a and b, is nearer the goal than best_steps and in reach.
@@ -538,8 +538,9 @@ func direction_now(t: int, p: Vector3, peer: int) -> Vector3:
 	var c := class_of[t]
 	if c < 0 or not _leader.has(peer):
 		return Vector3.ZERO
-	var field: Field = _fields.get(_leader[peer] * 16 + c)
-	return field.direction(p, _classes[c][0] == CLIMB_RISE) if field else Vector3.ZERO
+	var leader: int = _leader[peer]
+	var field: Field = _fields.get(leader * 16 + c)
+	return field.direction(p, float(_classes[c][0]) == CLIMB_RISE) if field else Vector3.ZERO
 
 
 ## Sees to it that there is a field for bodies of type t after `peer`, and that it is kept.

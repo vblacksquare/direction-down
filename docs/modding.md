@@ -1340,6 +1340,23 @@ of one that keeps to itself: it reads the match, but
 One that breaks this may crash the server, and nothing can check it for you. `_stalk` above keeps to it. Without the
 field all is as before: the behaviour is asked on the main thread, one enemy after another, and may do anything.
 
+It and every function it calls also keep to [the rule for code on several threads](#code-that-several-threads-run).
+
+#### Code that several threads run
+
+Godot 4.8 crashes, now and then, when several threads run an operator for the first time at once and it does not know the
+types of both sides when the script is compiled ([godot#124010](https://github.com/godotengine/godot/issues/124010)).
+This goes for a `behavior_apart` behaviour and for every function you give to `WorkerThreadPool` or
+`LevelTerrain.each`, a lambda too. There:
+
+- give the type to what comes out of an `Array`, a `Dictionary` or a `Variant` before an operator meets it:
+  `var top: float = rise[3]`, `float(memory.get("waited", 0.0)) > 1.0`;
+- instead of `x == null` ask `is_instance_valid(x)` of an object and `typeof(x) == TYPE_NIL` of anything else;
+- instead of `%` and `/` between whole numbers, typed or not, write `posmod(a, b)` (never negative, unlike `%`) and
+  `int(float(a) / b)`, and for a `Vector2i`, `Vector3i` or `Vector4i` do so component by component. Only exported
+  release builds crash on these two, the editor never does, so a try in the editor shows nothing;
+- write `if` / `elif` instead of `match`.
+
 **Abilities.** `"enemy_range": 15.0` on an ability lets any enemy that carries its item use it, on its cooldown, at the
 nearest player within that distance. `use` then gets `{"kind": "enemy", ...}` as the caster: `world.ref_aim(caster)`
 points at the target, and `world.shot_ray(caster, origin, dir, range).body` is the player it hits. `play`, `predict` and
@@ -4635,6 +4652,9 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `shape` | `func(layout, pieces, rules, run_seed)`: reshapes the ground once the layout is made (the game's or a generator's), same rules as a generator: pure data, it may run on a worker thread |
 | `tide` | A sea that comes and goes: see below |
 | `boss` | The boss that waits on it, or an array of them: see [Bosses and finales](#bosses-and-finales) |
+
+What a generator or a `shape` gives to several threads keeps to
+[the rule for such code](#code-that-several-threads-run).
 
 A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
 from a `RandomNumberGenerator` with that seed only. `LevelGenerator.blank(map_blocks, ring_blocks)` is flat ground to

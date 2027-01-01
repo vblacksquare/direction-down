@@ -1091,13 +1091,13 @@ func _shape_horde() -> void:
 ## Whether the player stands on an enemy's back, not on a ledge that happens to be as high.
 func _on_a_back(peer: int) -> bool:
 	var rider: Player = world.players.get(peer)
-	return rider != null and bool(rider.motor.get("on_back", false))
+	return is_instance_valid(rider) and bool(rider.motor.get("on_back", false))
 
 
 ## Whether feet at `p` are in water: the tide over them, or a pool or river.
 func wet_at(p: Vector3) -> bool:
 	var level := world.level
-	return (level.tide != null and level.tide.depth_at(p) > WET_DEPTH) \
+	return (is_instance_valid(level.tide) and level.tide.depth_at(p) > WET_DEPTH) \
 		or (level.is_water(p.x, p.z) and p.y < level.layout.water_at(p.x, p.z) - WET_DEPTH)
 
 
@@ -1179,7 +1179,7 @@ func _look(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) ->
 	if _step_count >= look_at[i]:
 		# One of a swarm looks a third as often while none of it has found anything in the way.
 		var swarm: SwarmMind.Swarm = mind.swarms.get(mind.of[i]) if mind.of[i] >= 0 else null
-		look_at[i] = _step_count + (LOOK_EVERY * 3 if swarm != null and not swarm.blocked else LOOK_EVERY)
+		look_at[i] = _step_count + (LOOK_EVERY * 3 if is_instance_valid(swarm) and not swarm.blocked else LOOK_EVERY)
 		# A climber on a wall keeps the way that took it there until it is off it: what is in the way of one at the foot
 		# is not in the way of one half up, and going by each in turn it would climb up and down for ever.
 		if not def.climbs or carrier[i] >= 0 or p.y <= world.level.height_at(p.x, p.z) + STEP_UP:
@@ -1203,7 +1203,7 @@ func _stalled(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
 	elif _clock - _since[i] >= _stall_time:
 		_best[i] = d
 		_since[i] = _clock
-		_tries[i] = (_tries[i] + 1) % 3
+		_tries[i] = posmod(_tries[i] + 1, 3)
 	return _tries[i] == 1
 
 

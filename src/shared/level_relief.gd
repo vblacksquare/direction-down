@@ -305,13 +305,13 @@ static func field(drawn: Dictionary, p: Vector2, map_half: float) -> float:
 		return own.call(p, map_half, drawn.seed)
 	var way: Vector2 = drawn.way
 	var centres: PackedVector2Array = drawn.centres
-	match drawn.form:
-		"side", "diagonal":
-			return p.dot(way)
-		"sides":
-			return absf(p.dot(way))
-		"rim":
-			return p.distance_to(centres[0])
+	var form: String = drawn.form
+	if form == "side" or form == "diagonal":
+		return p.dot(way)
+	if form == "sides":
+		return absf(p.dot(way))
+	if form == "rim":
+		return p.distance_to(centres[0])
 	# "centre" and "spots": the nearer to a centre, the higher.
 	var near := INF
 	for c in centres:

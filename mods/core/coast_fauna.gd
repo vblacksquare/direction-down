@@ -197,7 +197,7 @@ func _grabber(turn: EnemyTurn) -> bool:
 
 ## Whether the ground at `p` is wet sand or shallows: what the sea covers when it is in, or a pool.
 func _buries(level: Level, p: Vector3) -> bool:
-	return (level.tide != null and level.tide.floods(p)) or level.is_water(p.x, p.z)
+	return (is_instance_valid(level.tide) and level.tide.floods(p)) or level.is_water(p.x, p.z)
 
 
 ## Climbs to a perch above its target and lobs brine from there; without one it keeps its distance.

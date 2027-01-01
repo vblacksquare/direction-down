@@ -85,7 +85,7 @@ const BLOCKS_AT := 1.2
 
 ## The shape of the raised land (LevelRelief "field"): long banks of it drawn out along one way, metres into it.
 static func high(p: Vector2, _map_half: float, seed_value: int) -> float:
-	var way := Vector2.from_angle(float(seed_value % 360) / 360.0 * TAU)
+	var way := Vector2.from_angle(float(posmod(seed_value, 360)) / 360.0 * TAU)
 	var at := Vector2(p.dot(way) / 1.9, p.dot(way.orthogonal()))
 	return (LevelNoise.fbm(at.x + 900.0, at.y - 400.0, 120.0, 3, seed_value) - 0.5) * 210.0
 
@@ -199,15 +199,15 @@ static func _soften(layout: LevelGenerator.Layout, pieces: Array[LevelPieceDef],
 		return row)
 	layout.terrain = _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var row := ground.slice(j * n, (j + 1) * n)
-		var k := j / SOFT_STEP * cn
-		var v := float(j % SOFT_STEP) / SOFT_STEP
+		var k := int(float(j) / SOFT_STEP) * cn
+		var v := float(posmod(j, SOFT_STEP)) / SOFT_STEP
 		for i in n:
 			var at := j * n + i
 			var free := (1.0 - hard[at]) * (1.0 - lake[at])
 			if free <= 0.0:
 				continue
-			var c := k + i / SOFT_STEP
-			var u := float(i % SOFT_STEP) / SOFT_STEP
+			var c := k + int(float(i) / SOFT_STEP)
+			var u := float(posmod(i, SOFT_STEP)) / SOFT_STEP
 			var eased := lerpf(lerpf(soft[c], soft[c + 1], u), lerpf(soft[c + cn], soft[c + cn + 1], u), v)
 			# Never far down: the snow and ice a brow draws along its edge stay where the model has them.
 			row[i] = maxf(lerpf(row[i], eased, free), row[i] - SOFT_CUT)
@@ -1046,14 +1046,15 @@ static func _dunes(layout: LevelGenerator.Layout, wind: Vector2, run_seed: int) 
 	return _field(layout, n, func(j: int) -> PackedFloat32Array:
 		var out := PackedFloat32Array()
 		out.resize(n)
-		var from := j / COARSE * cn
-		var fj := float(j % COARSE) / COARSE
+		var from := int(float(j) / COARSE) * cn
+		var fj := float(posmod(j, COARSE)) / COARSE
 		var between := PackedFloat32Array()
 		between.resize(cn)
 		for i in cn:
 			between[i] = lerpf(coarse[from + i], coarse[from + cn + i], fj)
 		for i in n:
-			out[i] = lerpf(between[i / COARSE], between[i / COARSE + 1], float(i % COARSE) / COARSE)
+			var c := int(float(i) / COARSE)
+			out[i] = lerpf(between[c], between[c + 1], float(posmod(i, COARSE)) / COARSE)
 		return out)
 
 

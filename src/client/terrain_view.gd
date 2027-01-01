@@ -258,7 +258,7 @@ func _pave(sites: Array[Vector3]) -> void:
 		var steps := ceili(dist / 2.0)
 		for i in steps + 1:
 			var t := float(i) / steps
-			var bend := sin(t * PI) * dist * 0.12 * (1.0 if (k % 2) == 0 else -1.0)
+			var bend := sin(t * PI) * dist * 0.12 * (1.0 if (k & 1) == 0 else -1.0)
 			var p := from.lerp(to, t) + side * bend
 			_pave_disc(p.x, p.y, ROAD_HALF, 0.8)
 
@@ -269,14 +269,16 @@ func _feet() -> void:
 	foot.fill(0.0)
 	var half := _layout.outer_half()
 	for b: Array in _layout.boxes:
-		var ground := _layout.terrain_at(clampf(b[0], -half, half), clampf(b[2], -half, half))
+		var x: float = b[0]
+		var z: float = b[2]
+		var ground := _layout.terrain_at(clampf(x, -half, half), clampf(z, -half, half))
 		if float(b[1]) - float(b[4]) * 0.5 > ground + 0.4:
 			continue
-		var hx: float = b[3] * 0.5
-		var hz: float = b[5] * 0.5
-		for j in range(maxi(floori(b[2] - hz - FOOT_REACH + half), 0), mini(ceili(b[2] + hz + FOOT_REACH + half), _n - 1) + 1):
-			for i in range(maxi(floori(b[0] - hx - FOOT_REACH + half), 0), mini(ceili(b[0] + hx + FOOT_REACH + half), _n - 1) + 1):
-				var out := Vector2(maxf(absf(-half + i - b[0]) - hx, 0.0), maxf(absf(-half + j - b[2]) - hz, 0.0)).length()
+		var hx := float(b[3]) * 0.5
+		var hz := float(b[5]) * 0.5
+		for j in range(maxi(floori(z - hz - FOOT_REACH + half), 0), mini(ceili(z + hz + FOOT_REACH + half), _n - 1) + 1):
+			for i in range(maxi(floori(x - hx - FOOT_REACH + half), 0), mini(ceili(x + hx + FOOT_REACH + half), _n - 1) + 1):
+				var out := Vector2(maxf(absf(-half + i - x) - hx, 0.0), maxf(absf(-half + j - z) - hz, 0.0)).length()
 				var k := j * _n + i
 				foot[k] = maxf(foot[k], 1.0 - LevelNoise.smooth(0.3, FOOT_REACH, out))
 
@@ -498,8 +500,8 @@ func _clear_under_props() -> void:
 ## square, cut along the same diagonal as the collision. Worker thread.
 func _build_chunk_arrays(idx: int) -> void:
 	var n := _n
-	var gx0 := (idx % _chunks_per_side) * CHUNK
-	var gz0 := (idx / _chunks_per_side) * CHUNK
+	var gx0 := posmod(idx, _chunks_per_side) * CHUNK
+	var gz0 := int(float(idx) / _chunks_per_side) * CHUNK
 	var w := mini(CHUNK, n - 1 - gx0)
 	var d := mini(CHUNK, n - 1 - gz0)
 	var t := _layout.terrain
@@ -562,8 +564,8 @@ func _build_chunk_arrays(idx: int) -> void:
 ## The arrays of one chunk of the vault (Layout.vault), as of the ground, seen from below. Worker thread.
 func _build_vault_arrays(idx: int) -> void:
 	var n := _n
-	var gx0 := (idx % _chunks_per_side) * CHUNK
-	var gz0 := (idx / _chunks_per_side) * CHUNK
+	var gx0 := posmod(idx, _chunks_per_side) * CHUNK
+	var gz0 := int(float(idx) / _chunks_per_side) * CHUNK
 	var w := mini(CHUNK, n - 1 - gx0)
 	var d := mini(CHUNK, n - 1 - gz0)
 	var t := _layout.terrain
@@ -718,7 +720,7 @@ func _spread_water() -> Array:
 		for k in front:
 			for d: int in around:
 				var o := k + d
-				if o >= 0 and o < n * n and out[o] <= none and absi((o % n) - (k % n)) <= 1:
+				if o >= 0 and o < n * n and out[o] <= none and absi(posmod(o, n) - posmod(k, n)) <= 1:
 					next[o] = true
 		var heights := PackedFloat32Array()
 		var found := PackedInt32Array()
@@ -727,7 +729,7 @@ func _spread_water() -> Array:
 			var count := 0
 			for d: int in around:
 				var q := o + d
-				if q >= 0 and q < n * n and out[q] > none and absi((q % n) - (o % n)) <= 1:
+				if q >= 0 and q < n * n and out[q] > none and absi(posmod(q, n) - posmod(o, n)) <= 1:
 					sum += out[q]
 					count += 1
 			found.append(o)

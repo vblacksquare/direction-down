@@ -878,8 +878,8 @@ static func terrain_chunks(p_layout: LevelGenerator.Layout, parallel: bool) -> A
 	var out: Array = []
 	out.resize(across * across)
 	LevelTerrain.each(out.size(), func(index: int) -> void:
-		var gx0 := index % across * CHUNK
-		var gz0 := index / across * CHUNK
+		var gx0 := posmod(index, across) * CHUNK
+		var gz0 := int(float(index) / across) * CHUNK
 		var w := mini(CHUNK, quads - gx0)
 		var d := mini(CHUNK, quads - gz0)
 		var faces := PackedVector3Array()
@@ -936,8 +936,8 @@ static func vault_collision(p_layout: LevelGenerator.Layout, parallel: bool) -> 
 	var out: Array = []
 	out.resize(across * across)
 	LevelTerrain.each(out.size(), func(index: int) -> void:
-		var gx0 := index % across * CHUNK
-		var gz0 := index / across * CHUNK
+		var gx0 := posmod(index, across) * CHUNK
+		var gz0 := int(float(index) / across) * CHUNK
 		var faces := PackedVector3Array()
 		for j in mini(CHUNK, quads - gz0):
 			for i in mini(CHUNK, quads - gx0):
@@ -1089,7 +1089,7 @@ func in_roof(p: Vector3) -> bool:
 	if roofs.is_empty():
 		return false
 	var r: Variant = roofs.get(k)
-	return r != null and p.y >= (r as Vector2).x and p.y <= (r as Vector2).y
+	return typeof(r) != TYPE_NIL and p.y >= (r as Vector2).x and p.y <= (r as Vector2).y
 
 
 ## Where the roof or the vault over (x, z) begins, for a body `tall` metres high to stay under; INF with nothing there.
@@ -1101,7 +1101,7 @@ func ceiling(x: float, z: float, tall: float) -> float:
 	var k := _cell_of(x, z)
 	var over := vault[k] if k >= 0 and not vault.is_empty() else INF
 	var r: Variant = roofs.get(k)
-	if r == null or (r as Vector2).x - height_at(x, z) < tall + 0.3:
+	if typeof(r) == TYPE_NIL or (r as Vector2).x - height_at(x, z) < tall + 0.3:
 		return over
 	return minf(over, (r as Vector2).x)
 
@@ -1109,7 +1109,7 @@ func ceiling(x: float, z: float, tall: float) -> float:
 ## Whether `p` is on top of (or above) a roof. Nothing is over the vault.
 func over_roof(p: Vector3) -> bool:
 	var r: Variant = roofs.get(_cell_of(p.x, p.z))
-	return r != null and p.y >= (r as Vector2).y
+	return typeof(r) != TYPE_NIL and p.y >= (r as Vector2).y
 
 
 ## `p`, brought down under the roof over it if a body `tall` metres high would not fit under the roof from there.

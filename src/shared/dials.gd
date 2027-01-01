@@ -181,10 +181,10 @@ static var _served_rules: Variant = null
 ## What a dial or a rule stands at.
 static func of(id: String) -> float:
 	var value: Variant = _values.get(id)
-	if value != null:
+	if typeof(value) != TYPE_NIL:
 		return value
 	var rule: Variant = RULES.get(id)
-	return 1.0 if rule == null else rule[0]
+	return 1.0 if typeof(rule) == TYPE_NIL else rule[0]
 
 
 ## What the director earns a second for a lone hero at this difficulty, before the waves and the dials (rules

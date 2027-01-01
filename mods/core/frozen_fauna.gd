@@ -144,7 +144,7 @@ func _hammer(turn: EnemyTurn) -> bool:
 ## Still, then a rush, then still again. A blow at the end of a rush leaves it standing longer.
 func _blades(turn: EnemyTurn) -> bool:
 	var memory := turn.memory
-	if not memory.get("awake", false):
+	if not bool(memory.get("awake", false)):
 		var e := turn.world.enemies
 		memory.waited = float(memory.get("waited", 0.0)) + turn.delta
 		if turn.distance > WAKE and e.hp[turn.enemy] >= e.max_hp[turn.enemy] and float(memory.waited) < PATIENCE:
