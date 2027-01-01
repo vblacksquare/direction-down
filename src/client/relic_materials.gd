@@ -73,7 +73,6 @@ static func _textured(look: Array) -> ShaderMaterial:
 	var layer := LevelTextures.LAYERS.find(look[0])
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/client/relic.gdshader")
-	GroundBlend.register(m)
 	m.set_shader_parameter("albedo_tex", tex.albedo)
 	m.set_shader_parameter("normal_tex", tex.normal)
 	m.set_shader_parameter("orm_tex", tex.orm)
@@ -88,6 +87,7 @@ static func _textured(look: Array) -> ShaderMaterial:
 	m.set_shader_parameter("glow_color", GLOW)
 	m.set_shader_parameter("glow_energy", GLOW_ENERGY * float(look[4]) if tex.glow else 0.0)
 	GroundColors.apply(m)
+	GroundBlend.register(m)
 	return m
 
 

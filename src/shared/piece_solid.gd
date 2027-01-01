@@ -14,6 +14,7 @@ extends RefCounted
 ## grid, the places of chests) when its looks are remade. The drawn model has to agree with it where a player meets
 ## it (tools/tests/tree_solid.gd).
 ## `<model>.sharp.res` is the same for a model whose edges were softened (tools/soften.sh): the model as it was before.
+## Neither counts for a model a mod has put in the place of the game's, unless the mod brings its own.
 
 const NO_TOP := -INF
 ## What a model's solid of its own is called, after the model's name without its extension.
@@ -69,6 +70,8 @@ func cell_middle(i: int, j: int) -> Vector2:
 static func faces_of(glb: String, scene: PackedScene) -> PackedVector3Array:
 	for kept: String in [OWN, SHARP]:
 		var own := glb.get_basename() + kept
+		if ModResourceLoader.in_a_pack(glb) and not ModResourceLoader.in_a_pack(own):
+			continue
 		if ResourceLoader.exists(own):
 			var mesh := load(own) as Mesh
 			if mesh:

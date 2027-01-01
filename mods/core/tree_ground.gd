@@ -89,8 +89,8 @@ static var styles: Dictionary = {}
 ## For tests: every MultiMeshInstance3D keeps its floats as the meta "buffer" (a headless run cannot read them back).
 static var keep_buffers := false
 static var _loose: RegEx
-## Model path (with "|decor" when only its decor stands) -> [its outline (_outline), its feet (_feet), the mesh and
-## surface its lowest wood is drawn with].
+## Model path (with "|decor" when only its decor stands, "|wood" when its stone is left out) ->
+## [its outline (_outline), its feet (_feet), the mesh and surface its lowest wood is drawn with].
 static var _outlines: Dictionary = {}
 
 var _level: Level
@@ -122,6 +122,7 @@ var _stilts: Dictionary = {}
 static func register(api: ModApi) -> void:
 	var view: Script = load("res://mods/core/tree_ground.gd")
 	api.on("level.dressed", func(ctx: Dictionary) -> void: view.of(ctx.level).cover_pieces())
+	api.on("mods.reloaded", func(_ctx: Dictionary) -> void: _outlines.clear())
 
 
 ## The level's own, made on the first call.
@@ -156,7 +157,7 @@ func cover_pieces() -> void:
 		var piece: LevelPieceDef = by_id[pl.id]
 		if piece.glb == "":
 			continue
-		var key := piece.glb + ("" if pl.props else "|decor")
+		var key := piece.glb + ("" if pl.props else "|decor") + ("" if _style.stones else "|wood")
 		if _outlines.has(key):
 			_known[key] = _outlines[key]
 		elif not _raw.has(key):

@@ -16,6 +16,7 @@ static func use(layout: LevelGenerator.Layout, view: TerrainView) -> void:
 	var tex := LevelTextures.terrain()
 	if not tex.is_empty():
 		_params.merge({"ground_tex": tex.albedo, "ground_tiles": tex.tiles})
+	_params.merge(GroundColors.all(), true)
 	look({"ground_detail": null, "ground_hues": null, "ground_plain": null})
 	var alive: Array[WeakRef] = []
 	for ref in _known:
@@ -24,6 +25,15 @@ static func use(layout: LevelGenerator.Layout, view: TerrainView) -> void:
 			alive.append(ref)
 			_give(m)
 	_known = alive
+
+
+## What a planet gives the shader of its terrain (terrain.gdshader), so that the ground at the foot of things is the same.
+static func look_of(ground: Dictionary) -> void:
+	var values := {"ground_detail": ground.get("detail"), "ground_hues": ground.get("colourful")}
+	for parameter: String in GroundColors.PARAMS:
+		if ground.has(parameter):
+			values[parameter] = ground[parameter]
+	look(values)
 
 
 ## How the planet draws its ground, where it is not as every planet does (PlanetLook): parameters of

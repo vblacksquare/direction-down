@@ -8,7 +8,7 @@ const SETS := "planet1_surfaces"  # where the sets are kept: no planet has this 
 const COMMON := "level/planet1/textures/"
 ## How much of the drawing of the ground shows, and of its own hues.
 ## The paving is grey stone, less blue than the shader's own.
-const GROUND := {"detail": 0.7, "colourful": 0.25, "normal_strength": 0.32, "slab_stone": Color(0.86, 0.88, 0.9)}
+const GROUND := {"detail": 0.7, "colourful": 0.25, "normal_strength": 0.32, "slab_stone": Vector3(0.86, 0.88, 0.9)}
 ## The ancients' stone is pale and cold here and shows its courses; the rocks show their drawing too.
 const STONES := {
 	"native_stone": {"tint": Color(1.0, 1.02, 1.05), "detail": 0.85, "normal_strength": 0.5, "colourful": 1.0, "moss": 0.4},
@@ -30,6 +30,7 @@ static func register(api: ModApi, folder: String) -> void:
 		if ground is ShaderMaterial:
 			for parameter: String in GROUND:
 				(ground as ShaderMaterial).set_shader_parameter(parameter, GROUND[parameter])
+			GroundBlend.look_of(GROUND)
 		for name: String in STONES:
 			for parameter: String in STONES[name]:
 				RelicMaterials.of(name).set_shader_parameter(parameter, STONES[name][parameter]))

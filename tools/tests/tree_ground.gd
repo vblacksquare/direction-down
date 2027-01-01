@@ -2,6 +2,7 @@ extends Node
 ## The skirts where trees, stones and walls meet the ground (mods/core/tree_ground.gd): they are there on every planet
 ## with such things, drawn and nothing else, every one stands on the ground under it, there are not too many of them nor of their nodes, and
 ## grass_density thins them.
+## And what stands on the ground knows its colours (ground_blend.gd): those of the terrain of that planet.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/tree_ground.gd
@@ -47,6 +48,7 @@ func _run() -> void:
 			_check("%s: not too many nodes (%d)" % [called, growth.get_child_count()], growth.get_child_count() <= MOST_NODES, true)
 			_check("%s: it is drawn only" % called, growth.find_children("*", "CollisionObject3D", true, false).size(), 0)
 			_check_standing(called, level, growth)
+			_check_colours(called, level)
 			if planet == "great_roots":
 				level.free()
 				Settings.values.grass_density = 0.3
@@ -67,6 +69,25 @@ func _level(planet: String) -> Level:
 	if growth:
 		growth.finish()
 	return level
+
+
+func _check_colours(called: String, level: Level) -> void:
+	var ground := (level._view as TerrainView).terrain_material() as ShaderMaterial
+	var wanted := {"ground_detail": ground.get_shader_parameter("detail"), "ground_hues": ground.get_shader_parameter("colourful")}
+	for parameter: String in GroundColors.PARAMS:
+		wanted[parameter] = ground.get_shader_parameter(parameter)
+	var looked := 0
+	var off: Dictionary = {}
+	for ref: WeakRef in GroundBlend._known:
+		var material := ref.get_ref() as ShaderMaterial
+		if material == null:
+			continue
+		looked += 1
+		for parameter: String in wanted:
+			if material.get_shader_parameter(parameter) != wanted[parameter]:
+				off[parameter] = "%s, %s, want %s" % [material.shader.resource_path.get_file(), material.get_shader_parameter(parameter), wanted[parameter]]
+	_check("%s: materials that meet the ground were looked at (%d)" % [called, looked], looked > 2, true)
+	_check("%s: they know the colours of its ground (not: %s)" % [called, off], off.size(), 0)
 
 
 func _check_standing(called: String, level: Level, growth: Node) -> void:
