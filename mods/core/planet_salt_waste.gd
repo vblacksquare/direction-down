@@ -3,9 +3,11 @@ extends RefCounted
 ## standing out of the crust to the waist. Flat: everything is seen from far off and there is nowhere to hide but the
 ## islands of rock and ruin, and the way between two of them is the risk. The flat is framed and led through: a giant in
 ## every quarter of the sky, the cliffs of the dried shore, a dead river bed, brine lakes, old roads and ridges of crust.
-## Now and then a salt gale takes the sight away. Its pieces, textures, scatter and far scenery are in level/salt_waste (tools/blender/salt_blocks.py
-## and salt_textures.py), its plan is salt_plan.gd's and its sealed work salt_seal.gd's.
+## Now and then a salt gale takes the sight away. Its pieces, textures, scatter and far scenery are in level/salt_waste
+## (tools/blender/salt_blocks.py; the drawn ground and stone by tools/textures/salt_waste.py), its plan is salt_plan.gd's
+## and its sealed work salt_seal.gd's.
 
+const PlanetLook := preload("planet_look.gd")
 const Plan := preload("salt_plan.gd")
 const Seal := preload("salt_seal.gd")
 
@@ -88,6 +90,14 @@ const AIR := {
 	"paving_stone": Color(0.82, 0.86, 0.9),
 }
 
+## The drawn crust of the sea floor and the ancients' courses with salt in them (tools/textures/salt_waste.py).
+const GROUND := {"detail": 0.9, "colourful": 0.6}
+const STONES := {
+	"native_stone": {"tint": Color(1.12, 1.12, 1.12), "detail": 0.85, "normal_strength": 0.5, "colourful": 1.0},
+	"rock": {"detail": 0.8, "normal_strength": 0.35, "colourful": 1.0},
+	"rock_brown": {"detail": 0.8, "normal_strength": 0.35, "colourful": 1.0},
+}
+
 ## Who lives here: what runs in the open and what strikes from far off.
 const FAUNA := {"spider": 0.6, "wisp": 0.113, "golem": 0.06}
 
@@ -109,6 +119,7 @@ static func register(api: ModApi) -> void:
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": Plan.generate,
 		"generator_threaded": true, "merge_pieces": true, "ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA,
 		"weather": {"clear": 1.0}, "weather_change": 0.0})
+	PlanetLook.register(api, ID, GROUND, STONES)
 	_surroundings(api)
 	_gales(api)
 	Seal.register(api, ID)
