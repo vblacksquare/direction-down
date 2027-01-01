@@ -75,13 +75,15 @@ func _check_place() -> void:
 	var altar := _altar()
 	_check("one on the fourth planet", altar.is_empty(), false)
 	var level := _world.level
-	_check("in the fog past the border, not too deep", [level.distance_outside(altar.pos) >= Altar.OUT.x,
+	_check("on the edge of the map, where the fog begins", [level.distance_outside(altar.pos) >= Altar.OUT.x,
 		level.distance_outside(altar.pos) <= Altar.OUT.y], [true, true])
 	var def := MapObjects.def_of(altar)
 	var front: Vector3 = _world.objects._seat(altar.pos, def).basis.z
-	_check("its front to the map", level.distance_outside(altar.pos + front * (Altar.OUT.y + Altar.WAY_INSIDE)), 0.0)
+	_check("the heap to the map, the altar away from it", [
+		level.distance_outside(altar.pos - front * (Altar.OUT.y + Altar.WAY_INSIDE)),
+		level.distance_outside(altar.pos + front * 4.0) > level.distance_outside(altar.pos)], [0.0, true])
 	_check("... and its body with it", (altar.body as Node3D).transform.basis.z.distance_to(front) < 0.01, true)
-	_check("the ground knows it is there", level.height_at(altar.pos.x, altar.pos.z) > altar.pos.y + 2.0, true)
+	_check("the ground knows it is there", level.height_at(altar.pos.x, altar.pos.z) > altar.pos.y + 1.5, true)
 	var again := RandomNumberGenerator.new()
 	again.seed = 5
 	var same := RandomNumberGenerator.new()
@@ -100,7 +102,8 @@ func _check_secret() -> void:
 
 func _check_blood() -> void:
 	var altar := _altar()
-	var a := _player(1, altar.pos)
+	var front: Vector3 = _world.objects._seat(altar.pos, MapObjects.def_of(altar)).basis.z
+	var a := _player(1, altar.pos - front * 2.5)
 	var b := _player(2, Vector3.ZERO)
 	var weak := _player(3, Vector3.ZERO)
 	var dead := _player(4, Vector3.ZERO)
@@ -110,19 +113,29 @@ func _check_blood() -> void:
 	var full := float(a.stats["max_health"])
 	a.hp = full
 	b.hp = full
+	_check("from the map it is a heap of stones: no hint at all", InteractHint.text(_world, a), "")
+	var def := MapObjects.def_of(altar)
+	_check("but the fog has other words there", [def.words.call(_world, altar) != "", def.words_reach >= 20.0], [true, true])
+	_world.objects.use(a, altar)
+	_check("... and nothing to call upon", [altar.state.get("open", false), a.hp, b.hp], [false, full, full])
+	a.position = altar.pos + front * 2.5
 	_check("the hint tells the price", InteractHint.text(_world, a).contains("30%"), true)
 	_world.objects.use(a, altar)
 	_check("it takes 30% of their health from everybody, wherever they are", [a.hp, b.hp], [full * 0.7, full * 0.7])
 	_check("... and never the last of it", [weak.hp, weak.alive, dead.hp], [1.0, true, 0.0])
-	_check("the door is open, and everybody is told", [altar.state.get("open"), altar.used, _world.objects.last_note[1]],
+	_check("the hole is open, and everybody is told", [altar.state.get("open"), altar.used, _world.objects.last_note[1]],
 		[true, false, "VOID_ALTAR_OPEN"])
+	_check("the words are gone: the hole speaks for itself", def.words.call(_world, altar), "")
 	_world.objects.use(a, altar)
 	_check("nobody steps in while it still opens", [altar.used, a.hp], [false, full * 0.7])
 	_world.run_time += Altar.OPENING
-	_check("then the hint is another one", InteractHint.text(_world, a).contains("30%"), false)
+	var hint := InteractHint.text(_world, a)
+	_check("then the hint is another one", [hint != "", hint.contains("30%")], [true, false])
+	a.position = altar.pos - front * 2.5
+	_check("... and the hole is there for everybody, from wherever they come", InteractHint.text(_world, a), hint)
 
 
-## With the ship already taking them the door leads nowhere.
+## With the ship already taking them the hole leads nowhere.
 func _check_ship_first() -> void:
 	var altar := _altar()
 	_world.evacuation.stage = "burning"
@@ -151,18 +164,19 @@ func _check_way() -> void:
 	_check("the journey is over there, and has no altar", [Journey.over_at(info), _altar()], [true, {}])
 
 
-## With the whole party at the door nobody is waited for.
+## With the whole party at the altar nobody is waited for.
 func _check_everybody_there() -> void:
 	await _to(7)
 	var altar := _altar()
 	_check("one on the last planet of the second round", altar.is_empty(), false)
+	var front: Vector3 = _world.objects._seat(altar.pos, MapObjects.def_of(altar)).basis.z
 	for p: Player in _world.players.values():
-		p.position = altar.pos + Vector3(1.0, 0.0, 0.0)
+		p.position = altar.pos + front * 3.0
 	_world.objects.use(_world.players[1], altar)
 	_world.run_time += Altar.OPENING
 	_world.objects.use(_world.players[1], altar)
 	_wait(Altar.READY + 1.0)
-	_check("everybody at the door: a few seconds", _world.stages._asked.get("wanted", {}), {"stage": 8, "planet": END})
+	_check("everybody at the altar: a few seconds", _world.stages._asked.get("wanted", {}), {"stage": 8, "planet": END})
 	_world.stages.forget_request()
 
 

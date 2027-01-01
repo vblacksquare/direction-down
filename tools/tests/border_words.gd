@@ -39,12 +39,46 @@ func _ready() -> void:
 	_check("... or shows none", shown.visible, false)
 	shown.free()
 	Hooks.off("border.words", cancel)
+	_check_objects()
 	print("[test] border_words: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
 
-func _new() -> BorderWords:
-	var out := BorderWords.new()
+## A map object with words of its own says them to those near it, in the fog and out of it.
+func _check_objects() -> void:
+	var said := {"text": "come nearer"}
+	var def := MapObjectDef.new({"id": "test_speaker", "words_reach": 20.0,
+		"words": func(_world: World, _object: Dictionary) -> String: return said.text}, "test")
+	Content.map_objects[def.id] = def
+	var world := World.new()
+	world.objects = MapObjects.new(world)
+	world.objects.list[7] = {"id": 7, "kind": def.id, "pos": Vector3(100.0, 0.0, 0.0), "used": false, "state": {}}
+	var shown := _new(world)
+	shown.follow(0.0, 10.0, Vector3(79.0, 0.0, 0.0))
+	_check("too far from the object: nothing", shown.visible, false)
+	shown.follow(0.0, 10.0, Vector3(81.0, 0.0, 0.0))
+	_check("near it its words, inside the map as well", [shown.visible, shown.words.text], [true, "COME NEARER"])
+	shown.follow(0.0, 10.0, Vector3(78.0, 0.0, 0.0))
+	_check("they stay a little farther", shown.words.modulate.a, 1.0)
+	shown.follow(50.0, BorderWords.GO * 0.5, Vector3(150.0, 0.0, 0.0))
+	_check("away from it in the fog they go first", [shown.words.text, shown.words.modulate.a], ["COME NEARER", 0.5])
+	shown.follow(50.0, 10.0, Vector3(150.0, 0.0, 0.0))
+	shown.follow(50.0, 10.0, Vector3(150.0, 0.0, 0.0))
+	_check("... and then come those of the fog", [shown.words.text, shown.words.modulate.a],
+		["ЭТО МЕСТО ТЕБЯ НЕ ПОМНИТ", 1.0])
+	shown.follow(50.0, 10.0, Vector3(100.0, 0.0, 0.0))
+	shown.follow(50.0, 10.0, Vector3(100.0, 0.0, 0.0))
+	_check("in the fog near it: its words", shown.words.text, "COME NEARER")
+	said.text = ""
+	shown.follow(0.0, 10.0, Vector3(100.0, 0.0, 0.0))
+	_check("it may fall silent", shown.visible, false)
+	shown.free()
+	world.free()
+	Content.map_objects.erase(def.id)
+
+
+func _new(world: World = null) -> BorderWords:
+	var out := BorderWords.new(world)
 	add_child(out)
 	return out
 

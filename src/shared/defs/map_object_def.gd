@@ -67,6 +67,10 @@ var hint: Callable
 ## Server: func(world, player, object, result: Dictionary) -> Array: [text key, values...] the player is told after
 ## a try; [] for nothing. result: won, cost, health, gold, item, spent.
 var report: Callable
+## Client: func(world, object) -> String: words that stand over the picture of whoever is within `words_reach` metres of
+## it, as those of the fog past the border of the map do, and instead of them (BorderWords); "" while it has none.
+var words: Callable
+var words_reach := 30.0
 # --- Choices (trade) ---------------------------------------------------------
 ## With `choose`, a use costs nothing and opens a panel on the player's screen (TradePanel) after `on_use`.
 ## Client: func(world, player, object) -> Array of rows {"key": int or String, "item": item id, "cost": int,
@@ -168,6 +172,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	params = d.get("params", {})
 	can_use = d.get("can_use", Callable())
 	hint = d.get("hint", Callable())
+	words = d.get("words", Callable())
+	words_reach = float(d.get("words_reach", words_reach))
 	report = d.get("report", Callable())
 	choices = d.get("choices", Callable())
 	choose = d.get("choose", Callable())
