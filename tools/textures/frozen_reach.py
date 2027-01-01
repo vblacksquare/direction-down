@@ -18,8 +18,8 @@ TEXTURES = "mods/core/level/frozen_reach/textures"
 RIME = (0.55, 0.62, 0.76)  # linear
 SNOW = np.array((0.93, 0.96, 1.03))  # hues, sRGB, all of these
 BLUE = np.array((0.84, 0.91, 1.07))
-STRAW = np.array((1.07, 1.0, 0.87))
-PEBBLES = [np.array((0.98, 0.98, 1.02)), np.array((1.03, 0.98, 0.95)), np.array((0.93, 0.97, 1.05))]
+STRAW = np.array((0.922, 0.958, 1.015))
+PEBBLES = [np.array((0.98, 0.98, 1.02)), np.array((0.945, 0.968, 1.01)), np.array((0.93, 0.97, 1.05))]
 
 
 def outline(rng, x, y, r, way, stretch, points, torn, crumbly=0.0):
