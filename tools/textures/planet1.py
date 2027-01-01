@@ -18,11 +18,11 @@ from PIL import ImageDraw
 from kit import OVER, SIZE, around, blade, canvas, clouds, drawn_tones, fit_tones, painted, relief, save, shrink, soft, stone
 
 TEXTURES = "mods/core/level/planet1/surfaces"
-EARTH = np.array((0.24, 0.235, 0.19))  # sRGB, all of these
-DAMP = np.array((0.17, 0.18, 0.15))
-LIVE = [(0.34, 0.43, 0.29), (0.38, 0.46, 0.33), (0.31, 0.40, 0.31), (0.41, 0.47, 0.31)]
-DEAD = [(0.63, 0.60, 0.46), (0.56, 0.54, 0.44), (0.66, 0.64, 0.53), (0.52, 0.46, 0.34)]
-CUSHION = [(0.23, 0.33, 0.22), (0.28, 0.37, 0.22), (0.21, 0.31, 0.25), (0.33, 0.39, 0.23)]
+EARTH = np.array((0.235, 0.24, 0.205))  # sRGB, all of these
+DAMP = np.array((0.17, 0.179, 0.157))
+LIVE = [(0.39, 0.43, 0.35), (0.43, 0.46, 0.38), (0.37, 0.41, 0.35), (0.44, 0.47, 0.38)]
+DEAD = [(0.58, 0.59, 0.50), (0.53, 0.54, 0.47), (0.62, 0.63, 0.55), (0.48, 0.48, 0.41)]
+CUSHION = [(0.28, 0.32, 0.26), (0.31, 0.35, 0.28), (0.27, 0.31, 0.27), (0.32, 0.36, 0.28)]
 LICHEN = (0.3, 0.4, 0.29)  # linear
 # Set -> metres a tile covers.
 TILES = {"grass": 3.2, "straw": 3.4, "moss": 3.0, "mud": 3.6, "sand": 2.8, "ash": 4.0, "rock": 7.0, "relic": 6.0, "hull": 6.4}
@@ -74,7 +74,7 @@ def cushions(rng, draws, count, reach, tone, high):
         x, y = rng.uniform(0, SIZE, 2)
         wide = reach * rng.uniform(0.6, 1.35)
         color = np.array(CUSHION[rng.integers(len(CUSHION))])
-        shift = rng.normal(0.0, 0.07)
+        shift = rng.normal(0.0, 0.035)
         for ring in range(6):
             out = 1.0 - ring / 6.0
             for _ in range(int(10 + 44 * out)):
@@ -83,7 +83,7 @@ def cushions(rng, draws, count, reach, tone, high):
                 lit = 1.0 - 0.22 * (math.cos(a) + math.sin(a)) * out  # the light comes from the upper left
                 blade(draws, (x + math.cos(a) * r) * OVER, (y + math.sin(a) * r) * OVER, a + rng.normal(0.0, 0.9),
                       rng.normal(0.0, 0.5), rng.uniform(7.0, 12.0) * OVER, rng.uniform(1.4, 2.4) * OVER,
-                      (tone + shift + 0.3 * (1.0 - out) + rng.normal(0.0, 0.05)) * lit,
+                      (tone + shift + 0.16 * (1.0 - out) + rng.normal(0.0, 0.04)) * lit,
                       min(high + 0.4 * (1.0 - out ** 2), 1.0), color * 1.5, 0.84)
 
 
@@ -102,7 +102,7 @@ def ground(name):
     elif name == "ash":
         base = earth(rng, np.array((0.25, 0.23, 0.21)), np.array((0.12, 0.115, 0.11)), 0.4)
     elif name == "mud":
-        base = earth(rng, np.array((0.19, 0.16, 0.13)), np.array((0.09, 0.085, 0.08)), 0.45)
+        base = earth(rng, np.array((0.165, 0.162, 0.142)), np.array((0.09, 0.09, 0.083)), 0.45)
     else:
         base = earth(rng, EARTH, DAMP, 0.35 if name == "grass" else 0.6)
     color, height = canvas(base, clouds(rng, 9.0) * 0.1)
@@ -111,7 +111,7 @@ def ground(name):
         up = k / (layers - 1)
         draws = (ImageDraw.Draw(color), ImageDraw.Draw(height))
         if name == "grass":
-            tufts(rng, draws, (150, 130, 100, 45)[k], lie, cover, DEAD, (12, 20), 74, 2.9, 0.55 + 0.28 * up, 0.15 + 0.45 * up, 0.45)
+            tufts(rng, draws, (150, 130, 100, 45)[k], lie, cover, DEAD, (12, 20), 74, 2.9, 0.5 + 0.23 * up, 0.15 + 0.45 * up, 0.45)
             tufts(rng, draws, (130, 150, 140, 80)[k], lie, cover, LIVE, (11, 18), 54, 2.9, 0.75 + 0.35 * up, 0.25 + 0.6 * up, 0.75)
             if k == 1:
                 cushions(rng, draws, 14, 38, 0.6, 0.2)
@@ -140,14 +140,23 @@ def ground(name):
 def main():
     # Set -> [how much its broad light and its single strokes stand out, its mean (linear; of grass, straw and moss the
     # shader takes the meadow's colour instead)].
-    drawings = {"grass": (0.75, 1.9, 0.14), "straw": (0.85, 1.9, 0.16), "moss": (0.55, 1.5, 0.12), "mud": (0.9, 1.0, 0.017),
+    drawings = {"grass": (0.25, 1.4, 0.14), "straw": (0.35, 1.4, 0.16), "moss": (0.18, 0.6, 0.12), "mud": (0.9, 1.0, 0.017),
                 "sand": (0.8, 1.0, 0.1), "ash": (0.8, 1.0, 0.022)}
     for name, (broad, fine, mean) in drawings.items():
         color, height = ground(name)
         light = color.mean(axis=2) * (0.75 + 0.45 * np.clip(soft(height, 5.0), 0.0, 1.0))
+        if name in ("grass", "straw", "moss"):
+            # Patches wider than a tuft are evened out, or the turf breaks into blotches seen from afar.
+            wide = soft(light, 22.0)
+            light = light - (wide - wide.mean()) * 0.85
         tone = drawn_tones(light, broad, fine)
-        save(f"{TEXTURES}/{name}", painted(np.clip(color, 0.05, 1.0) ** 2.2, tone, mean), height,
-             relief(soft(height, 1.0), 1.1), 0.5 + 0.5 * np.clip(height * 1.5, 0.0, 1.0), 0.95)
+        # The shader lets the higher of two mingled sets come through (the albedo's alpha). The turf's heights lie
+        # close together, so that moss, straw and grass fade into one another instead of breaking into blotches.
+        level = height
+        if name in ("grass", "straw", "moss"):
+            level = 0.5 + (height - height.mean()) * 0.35
+        save(f"{TEXTURES}/{name}", painted(np.clip(color, 0.05, 1.0) ** 2.2, tone, mean), level,
+             relief(soft(height, 1.0), 0.5 if name == "moss" else 1.1), 0.5 + 0.5 * np.clip(height * 1.5, 0.0, 1.0), 0.95)
         print(f"{name}: spread {tone.std():.3f}")
 
     drawn, height, normal = stone("ancient", 2.2, 0.082, (0.95, 1.0, 1.06), 0.85, LICHEN, 8.0, 5201)
