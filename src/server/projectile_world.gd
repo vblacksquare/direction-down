@@ -429,7 +429,7 @@ func _entity_body(i: int, p: Vector3, r: float) -> Dictionary:
 	var spare := not (owner[i] > 0 and world.friendly_fire)
 	var of_team := world.teams.of_body(world.decode_ref(owner[i]))
 	for body in world.entities.around(p, r, team[i], spare, of_team):
-		if body.id != own and not _has_met(i, body):
+		if int(body.id) != own and not _has_met(i, body):
 			return body
 	return {}
 
@@ -472,7 +472,7 @@ func index_enemies() -> void:
 		var q := enemies.pos[e]
 		var key := floori(q.z / INDEX_CELL) * INDEX_ROW + floori(q.x / INDEX_CELL)
 		var list: Variant = near.get(key)
-		if list == null:
+		if typeof(list) == TYPE_NIL:
 			near[key] = [e]
 		else:
 			(list as Array).append(e)

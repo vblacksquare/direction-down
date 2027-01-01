@@ -165,7 +165,7 @@ func _pincer(turn: EnemyTurn) -> bool:
 		turn.direction = turn.way()
 		turn.facing = Vector3.ZERO
 	elif turn.distance > STING_NEAR + 1.0:
-		var side := 1.0 if turn.enemy % 2 == 0 else -1.0
+		var side := 1.0 if (turn.enemy & 1) == 0 else -1.0
 		turn.direction = turn.to_target().rotated(Vector3.UP, side * PI * 0.5) * 0.45
 	elif turn.distance > turn.reach * 0.8:
 		turn.direction = turn.way()

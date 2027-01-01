@@ -276,10 +276,10 @@ func take(e: EnemyWorld, dt: float, first: int, stride: int, peers: PackedInt32A
 	_picking = e._picking
 	_any_post = not e.posts.is_empty()
 	# With no tide nothing slows an enemy that water does not matter to.
-	_dry = _level.tide == null
+	_dry = not is_instance_valid(_level.tide)
 	_far_sq = e.far * e.far
 	_lod_every = e.lod_every
-	_stride_side = 1 if (e._step_count / EnemyWorld.STRAFE_SWITCH_TICKS) % 2 == 0 else 0
+	_stride_side = 1 if (int(float(e._step_count) / EnemyWorld.STRAFE_SWITCH_TICKS) & 1) == 0 else 0
 	_peers = peers
 	_places = places
 	_seen = e.sides._players
@@ -499,7 +499,7 @@ func think(i: int, main: bool) -> void:
 	# Level of detail: far enemies update every LOD_EVERY ticks with the accumulated time
 	# (riders every tick, so they keep up with what carries them).
 	if near_sq > _far_sq and crew != HORDE and not creeps and _carrier[i] < 0 and _tossed[i] == 0 \
-			and (i + _step_count) % _lod_every != 0:
+			and posmod(i + _step_count, _lod_every) != 0:
 		_lod_dt[i] += _delta
 		_moved[i] = Vector3.ZERO
 		return
@@ -523,7 +523,7 @@ func think(i: int, main: bool) -> void:
 		else:
 			_leave(i, LIVE)
 	elif creeps:
-		creepers[i % _turns].append(i)
+		creepers[posmod(i, _turns)].append(i)
 	else:
 		live(i, main)
 
@@ -634,7 +634,8 @@ func _decide(i: int, main: bool) -> void:
 	if _any_post and _posts.has(i):
 		peer = 0
 		if not stunned and not still:
-			var home: Vector3 = _posts[i] - p
+			var post: Vector3 = _posts[i]
+			var home := post - p
 			home.y = 0.0
 			if home.length_squared() > 1.0:
 				_go = home.normalized()
@@ -676,7 +677,7 @@ func _decide(i: int, main: bool) -> void:
 		_max_top[i] = _top
 		_wall[i] = _by_wall
 		_pace[i] = 1.0 if _dry and _any_ground[t] == 1 else _enemies.pace_at(_defs[t], p)
-		var turn := i % _turns
+		var turn := posmod(i, _turns)
 		going[turn].append(i)
 		_marked[i] = turn + 1
 	if todo != 0:
@@ -862,19 +863,20 @@ func _pursue(i: int, t: int, p: Vector3, peer: int, at: Vector3, to: Vector3, di
 		_go = Vector3(-_go.z * beside, 0.0, _go.x * beside)
 	# A climber after one it cannot walk to (EnemyHunt).
 	if bites and _climbs[t] == 1 and (p.y - at.y >= EnemyWorld.MELEE_REACH_Y or _off_ground.has(peer)):
-		match _hunt.weigh(i, _defs[t], p, peer, at, reach_y, _attack_cd[i] <= 0.0 and not striking):
-			EnemyHunt.Way.STRAIGHT:
-				_go = to / d
-			EnemyHunt.Way.WAIT:
-				_since[i] = _clock  # not lost: waiting
-				_top = -INF  # nor over the others
-				if _hunt.stays(p, _go, dist):
-					_go = Vector3.ZERO
-			EnemyHunt.Way.CLING:
-				_marks |= EnemyMover.CLING
-				_by_wall = _hunt.wall_by(peer)
-			EnemyHunt.Way.LEAP:
-				todo |= LEAP
+		# Not a match: on several threads it may not compare untyped values (godotengine/godot#124010).
+		var way := _hunt.weigh(i, _defs[t], p, peer, at, reach_y, _attack_cd[i] <= 0.0 and not striking)
+		if way == EnemyHunt.Way.STRAIGHT:
+			_go = to / d
+		elif way == EnemyHunt.Way.WAIT:
+			_since[i] = _clock  # not lost: waiting
+			_top = -INF  # nor over the others
+			if _hunt.stays(p, _go, dist):
+				_go = Vector3.ZERO
+		elif way == EnemyHunt.Way.CLING:
+			_marks |= EnemyMover.CLING
+			_by_wall = _hunt.wall_by(peer)
+		elif way == EnemyHunt.Way.LEAP:
+			todo |= LEAP
 	# It does not walk after one that stands on its own back.
 	if at.y > p.y + EnemyWorld.BACK_UNDER and dist < _radius[i] + BackField.MERGE \
 			and absf(at.y - p.y - _enemies.height_of(i)) < EnemyWorld.BACK_UNDER and _enemies._on_a_back(peer):
@@ -1025,8 +1027,8 @@ func _creep(i: int) -> bool:
 		+ clampi(floori((np.x + half) / EnemyWorld.CELL), 1, w - 2)
 	if to_cell != c and _crowd[to_cell] >= 1 + (to_cell & 1) and _crowd[to_cell] >= here - 1:
 		# Full ahead: along the one axis that is not, else it waits its turn.
-		var cell_x := c + (to_cell % w - cx)
-		var cell_z := c + (to_cell / w - cz) * w
+		var cell_x := c + (posmod(to_cell, w) - cx)
+		var cell_z := c + (int(float(to_cell) / w) - cz) * w
 		if cell_x != c and _crowd[cell_x] < 1 + (cell_x & 1):
 			np.z = p.z
 			hv.y = 0.0

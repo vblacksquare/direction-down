@@ -421,7 +421,7 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 	var z := -half + gz
 	var here: Array = []
 	for index in plan.cuts.size():
-		if gz >= boxes[index][1] and gz <= boxes[index][3]:
+		if gz >= int(boxes[index][1]) and gz <= int(boxes[index][3]):
 			here.append(index)
 	var shapes: Array = plan.land.filter(func(s: Land.Shape) -> bool:
 		return z >= s.box.position.y and z <= s.box.end.y)
@@ -437,7 +437,7 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 		var count := 0
 		var near := 1.0e6
 		for index: int in here:
-			if gx < boxes[index][0] or gx > boxes[index][2]:
+			if gx < int(boxes[index][0]) or gx > int(boxes[index][2]):
 				continue
 			var c: Cut = plan.cuts[index]
 			var t := c.nearest(x, z)
@@ -475,7 +475,7 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 		# Flat ground where the party arrives and where the last of the cave waits.
 		var flat := maxf(1.0 - LevelNoise.smooth(16.0, 24.0, Vector2(x - mouth.at.x, z - mouth.at.y).length()),
 			1.0 - LevelNoise.smooth(17.0, 26.0, Vector2(x - deep.at.x, z - deep.at.y).length()))
-		var still := 0.0 if lake == null else 1.0 - LevelNoise.smooth(lake.r * 0.78, lake.r * 0.98,
+		var still := 0.0 if not is_instance_valid(lake) else 1.0 - LevelNoise.smooth(lake.r * 0.78, lake.r * 0.98,
 			Vector2(x - lake.at.x, z - lake.at.y).length())
 		# Most of the map is rock: what cannot show there is not reckoned. `up` is how high the wall stands over the floor,
 		# and past SOLID over the rock's own height nothing of the land changes it.
@@ -498,7 +498,7 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 		var roof := floor_y + high * (EDGE + (1.0 - EDGE) * LevelNoise.smooth(0.0, wide, -d)) + lump
 		roof += rise * LevelNoise.smooth(0.0, 4.0, -d)
 		var wet := 0.0
-		if lake != null and d <= 0.0:
+		if is_instance_valid(lake) and d <= 0.0:
 			var shore := Vector2(x - lake.at.x, z - lake.at.y).length() + lump * 1.2
 			wet = 1.0 - LevelNoise.smooth(lake.r * LAKE_SHARE * 0.6, lake.r * LAKE_SHARE, shore)
 			ground -= LAKE_BED * wet
@@ -512,7 +512,8 @@ static func _carve_row(plan: Plan, boxes: Array, half: float, gz: int, ground_ro
 			var from_well := Vector2(x - plan.well.x, z - plan.well.y).length()
 			if from_well < WELL_R + 1.0:
 				var fall := 1.0 - LevelNoise.smooth(WELL_R - 0.5, WELL_R + 0.5, from_well)
-				ground = lerpf(ground, plan.halls.low.floor_y - WELL_DEPTH, fall)
+				var low: Hall = plan.halls.low
+				ground = lerpf(ground, low.floor_y - WELL_DEPTH, fall)
 		# The fallen roof of the mouth and the breach over the deepest hall: the sky.
 		# Its rim is a plain ring: the broken rock that hides it hangs inside (hollow_shapes.gd).
 		var from_mouth := Vector2(x - mouth.at.x, z - mouth.at.y).length()

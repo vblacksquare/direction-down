@@ -44,33 +44,33 @@ class Shape:
 		var dx := x - at.x
 		var dz := z - at.y
 		var out := 0.0
-		match kind:
-			Kind.MOUND:
-				var q := maxf(1.0 - (dx * dx + dz * dz) / (r * r), 0.0)
-				out = h * q * q
-			Kind.BOWL:
-				var d := sqrt(dx * dx + dz * dz)
-				var lip := 1.0 - (d - r - 0.6) * (d - r - 0.6) / 1.96
-				var dip := 1.0 - d * d / (r * r)
-				out = r2 * maxf(lip, 0.0) - h * maxf(dip, 0.0)
-			Kind.RIDGE:
-				out = _ridge(dx, dz)
-			Kind.RING:
-				out = _ring(dx, dz)
-			Kind.FAN:
-				var d := sqrt(dx * dx + dz * dz)
-				if d > r:
-					var away := absf(angle_difference(atan2(dz, dx), float(gaps[0][0])))
-					var half := float(gaps[0][1])
-					out = h * LevelNoise.smooth(r, r2, d) * (1.0 - LevelNoise.smooth(half * 0.55, half, away))
-			Kind.PIT:
-				var u := absf(dx * way.x + dz * way.y) - r
-				var v := absf(dz * way.x - dx * way.y) - r2
-				var inside := -maxf(u, v)
-				if inside > 0.0:
-					out = -h * (LevelNoise.smooth(0.0, 1.0, inside) + LevelNoise.smooth(2.6, 3.6, inside))
-			Kind.BANK, Kind.TRENCH:
-				out = _side(dx, dz)
+		# Not a match: this runs on several threads (godotengine/godot#124010).
+		if kind == Kind.MOUND:
+			var q := maxf(1.0 - (dx * dx + dz * dz) / (r * r), 0.0)
+			out = h * q * q
+		elif kind == Kind.BOWL:
+			var d := sqrt(dx * dx + dz * dz)
+			var lip := 1.0 - (d - r - 0.6) * (d - r - 0.6) / 1.96
+			var dip := 1.0 - d * d / (r * r)
+			out = r2 * maxf(lip, 0.0) - h * maxf(dip, 0.0)
+		elif kind == Kind.RIDGE:
+			out = _ridge(dx, dz)
+		elif kind == Kind.RING:
+			out = _ring(dx, dz)
+		elif kind == Kind.FAN:
+			var d := sqrt(dx * dx + dz * dz)
+			if d > r:
+				var away := absf(angle_difference(atan2(dz, dx), float(gaps[0][0])))
+				var half := float(gaps[0][1])
+				out = h * LevelNoise.smooth(r, r2, d) * (1.0 - LevelNoise.smooth(half * 0.55, half, away))
+		elif kind == Kind.PIT:
+			var u := absf(dx * way.x + dz * way.y) - r
+			var v := absf(dz * way.x - dx * way.y) - r2
+			var inside := -maxf(u, v)
+			if inside > 0.0:
+				out = -h * (LevelNoise.smooth(0.0, 1.0, inside) + LevelNoise.smooth(2.6, 3.6, inside))
+		elif kind == Kind.BANK or kind == Kind.TRENCH:
+			out = _side(dx, dz)
 		return out
 
 	func _ridge(dx: float, dz: float) -> float:
@@ -110,21 +110,21 @@ class Shape:
 	func roof(x: float, z: float) -> float:
 		var dx := x - at.x
 		var dz := z - at.y
-		match kind:
-			Kind.DOME:
-				var q := 1.0 - (dx * dx + dz * dz) / (r * r)
-				return h * q if q > 0.0 else 0.0
-			Kind.LOBE:
-				var q := 1.0 - (dx * dx + dz * dz) / (r * r)
-				return -h * q * q if q > 0.0 else 0.0
-			Kind.RIBS:
-				var s := dx * way.x + dz * way.y
-				var off := absf(dz * way.x - dx * way.y)
-				if s < 0.0 or s > at.distance_to(b) or off > r:
-					return 0.0
-				var rib := maxf(cos(TAU * s / r2), 0.0)
-				rib *= rib * rib
-				return -h * rib * rib
+		# Not a match: this runs on several threads (godotengine/godot#124010).
+		if kind == Kind.DOME:
+			var q := 1.0 - (dx * dx + dz * dz) / (r * r)
+			return h * q if q > 0.0 else 0.0
+		elif kind == Kind.LOBE:
+			var q := 1.0 - (dx * dx + dz * dz) / (r * r)
+			return -h * q * q if q > 0.0 else 0.0
+		elif kind == Kind.RIBS:
+			var s := dx * way.x + dz * way.y
+			var off := absf(dz * way.x - dx * way.y)
+			if s < 0.0 or s > at.distance_to(b) or off > r:
+				return 0.0
+			var rib := maxf(cos(TAU * s / r2), 0.0)
+			rib *= rib * rib
+			return -h * rib * rib
 		return 0.0
 
 	func _along(dx: float, dz: float) -> float:

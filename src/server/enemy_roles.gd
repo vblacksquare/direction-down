@@ -143,7 +143,7 @@ func guard(ctx: Dictionary) -> void:
 	var from := world.ref_pos(ctx.attacker)
 	var at := e.pos[target]
 	for slot: int in guards.keys():
-		if e.alive[slot] == 0 or e.gen[slot] != guards[slot]:
+		if e.alive[slot] == 0 or e.gen[slot] != int(guards[slot]):
 			guards.erase(slot)
 			continue
 		var shield := e.defs[e.etype[slot]].guard
@@ -209,7 +209,7 @@ func guard_near(p: Vector3, reach: float, but: int = -1) -> int:
 	var best := -1
 	var best_d2 := reach * reach
 	for slot: int in guards:
-		if slot == but or e.alive[slot] == 0 or e.gen[slot] != guards[slot]:
+		if slot == but or e.alive[slot] == 0 or e.gen[slot] != int(guards[slot]):
 			continue
 		var d2 := e.pos[slot].distance_squared_to(p)
 		if d2 < best_d2:
