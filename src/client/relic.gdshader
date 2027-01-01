@@ -109,7 +109,8 @@ void fragment() {
 			* clamp(moss * 1.4, 0.0, 1.0);
 	col = mix(col, meadow_color(world_pos.xz, 0.5, 0.0) * 0.95, lie);
 
-	col = meet_ground(col, world_pos, 0.38, 1.0);
+	vec3 lit = normalize(nrm + pert);
+	stand_on_ground(col, lit, world_pos, 0.28, 1.0);
 
 	float wet = weather_wet * (1.0 - indoors);
 	ALBEDO = mix(weathered(col, world_pos, nrm.y), col, indoors) * cloud_tint;
@@ -118,7 +119,7 @@ void fragment() {
 	SPECULAR = max(0.25 * metallic, 0.3 * wet) * (1.0 - lie);
 	AO = mix(1.0, orm.r, 0.6);
 	AO_LIGHT_AFFECT = 0.3;
-	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nrm + pert), 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(lit, 0.0)).xyz);
 	if (glow_energy > 0.0) {
 		float alive = smoothstep(0.66, 0.8, vnoise3(world_pos * vec3(0.16, 0.11, 0.16)));
 		float breath = 0.7 + 0.3 * sin(TIME * 0.6 + dot(world_pos, vec3(0.21, 0.13, 0.17)));

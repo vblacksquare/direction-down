@@ -120,7 +120,9 @@ void fragment() {
 
 	// The foot goes over into the ground in the ground's own colour (tree_ground.gd hides the rest of the line). Moss
 	// lies on top of that.
-	col = meet_ground(col, world_pos, ground_climb, ground_grime);
+	vec3 lit = normalize((INV_VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
+	stand_on_ground(col, lit, world_pos, ground_climb, ground_grime);
+	bumped = normalize((VIEW_MATRIX * vec4(lit, 0.0)).xyz);
 
 	// Moss: cushions on the backs and in the joints, in patches up from the ground.
 	vec2 round_it = world_pos.xz + world_pos.y * vec2(0.83, -0.71);

@@ -90,6 +90,10 @@ static var _bone: ShaderMaterial
 const BONE := Color(0.5, 0.475, 0.42)
 
 
+## How light the floor is beside the colour of its rock.
+const FLOOR_TONE := 1.05
+
+
 static func stone(mod_dir: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = load(CAVE)
@@ -155,11 +159,23 @@ static func _dry_out(mi: MeshInstance3D, surface: int, drawn: ShaderMaterial) ->
 		else:
 			# Cut stone stands a step lighter than the cave's own, or in the dark it is a black block.
 			dry.set_shader_parameter("tint", (dry.get_shader_parameter("tint") as Color) * 1.6)
-		# No earth climbs its foot: the floor here is bare stone, and the ground's own colours would be a meadow's.
-		dry.set_shader_parameter("ground_size", 0.0)
+		GroundBlend.register(dry)
 		dry.set_meta("is_dry", true)
 		drawn.set_meta("dry", dry)
 	mi.set_surface_override_material(surface, drawn.get_meta("dry"))
+
+
+## What stands in the cave goes into its floor: `floor` is the colour of the rock and the drawing of what lies on it.
+static func stand(floor: Array) -> void:
+	for material: ShaderMaterial in [_bare, _pale, _bark, _bone]:
+		if material == null:
+			continue
+		material.set_shader_parameter("stands", 1.0)
+		material.set_shader_parameter("floor_rock", floor[0])
+		material.set_shader_parameter("floor_tex", floor[1])
+		GroundBlend.register(material)
+	# The rest is met by the floor in one colour: the ground's sets are not drawn down here.
+	GroundBlend.look({"ground_plain": Color((floor[0] as Color) * FLOOR_TONE, 1.0)})
 
 
 static func register(api: ModApi, planet: String) -> void:
@@ -214,6 +230,7 @@ class _Look:
 			if child.scene_file_path.contains("/level/hollow/vista/"):
 				RelicMaterials.dress(child)
 		Look.clad(level, dir)
+		Look.stand([wear[0], stone.get_shader_parameter("floor_tex")])
 		Look._bare.set_shader_parameter("rock", wear[0])
 		Look._bare.set_shader_parameter("wet", wear[2])
 		_roots = Shapes.build(level, Look._bare, dir)

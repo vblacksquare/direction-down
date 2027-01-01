@@ -1,6 +1,6 @@
 extends Node
-## The skirts at the foot of the trees (mods/core/tree_ground.gd): they are there on every planet with wood, drawn
-## and nothing else, every one stands on the ground under it, there are not too many of them nor of their nodes, and
+## The skirts where trees, stones and walls meet the ground (mods/core/tree_ground.gd): they are there on every planet
+## with such things, drawn and nothing else, every one stands on the ground under it, there are not too many of them nor of their nodes, and
 ## grass_density thins them.
 ## Exits with code 1 if a check fails.
 ##
@@ -9,7 +9,8 @@ extends Node
 const TIME_LIMIT := 300.0
 const TreeGround := preload("res://mods/core/tree_ground.gd")
 ## Planets looked at ("" is the first one).
-const PLANETS: Array[String] = ["", "great_roots", "warm_mire", "frozen_reach", "storm_roost", "native_city"]
+const PLANETS: Array[String] = ["", "great_roots", "warm_mire", "frozen_reach", "storm_roost", "native_city",
+	"salt_waste", "ashen_coast", "barren_fields"]
 ## The most skirts and stilts a level may have, their triangles and their nodes (great_roots, the most wooded).
 const MOST := 40000
 const MOST_TRIANGLES := 3000000
@@ -32,7 +33,7 @@ func _run() -> void:
 		var level := await _level(planet)
 		var growth := level.get_node_or_null("TreeGround")
 		var called := planet if planet != "" else "plains"
-		_check("%s has skirts at its trees" % called, growth != null, true)
+		_check("%s has skirts" % called, growth != null, true)
 		if growth:
 			_check("%s: it is the planet asked for" % called, PlanetDef.current == Content.planets.get(planet), true)
 			var count: int = growth.count()

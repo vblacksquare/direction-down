@@ -88,7 +88,12 @@ void fragment() {
 			* clamp(moss * 1.4, 0.0, 1.0);
 	col = mix(col, meadow_color(world_pos.xz, 0.5, 0.0) * 0.95, lie);
 
-	col = mix(col, meet_ground(col, world_pos, 0.38, 1.0), meet);
+	vec3 lit = normalize(nrm + pert);
+	vec3 stood = col;
+	vec3 stood_lit = lit;
+	stand_on_ground(stood, stood_lit, world_pos, 0.28, 1.0);
+	col = mix(col, stood, meet);
+	lit = normalize(mix(lit, stood_lit, meet));
 	col *= mix(1.0, clamp(drawn * (0.85 + 0.3 * vnoise3(world_pos * 0.9)), 0.65, 1.3), grain);
 
 	ALBEDO = weathered(col, world_pos, nrm.y) * cloud_tint;
@@ -96,7 +101,7 @@ void fragment() {
 	SPECULAR = 0.3 * weather_wet * (1.0 - lie);
 	AO = mix(1.0, orm.r, 0.6);
 	AO_LIGHT_AFFECT = 0.3;
-	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nrm + pert), 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(lit, 0.0)).xyz);
 	ALBEDO *= 1.0 - mist;
 	EMISSION = low_mist.rgb * mist;
 }

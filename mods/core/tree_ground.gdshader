@@ -1,10 +1,11 @@
 shader_type spatial;
 render_mode cull_disabled, specular_disabled, world_vertex_coords;
-// The skirts at the foot of the wood (tree_ground.gd): a bank against the trunk and blades growing out of it. Their
+// The skirts at the foot of what stands on the ground (tree_ground.gd): a bank against it and blades growing out of it. Their
 // colour is that of the ground under them (ground_blend.gdshaderinc), so they grow out of it. The mesh is flat: here
 // it is put on the ground and raised. UV.x: how far up a blade, or how deep in the bank (1 at the wood, 0 at its
 // rim); UV.y: its own tone, plus 1 on a blade; UV2: how much of the bank's height and of the growth's a point stands
-// at. INSTANCE_CUSTOM: metres of bank, metres of growth, metres of air under the wood that the bank fills.
+// at. INSTANCE_CUSTOM: metres of bank, metres of growth, metres of air under the wood that the bank fills,
+// and 1 at the foot of stone, whose growth keeps to the colour of the ground.
 
 uniform float tip_light = 1.75;
 uniform vec3 own_color : source_color = vec3(0.4, 0.44, 0.24);
@@ -52,7 +53,7 @@ void vertex() {
 	if (blade > 0.5) {
 		float front = vnoise(base.xz * 0.07 - vec2(TIME * 0.35, TIME * 0.2));
 		float shiver = sin(TIME * 3.2 + at.x * 1.7 + at.z * 2.3 + tone * 6.283);
-		vec2 push = (lean + (vec2(0.8, 0.45) * (0.25 + 1.5 * front * front) + vec2(shiver, -shiver) * 0.25) * sway * weather_wind)
+		vec2 push = min(INSTANCE_CUSTOM.y / 0.7, 1.0) * (lean + (vec2(0.8, 0.45) * (0.25 + 1.5 * front * front) + vec2(shiver, -shiver) * 0.25) * sway * weather_wind)
 				* t * t * step(0.001, INSTANCE_CUSTOM.y);
 		at.xz += push;
 		if (bend_count > 0) {
@@ -64,8 +65,9 @@ void vertex() {
 		if (INSTANCE_CUSTOM.y <= 0.0) {
 			at = vec3(base.x, floor_at - 0.2, base.z);
 		}
-		vec3 tip = mix(ground * tip_light, own_color, own) * (0.8 + 0.45 * tone);
-		colour = mix(mix(ground, own_color, own * 0.4) * 0.9, tip, t);
+		float other = own * mix(1.0, 0.3, INSTANCE_CUSTOM.w);
+		vec3 tip = mix(ground * tip_light, own_color, other) * (0.8 + 0.45 * tone);
+		colour = mix(mix(ground, own_color, other * 0.4) * 0.9, tip, t);
 	} else {
 		float patchy = smoothstep(0.35, 0.65, vnoise(at.xz * 1.7 + 13.0));
 		// Darker against the wood, where the light does not get in.
@@ -94,7 +96,16 @@ void fragment() {
 		}
 	}
 	// The grain of the ground's own drawing, or a bank is a flat patch of paint.
-	ALBEDO = blade > 0.5 ? colour : colour * (1.0 + (vnoise(rise.xy * 11.0) - 0.5) * grain_depth);
+	ALBEDO = colour;
+	vec2 dx = dFdx(rise.xy);
+	vec2 dy = dFdy(rise.xy);
+	if (blade < 0.5) {
+		ALBEDO *= 1.0 + (vnoise(rise.xy * 11.0) - 0.5) * grain_depth;
+		if (ground_size > 0.0) {
+			vec2 uv = (rise.xy + vec2(ground_origin)) / ground_size;
+			ALBEDO *= ground_drawing(texture(ground_a, uv), texture(ground_b, uv), rise.xy, dx, dy);
+		}
+	}
 	// The same light on both faces.
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing, 0.0)).xyz);
 	ROUGHNESS = 1.0;

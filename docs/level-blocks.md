@@ -390,7 +390,9 @@ shot or hidden behind that cannot be seen (`tools/tests/tree_solid.gd`). Rebuild
 files; delete both to make the model itself solid again.
 
 The builders leave every stone with sharp edges. `tools/soften.sh <folders or files>`, run over what they wrote, takes
-them off (`tools/blender/soft_edges.py`: a bevel of a few centimetres, at most 24, and light that turns softly over it)
+them off (`tools/blender/soft_edges.py`: a bevel of a few centimetres, at most 24 on what was cut and 50 on large natural rock, and light
+that turns softly over it; boulders, the roots and the loose stone of the Hollow are rounded whole, and snow on stones
+becomes one cap)
 and first writes `<model>.sharp.res`, the model as it was: that stays solid, so the bevels are only drawn and a level
 of a given seed plays as before. After rebuilding a model run it again over that file. Creatures are left alone: the
 UVs of their models are the numbers of their vertices.
@@ -404,13 +406,20 @@ the boxes alone (`Level.hover_at`). Outside the generated square `height_at` rea
 
 ### Visuals (clients)
 
-Where wood meets the ground the line is hidden, all of it drawn only: the bark fades into the colour of the ground
-under it (`tree_bark.gdshader`), and along the line lies a skirt, a low ragged bank of earth, moss or drifted snow
-with grass, reeds or straw growing out of it (`mods/core/tree_ground.gd`, one instance per 1.5 m of line, thinned by
-the setting `grass_density`, at most `MOST` on a level). It finds the line in the model of every piece with wood
-materials (`tree_bark`, `tree_dead`, `tree_end`, `bark`, `deadwood`, or the bark shader) at the height of the real
-ground, and along the great roots. Where the foot of a model hangs over its ground or the bed of the water, roots of
-its own bark reach down to it. A planet's look is `TreeGround.styles[id]`.
+Where anything meets the ground the line is hidden, all of it drawn only. Stone, bark, rock and containers include
+`ground_blend.gdshaderinc` (`stand_on_ground`): up to about 30 cm the ground lies against their foot with its own colour,
+its own drawing and its own light at that spot, and its dust fades out above. `GroundBlend` gives every such material the
+height, the weights and the texture sets of the terrain; `GroundBlend.look` is for a planet that draws its ground otherwise
+(`PlanetLook` passes its `detail` and `colourful` on). A material of a mod takes part by including the file and being
+given to `GroundBlend.register`. The cave stone of the Hollow does the same by itself (`hollow_cave.gdshader`, `stands`).
+
+Along the line lies a skirt, a low ragged bank of earth, moss or drifted snow with grass, reeds or straw growing out of it
+(`mods/core/tree_ground.gd`, one instance per 1.5 m of line, thinned by the setting `grass_density`, at most `MOST` on a
+level). It finds the line in the model of every piece at the height of the real ground, and along the great roots: of its
+wood (`tree_bark`, `tree_dead`, `tree_end`, `bark`, `deadwood`, or the bark shader) and of whatever else stands there
+(every material but those of `LOOSE`, and not in `*_decor` nodes), lower and sparser at stone, and hardly any on paving.
+Where the foot of wood hangs over its ground or the bed of the water, roots of its own bark reach down to it. A planet's
+look is `TreeGround.styles[id]`; `"stones": false` there leaves stone and walls without skirts.
 
 `TerrainView` makes one indexed mesh per 20 m chunk (shared vertices, smooth normals) from the same height field.
 Per sample it computes a colour from noise at unrelated scales (three grass tones, meadow, dry patches), rock on

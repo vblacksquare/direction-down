@@ -11,6 +11,7 @@ static func register(api: ModApi, planet: String, ground: Dictionary, things: Di
 			return
 		if ctx.materials.terrain is ShaderMaterial:
 			_give(ctx.materials.terrain, ground)
+			GroundBlend.look({"ground_detail": ground.get("detail"), "ground_hues": ground.get("colourful")})
 		for name: String in things:
 			_give(RelicMaterials.of(name), things[name]))
 

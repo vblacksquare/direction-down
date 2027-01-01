@@ -1,8 +1,9 @@
 extends Node3D
-## Client: hides the hard line where wood goes into the ground. Along everything of the tree kit's wood that meets the
-## terrain (trunks, roots, stumps, fallen logs, the great roots grown by roots_view.gd) it lays a skirt: a low ragged
-## bank of moss, earth, ash or snow against the wood, and grass, reeds or dry straw growing out of it, all in the
-## colour of the ground under them; the bark itself takes that colour at its foot (tree_bark.gdshader). Where the foot
+## Client: hides the hard line where what stands on the level goes into the ground: its wood (trunks, roots, stumps, fallen
+## logs, the great roots grown by roots_view.gd) and its stones, walls and wrecks. Along all of it that meets the terrain
+## it lays a skirt: a low ragged bank of moss, earth, ash or snow against it, and grass, reeds or dry straw growing out of
+## it, all in the colour and with the drawing of the ground under them; bark and stone themselves take that colour at
+## their foot (ground_blend.gdshaderinc). Where the foot
 ## of a model hangs over its ground (a snag over lowered water) roots of its own bark reach down to the bed. Drawn
 ## only: nothing here is walked into, and neither the enemies' grid nor the places of chests know of it.
 ##
@@ -25,17 +26,25 @@ const SEG := 1.5
 const MOST := 34000
 ## Wood that lies flatter than this (the y of its normal) has no line where it meets the ground: it is a floor.
 const FLAT := 0.85
-## Floats of one spot of an outline: x, z, the way out (x, z), 1 where no wood stands lower.
+## Floats of one spot of an outline: x, z, the way out (x, z; twice as long from stone as from wood), 1 where nothing
+## stands lower.
 const SPAN := 5
-## Floats of one skirt in a MultiMesh: its transform, then metres of its bank, of its growth, of air under the wood.
+## Floats of one skirt in a MultiMesh: its transform, then metres of its bank, of its growth, of air under the wood, and 1 at stone.
 const STRIDE := 16
 ## The side of a square of ground whose skirts are drawn as one, metres, and how far they are seen.
 const CELL := 40.0
+## The growth at stone is no higher than this, metres, and stone that hangs higher than this over the ground has no foot.
+const STONE_TALL := 0.42
+const STONE_HANGS := 0.35
 const SEEN := 45.0
 ## Wood whose foot hangs this high over its ground is given roots down to it, metres.
 ## The most a bank is raised to close the air under wood that hangs, metres: higher, it would stand as a wall.
 const GAP := 0.35
 const HANGS := 0.35
+## What of a model is no body that stands on the ground: leaves and blades, light, water, what lies or hangs on the rest,
+## and what is drifted ground itself.
+const LOOSE := "^(tree_leaf|leaf|crown|reed|bf_stalk|scatter|down|snow|shade|pelt|twig|fungus|cap|gill|sac|vein|crack|yolk|shell|rubble" \
+		+ "|.*glow.*|eye|lamp|.*line|.*slit|.*void|.*ember|.*_far|nc_window|nc_puddle|nc_smoke)(\\.\\d+)?$"
 ## A part of a model no higher than this over its origin is meant to rest on the ground.
 const RESTS := 0.45
 
@@ -45,26 +54,33 @@ const RESTS := 0.45
 ## of it; high, wide: metres of the bank; whole: how little its rim breaks into crumbs (0..1); grain, shade: how
 ## mottled and how light it is; lean: where the wind has laid the blades; sway: how much they stir; hanging: how far
 ## over the ground the lowest line of a model may be and still be met, the bank reaching up to it; water: the height of
-## a sheet of water the planet draws itself, which the layout does not know of.
+## a sheet of water the planet draws itself, which the layout does not know of; stones: whether anything lies at the foot
+## of stone and walls.
 const PLAIN := {"water": -1000.0, "tuft": "grass", "many": 0.95, "tall": 0.75, "tip": 1.75, "tint": Color(0.4, 0.44, 0.24), "own": 0.2,
 	"cover": Color(0.14, 0.19, 0.11), "covered": 0.4, "high": 0.16, "wide": 0.65, "whole": 0.0, "grain": 0.36,
-	"shade": 0.9, "lean": Vector2.ZERO, "sway": 0.09, "hanging": 0.8, "drift": false}
+	"shade": 0.9, "lean": Vector2.ZERO, "sway": 0.09, "hanging": 0.8, "drift": false,
+	"stones": true}
 const STYLES := {
 	"": {"tall": 0.95, "tip": 2.5, "high": 0.18},
+	"salt_waste": {"tuft": "straw", "many": 0.12, "tall": 0.4, "tint": Color(0.42, 0.42, 0.42), "own": 0.7,
+		"cover": Color(0.5, 0.53, 0.6), "covered": 0.25, "high": 0.24, "wide": 1.0, "whole": 0.3, "grain": 0.12,
+		"shade": 0.97, "drift": true},
+	"barren_fields": {"tuft": "straw", "tall": 0.7, "tip": 1.8, "tint": Color(0.52, 0.42, 0.2), "own": 0.6,
+		"cover": Color(0.25, 0.2, 0.12), "covered": 0.4, "high": 0.2},
 	"great_roots": {"tall": 0.9, "tip": 1.75, "cover": Color(0.13, 0.22, 0.09), "covered": 0.6, "high": 0.2,
 		"wide": 0.75, "hanging": 1.3},
 	"warm_mire": {"water": -0.27, "tuft": "reed", "many": 0.8, "tall": 1.0, "tip": 1.8, "tint": Color(0.54, 0.52, 0.27), "own": 0.5,
 		"cover": Color(0.11, 0.15, 0.08), "covered": 0.6, "high": 0.14, "hanging": 1.3},
-	"frozen_reach": {"tuft": "straw", "many": 0.3, "tall": 0.5, "tint": Color(0.5, 0.45, 0.34), "own": 0.8,
-		"cover": Color(0.62, 0.68, 0.8), "covered": 0.5, "high": 0.26, "wide": 1.15, "whole": 0.55, "grain": 0.06,
+	"frozen_reach": {"stones": false, "tuft": "straw", "many": 0.3, "tall": 0.5, "tint": Color(0.5, 0.45, 0.34), "own": 0.8,
+		"cover": Color(0.5, 0.56, 0.68), "covered": 0.35, "high": 0.26, "wide": 1.15, "whole": 0.55, "grain": 0.06,
 		"shade": 0.92, "drift": true},
 	"storm_roost": {"tall": 0.65, "tip": 1.85, "tint": Color(0.56, 0.56, 0.38), "own": 0.4, "high": 0.26,
 		"lean": Vector2(0.55, 0.3), "sway": 0.2},
-	"native_city": {"tall": 0.55, "tint": Color(0.33, 0.47, 0.26), "own": 0.75, "cover": Color(0.14, 0.22, 0.1),
+	"native_city": {"stones": false, "tall": 0.55, "tint": Color(0.33, 0.47, 0.26), "own": 0.75, "cover": Color(0.14, 0.22, 0.1),
 		"covered": 0.75, "high": 0.24, "wide": 0.6},
 	"ashen_coast": {"tuft": "straw", "tall": 0.75, "tip": 2.0, "tint": Color(0.66, 0.6, 0.48), "own": 0.75,
 		"cover": Color(0.2, 0.2, 0.21), "covered": 0.6, "high": 0.3},
-	"hollow": {"many": 0.8, "tall": 0.5, "tint": Color(0.3, 0.42, 0.4), "own": 0.65,
+	"hollow": {"stones": false, "many": 0.8, "tall": 0.5, "tint": Color(0.3, 0.42, 0.4), "own": 0.65,
 		"cover": Color(0.1, 0.17, 0.14), "covered": 0.6, "high": 0.24},
 }
 
@@ -72,6 +88,7 @@ const STYLES := {
 static var styles: Dictionary = {}
 ## For tests: every MultiMeshInstance3D keeps its floats as the meta "buffer" (a headless run cannot read them back).
 static var keep_buffers := false
+static var _loose: RegEx
 ## Model path (with "|decor" when only its decor stands) -> [its outline (_outline), its feet (_feet), the mesh and
 ## surface its lowest wood is drawn with].
 static var _outlines: Dictionary = {}
@@ -81,6 +98,8 @@ var _style: Dictionary
 ## Spot -> metres of air under the wood there.
 var _gaps: Dictionary = {}
 var _skirts: Array[ArrayMesh] = []
+## The same for the foot of stone and walls.
+var _low: Array[ArrayMesh] = []
 var _stilt: ArrayMesh
 var _look: ShaderMaterial
 ## What is still to be covered: pieces as [outline key, place, draped], the meshes of the outlines not known yet as
@@ -91,6 +110,8 @@ var _known: Dictionary = {}
 var _woods: Dictionary = {}
 var _tubes: Array = []
 var _share := 1.0
+## The weights of sand, ash and slabs on the terrain (TerrainView.splat_b).
+var _slabs := PackedByteArray()
 var _task := -1
 var _queued := false
 ## What the worker made: [square, mesh] -> floats of the skirts, and outline key -> floats of the stilts.
@@ -124,7 +145,7 @@ func count() -> int:
 	return total
 
 
-## At the foot of the wood of every piece standing on the level.
+## At the foot of every piece standing on the level.
 func cover_pieces() -> void:
 	var by_id: Dictionary = {}
 	for piece in PlanetDef.pieces_of(PlanetDef.current):
@@ -244,7 +265,10 @@ func _piece_contacts(contacts: Array, slices: Array, place: Transform3D, draped:
 			var over := 0.0
 			if not draped:
 				over = at.y - _surface(at.x, at.z)
-				if over < -STEP * 0.5 or over > (float(_style.hanging) if spots[i + 4] > 0.5 else STEP * 0.5):
+				var reach := float(_style.hanging)
+				if Vector2(spots[i + 2], spots[i + 3]).length_squared() > 2.0:
+					reach = minf(reach, STONE_HANGS)
+				if over < -STEP * 0.5 or over > (reach if spots[i + 4] > 0.5 else STEP * 0.5):
 					continue
 			var out := place.basis * Vector3(spots[i + 2], 0.0, spots[i + 3])
 			contacts.append(Vector4(at.x, at.z, out.x, out.z))
@@ -285,8 +309,11 @@ func _prepare(planet: String) -> void:
 	rng.seed = 0x47524F55
 	for v in 2:
 		_skirts.append(_skirt_mesh(rng, _style.tuft, _style.drift))
+		_low.append(_skirt_mesh(rng, "straw" if _style.tuft == "straw" else "grass", _style.drift))
 	_stilt = _stilt_mesh()
 	_look = _material()
+	if _level._view:
+		_slabs = _level._view.splat_b
 	PlantBend.watch(_look)
 
 
@@ -331,12 +358,13 @@ func _cover(contacts: Array) -> void:
 		var out := Vector2(spot.z, spot.w).normalized()
 		var side := posmod(roundi(out.angle() / (TAU / 4.0)), 4)
 		var key := Vector3i(floori(at.x / SEG), floori(at.y / SEG), side)
-		var line: Array = lines.get(key, [Vector2.ZERO, Vector2.ZERO, 0, 0.0, 0.0])
+		var line: Array = lines.get(key, [Vector2.ZERO, Vector2.ZERO, 0, 0.0, 0.0, 0])
 		line[0] += at
 		line[1] += out
 		line[2] += 1
 		line[3] = maxf(line[3], float(_gaps.get(Vector2i((at / SPOT).floor()), 0.0)))
 		line[4] += at.length_squared()
+		line[5] += 1 if Vector2(spot.z, spot.w).length_squared() > 2.0 else 0
 		lines[key] = line
 	var groups: Dictionary = {}
 	var rng := RandomNumberGenerator.new()
@@ -348,15 +376,25 @@ func _cover(contacts: Array) -> void:
 		rng.seed = hash(key)
 		if rng.randf() >= _share * minf(float(MOST) / lines.size(), 1.0):
 			continue
+		# Nothing but a weed here and there is left against a wall that stands on paving.
+		var paved := _paved(at)
+		var stone := int(line[5]) * 2 > int(line[2])
+		if stone and rng.randf() < paved * 0.93:
+			continue
 		var wet := _surface(at.x, at.y) > layout.terrain_at(at.x, at.y)
-		if wet and not reeds:
+		if wet and (not reeds or int(line[5]) > 0):
 			continue
 		var out: Vector2 = (line[1] as Vector2).normalized()
 		# High in one place and low in the next, or it is a collar round every trunk.
 		var thick := clampf((LevelNoise.fbm(at.x, at.y, 2.6, 2, 771) - 0.25) * 2.0, 0.0, 1.0)
 		var bank := float(_style.high) * lerpf(0.55, 1.35, thick) * rng.randf_range(0.8, 1.2)
 		var grown := float(_style.tall) * lerpf(0.6, 1.25, thick) * rng.randf_range(0.8, 1.2)
-		if rng.randf() >= float(_style.many):
+		# Less gathers at the foot of a wall than of a tree, and least where the ground is paved.
+		var bare := 0.6 * paved
+		bank *= 1.0 - bare
+		if stone:
+			grown = minf(grown, STONE_TALL * lerpf(0.55, 1.25, thick) * rng.randf_range(0.8, 1.2)) * (1.0 - 0.5 * bare)
+		if rng.randf() >= float(_style.many) * (1.0 - bare):
 			grown = 0.0
 		var gap := minf(float(line[3]), GAP)
 		if wet:
@@ -369,7 +407,8 @@ func _cover(contacts: Array) -> void:
 		var long := clampf(spread * 3.5 + 0.7, 0.9, SEG * 1.4) * rng.randf_range(0.9, 1.15)
 		var wide := float(_style.wide) * rng.randf_range(0.75, 1.35)
 		var at_square := Vector2i((at / CELL).floor())
-		var group := [at_square, _skirts[rng.randi() % _skirts.size()]]
+		var kinds := _low if stone else _skirts
+		var group := [at_square, kinds[rng.randi() % kinds.size()]]
 		if not groups.has(group):
 			groups[group] = PackedFloat32Array()
 		var buffer: PackedFloat32Array = groups[group]
@@ -379,9 +418,18 @@ func _cover(contacts: Array) -> void:
 		buffer.append_array(PackedFloat32Array([way.y * long, 0.0, way.x * wide, at.x,
 				0.0, 1.0, 0.0, layout.terrain_at(at.x, at.y),
 				-way.x * long, 0.0, way.y * wide, at.y,
-				bank, grown, gap, rng.randf()]))
+				bank, grown, gap, 1.0 if stone else 0.0]))
 		groups[group] = buffer
 	_made = groups
+
+
+## How much of the ground at a spot is slabs, 0 to 1.
+func _paved(at: Vector2) -> float:
+	var n := _level.layout.samples()
+	var origin := _level.layout.outer_half() + 0.5
+	var x := clampi(floori(at.x + origin), 0, n - 1)
+	var z := clampi(floori(at.y + origin), 0, n - 1)
+	return _slabs[(z * n + x) * 4 + 2] / 255.0 if not _slabs.is_empty() else 0.0
 
 
 ## Roots under the feet of a piece that hang over the ground or the bed of the water.
@@ -428,8 +476,9 @@ func _instance(mesh: ArrayMesh, look: Material, buffer: PackedFloat32Array, seen
 
 # --- Outlines of the models ---------------------------------------------------
 
-## The meshes of the wood of a model, in its own space: [vertices, normals, index] each.
-static func _meshes(glb: String, decor_only: bool) -> Array:
+## The meshes of what of a model stands on the ground, in its own space: [vertices, normals, index, mesh, surface, whether
+## it is wood] each.
+func _meshes(glb: String, decor_only: bool) -> Array:
 	var found: Array = []
 	var scene := ModFiles.scene(glb)
 	if scene == null:
@@ -437,7 +486,7 @@ static func _meshes(glb: String, decor_only: bool) -> Array:
 	var root := scene.instantiate() as Node3D
 	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var instance := node as MeshInstance3D
-		if instance.mesh == null or instance.name == "terrain" \
+		if instance.mesh == null or instance.name == "terrain" or String(instance.name).ends_with("_leaves") \
 				or (decor_only and not String(instance.name).ends_with("_decor")):
 			continue
 		var place := instance.transform
@@ -446,12 +495,14 @@ static func _meshes(glb: String, decor_only: bool) -> Array:
 			place = up.transform * place
 			up = up.get_parent() as Node3D
 		for i in instance.mesh.get_surface_count():
-			if _is_wood(instance.mesh.surface_get_material(i)):
+			var material := instance.mesh.surface_get_material(i)
+			# (Of small things lying about only wood: a bank would bury the stones.)
+			if _is_wood(material) or _style.stones and _stands(material) and not String(instance.name).ends_with("_decor"):
 				var arrays := instance.mesh.surface_get_arrays(i)
 				found.append([place * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array),
 						Transform3D(place.basis, Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array),
 						arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array(),
-						instance.mesh, i])
+						instance.mesh, i, _is_wood(material)])
 	root.free()
 	return found
 
@@ -464,7 +515,7 @@ static func _outline(meshes: Array) -> Array:
 	for k in roundi((HIGHEST - LOWEST) / STEP) + 1:
 		slices.append(PackedFloat32Array())
 	for mesh: Array in meshes:
-		_slice(slices, seen, mesh[0], mesh[1], mesh[2])
+		_slice(slices, seen, mesh[0], mesh[1], mesh[2], 1.0 if mesh[5] else 2.0)
 	# Where nothing stands lower, the line may hang over the ground and is still its foot.
 	for spot: Vector3i in seen:
 		if not seen.has(spot - Vector3i(0, 1, 0)):
@@ -475,7 +526,8 @@ static func _outline(meshes: Array) -> Array:
 
 
 ## Where the wood of a model rests on the ground, metre by metre: (x, height, z, thickness of a root there).
-static func _feet(meshes: Array) -> PackedVector4Array:
+static func _feet(all: Array) -> PackedVector4Array:
+	var meshes := all.filter(func(mesh: Array) -> bool: return mesh[5])
 	var lowest: Dictionary = {}
 	for mesh: Array in meshes:
 		for v: Vector3 in mesh[0]:
@@ -505,11 +557,23 @@ static func _lowest_wood(meshes: Array) -> Array:
 	var best: Array = []
 	var lowest := INF
 	for mesh: Array in meshes:
+		if not mesh[5]:
+			continue
 		for v: Vector3 in mesh[0]:
 			if v.y < lowest:
 				lowest = v.y
 				best = [mesh[3], mesh[4]]
 	return best
+
+
+static func _stands(material: Material) -> bool:
+	if material == null:
+		return false
+	if _is_wood(material):
+		return true
+	if _loose == null:
+		_loose = RegEx.create_from_string(LOOSE)
+	return material.resource_name != "" and _loose.search(material.resource_name) == null
 
 
 static func _is_wood(material: Material) -> bool:
@@ -522,7 +586,7 @@ static func _is_wood(material: Material) -> bool:
 
 
 static func _slice(slices: Array, seen: Dictionary, vertices: PackedVector3Array, normals: PackedVector3Array,
-		index: PackedInt32Array) -> void:
+		index: PackedInt32Array, reach: float) -> void:
 	var count := index.size() if not index.is_empty() else vertices.size()
 	for first in range(0, count - 2, 3):
 		var ia := index[first] if not index.is_empty() else first
@@ -542,7 +606,7 @@ static func _slice(slices: Array, seen: Dictionary, vertices: PackedVector3Array
 		var normal := (normals[ia] + normals[ib] + normals[ic]).normalized()
 		if absf(normal.y) > FLAT:
 			continue
-		var out := Vector2(normal.x, normal.z).normalized()
+		var out := Vector2(normal.x, normal.z).normalized() * reach
 		for k in range(from, to + 1):
 			var h := LOWEST + k * STEP
 			var cut := PackedVector3Array()
