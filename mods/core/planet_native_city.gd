@@ -7,6 +7,7 @@ extends RefCounted
 const CityPlan := preload("city_plan.gd")
 const CityWatch := preload("city_watch.gd")
 const CityLights := preload("city_lights.gd")
+const Trees := preload("tree_dress.gd")
 
 const ID := "native_city"
 const DIR := "level/native_city"
@@ -84,6 +85,13 @@ const AMBIENCE := ["planet", "city_night", "city_bell", "city_beast", "ruins", "
 const LIFE := ["duskmoth", "farwing", "city_motes", "ash"]
 
 
+## The courtyard trees: old warm wood and quiet dark leaves under the night.
+const TREES := {
+	"bark": {"tint": Vector3(1.2, 1.04, 0.9), "moss_amount": 0.35},
+	"leaf": {"leaf_dark": Color(0.13, 0.17, 0.12), "leaf_mid": Color(0.27, 0.32, 0.19), "leaf_lit": Color(0.46, 0.49, 0.27)},
+}
+
+
 static func register(api: ModApi) -> void:
 	_sounds(api)
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
@@ -94,6 +102,7 @@ static func register(api: ModApi) -> void:
 	_surroundings(api)
 	CityWatch.register(api, ID)
 	CityLights.register(api, ID)
+	Trees.register(api, ID, TREES)
 	# The garrison: posted as soon as the ship is down, in a run gone on with as well (a save holds no enemies).
 	api.on("run.started", func(ctx: Dictionary) -> void:
 		if is_instance_valid(ctx.world):
