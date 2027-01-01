@@ -238,9 +238,9 @@ Toll ([rebalance/toll.md](rebalance/toll.md)):
 | Duel, 2 a minute | nobody else within 4 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.2 for each: 0.1 of damage and 0.1 of health | 9 |
 | Jump | 1.5 m | 1.3 |
 | Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1 | 12.1 |
-| **Sum** | | **88.3** |
+| **Sum** | | **90.5** |
 | Advance for the melee | | **-36** |
-| **All** | | **52.3** |
+| **All** | | **54.5** |
 
 ## 8. The number the player sees
 
@@ -259,7 +259,7 @@ A hero's total (`Power.of_hero`, `src/shared/power.gd`) is the body, plus every 
 unit for each further copy (a level card of 1, 2, 4 or 10 points adds 0.5, 1, 2 or 5), plus every card times its copies.
 An inborn item of a mod written for an API before 1.32 adds a whole unit a copy: its copies are whole levels. An ability
 is counted once, by the item that gives it. Copies past a card's most or past the end of its numbers add nothing; an item
-of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.5 for Ruda and 68.8 for Hex.
+of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.5 for Ruda, 68.8 for Hex and 54.5 for Toll.
 
 Each ability is shown with what the hero's cards add to it (`Power.of_grown`): its own number, plus the part of every
 card's value that is of use to it. That part is the card's stats by section 2 and, if its behaviour concerns the ability,
