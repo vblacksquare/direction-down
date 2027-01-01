@@ -20,8 +20,8 @@ const TIGHT := 860.0
 ## The least height of the canvas with room for the line on how to turn the hero.
 const HINT_HEIGHT := 520.0
 const CHIP_WIDTH := 180.0
-## The side of a hero's portrait on its card in the list.
-const PORTRAIT := 56.0
+## How wide a hero's portrait is on its card in the list; it is as high as the card.
+const PORTRAIT := 76.0
 
 var stage: MenuStage
 var is_locked := false
@@ -327,10 +327,13 @@ func _card(def: CharacterDef) -> Button:
 	var portrait := HudStyle.portrait(def, PORTRAIT)
 	if portrait:
 		card.add_child(portrait)
-		portrait.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-		portrait.offset_left = 20
-		portrait.offset_right = 20 + PORTRAIT
-		box.offset_left = 30 + PORTRAIT
+		portrait.custom_minimum_size = Vector2.ZERO
+		portrait.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		portrait.offset_left = 15
+		portrait.offset_right = 15 + PORTRAIT
+		portrait.offset_top = 1
+		portrait.offset_bottom = -3
+		box.offset_left = 20 + PORTRAIT
 	var title := HudStyle.caption(25)
 	title.text = Describe.label(def.name_key, def.id).to_upper()
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -341,7 +344,7 @@ func _card(def: CharacterDef) -> Button:
 	box.add_child(icons)
 	var shown := _shown_items(def.items)
 	# Many weapons stand closer and smaller, so none is cut off at the card's edge.
-	var wide := clampf((LIST_WIDTH - box.offset_left - 16.0) / maxf(shown.size(), 1.0) - 4.0, 16.0, 26.0)
+	var wide := clampf((LIST_WIDTH - box.offset_left - 16.0) / maxf(shown.size(), 1.0) - 4.0, 12.0, 26.0)
 	for item: ItemDef in shown:
 		icons.add_child(_icon(item.mod_id, item.id, Describe.label(item.name_key, item.id), wide, UiStyle.text_dim))
 	return card

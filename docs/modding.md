@@ -2944,8 +2944,9 @@ the bow: its arrow is a projectile, use `projectile.hit`).
 Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
 (hidden ones only if they grant an ability: the weapons). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
-`"throw"`, `"cast"` or `""` (no button). Its portrait is `icons/hero_<id>.png`, 256×256, with a background of its own, shown in
+`"throw"`, `"cast"` or `""` (no button). Its portrait is `icons/hero_<id>.png`, 256×256 on a transparent background, shown in
 the selection, the lobby, the statistics and the results of a run, down to 24 pixels; without one only the name stands there.
+The game's are ink stencils on a torn plate of the hero's colour; `tools/icons/hero_portrait.py` makes one from a painted bust.
 
 **A model of its own.** `"model": "models/knight.glb"` on a character replaces the hero in the match, for every player,
 and in the character selection. It is drawn in metres as it was exported, standing on its origin and facing -Z, times the
