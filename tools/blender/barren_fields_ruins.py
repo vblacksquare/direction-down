@@ -2,7 +2,8 @@
 that leads nowhere, and between them the smaller ruins the wheat grows through. barren_fields_blocks.py adds them to
 its catalogue; the shapes of land and the landing's paving are barren_fields_more.py's.
 
-The stone is `native_stone`, as on the other planets. Only what is of wood and cloth on the mill is `bf_thing`.
+The stone is `native_stone`, as on the other planets. The mill is of `bf_fieldstone`, its
+wood and cloth of `bf_thing`.
 """
 
 import math
@@ -13,7 +14,7 @@ import numpy as np
 import barren_fields_blocks as bf
 import level_blocks as lb
 import scene_blocks
-from barren_fields_blocks import CUT, DARKWOOD, HOLLOW, LINEN, WOOD, beam, hexa
+from barren_fields_blocks import CUT, DARKWOOD, FIELDSTONE, HOLLOW, LINEN, WOOD, beam, hexa
 
 STONE = "native_stone"
 # The mill, metres: the foot of its wall, the eaves, the top of the cap, and where the sails turn (x is 0). The game
@@ -41,7 +42,7 @@ def block(m, lo, hi, tint, rng, chips=0):
     faces = lb.prism([lo, hi], 1.08)
     if chips:
         faces = lb.chip(faces, rng, 0.14, chips)
-    lb.add_solid(m, faces, STONE, rng, tint)
+    lb.add_solid(m, faces, FIELDSTONE, rng, tint)
 
 
 def wedge(m, a0, a1, r_in, r_out, y0, y1, tint, rng, lean=0.0, chips=0):
@@ -245,7 +246,7 @@ def _round_the_mill(p, rng, seed):
     lb.wall_run(p, "z", -10.6, -7.0, 5.5, 0.9, [(2.2, 1.5), (1.8, 2.2), (2.0, 1.2), (1.6, 0.0), (2.4, 1.8), (1.9, 0.7)], glow_above=99.0)
     p.structure_pad(-6.0, -10.4, 5.0, 0.9)
     lb.wall_run(p, "x", -10.4, -10.5, -1.0, 0.9, [(2.0, 2.3), (2.4, 1.6), (1.5, 1.9), (2.0, 0.8)], glow_above=99.0)
-    lb.rubble(p, 9.4, 7.0, 6, 3.0, 4.4, 0.7, 1.7, 1.0)
+    lb.rubble(p, 9.4, 7.0, 6, 3.0, 4.4, 0.7, 1.7, 1.0, mat=FIELDSTONE)
 
 
 def sails(seed):
@@ -343,8 +344,8 @@ def tower(p, seed):
     # Its head, where it fell, and the way up to the plinth.
     p.structure_pad(8.6, 9.0, 4.4, 2.6)
     scene_blocks.fallen(p, 8.2, 9.2, 0.35, [3.4, 2.6], 3.0, seed + 11)
-    lb.rubble(p, -9.5, 7.5, 5, 3.2, 4.0, 0.8, 1.9, 1.3)
-    lb.rubble(p, 10.0, -6.0, 4, 2.5, 4.0, 0.8, 1.7, 1.2)
+    lb.rubble(p, -9.5, 7.5, 5, 3.2, 4.0, 0.8, 1.9, 1.3, mat=FIELDSTONE)
+    lb.rubble(p, 10.0, -6.0, 4, 2.5, 4.0, 0.8, 1.7, 1.2, mat=FIELDSTONE)
 
 
 def _aerial_storey(p, low, high, rng, tint, chips=0):
@@ -384,7 +385,7 @@ def gateway(p, seed):
     scene_blocks.fallen(p, 2.0, 5.6, -0.22, [4.2, 3.0], 2.7, seed + 7)
     p.structure_pad(0.0, 0.0, 2.6, 3.0)
     p.solid_box(0.0, 0.0, 5.0, 6.0, -0.05, 0.22, STONE, bevel=0.06, worn=True)
-    lb.rubble(p, 2.5, -8.0, 5, 8.0, 2.6, 0.8, 1.8, 1.1)
+    lb.rubble(p, 2.5, -8.0, 5, 8.0, 2.6, 0.8, 1.8, 1.1, mat=FIELDSTONE)
 
 
 def ancients(p, seed):
@@ -409,8 +410,8 @@ def ancients(p, seed):
     p.solid_box(0.0, 0.0, 5.2, 5.2, 0.45, 0.9, STONE, bevel=0.14)
     scene_blocks.stele(p, 0.4, -0.3, 2.6, 2.6, 6.2, (0.3, 0.15), 0.4, 0.82, seed + 9, band=False)
     lb.seam_sq(p.aerial, 0.45, -0.25, 1.4, 5.2, 1.34, 1.22, 0, 0.4, 0.1, 1.4, 3.6, push=0.05)
-    lb.rubble(p, -15.0, -8.0, 4, 3.0, 4.0, rmin=0.8, rmax=1.7, hmax=1.1)
-    lb.rubble(p, 14.0, 12.0, 3, 4.0, 3.0, rmin=0.7, rmax=1.5, hmax=0.9)
+    lb.rubble(p, -15.0, -8.0, 4, 3.0, 4.0, rmin=0.8, rmax=1.7, hmax=1.1, mat=FIELDSTONE)
+    lb.rubble(p, 14.0, 12.0, 3, 4.0, 3.0, rmin=0.7, rmax=1.5, hmax=0.9, mat=FIELDSTONE)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -435,7 +436,7 @@ def colonnade(seed):
                                    slant=(0.0, 0.0) if row == 0 and k < 2 else None, band=False)
         y = 0.75 + 5.2
         lb.box_part(p.aerial, [-3.5, y + 0.36, -3.0, 5.4, 0.78, 1.25], STONE, 0.08, rng, 1.1)
-        lb.rubble(p, 2.0, 0.0, 3, 4.0, 1.6, 0.5, 1.2, 0.8)
+        lb.rubble(p, 2.0, 0.0, 3, 4.0, 1.6, 0.5, 1.2, 0.8, mat=FIELDSTONE)
         return np.zeros_like(f.X)
     return build
 

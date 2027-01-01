@@ -371,6 +371,10 @@ def box_part(m, box, mat, bevel=0.0, rng=None, base_tint=1.0, worn=False):
     loft(m, rings, mat, own, tint, tones=tones + [TONE_DARK, TONE_DARK, TONE_EDGE, TONE_EDGE], top=TONE_MID)
 
 
+# How much paler than usual the boulders of a material are.
+ROCK_TINTS = {}
+
+
 def rock_part(m, box, seed, mat="rock", layered=True):
     """A boulder broken along planes: one or two overlapping angular masses inside the box, the larger one
     reaching its top."""
@@ -405,7 +409,7 @@ def rock_part(m, box, seed, mat="rock", layered=True):
         high = max(p[1] for poly, _ in faces for p in poly)
         k = (top - y0) / max(high - y0, 1e-6)
         faces = [([(p[0], y0 + (p[1] - y0) * k, p[2]) for p in poly], t) for poly, t in faces]
-        add_solid(m, faces, mat, rng, 1.0)
+        add_solid(m, faces, mat, rng, ROCK_TINTS.get(mat, 1.0))
 
 
 def blade(m, base, height, width, yaw, lean, mat, col_base, col_tip):

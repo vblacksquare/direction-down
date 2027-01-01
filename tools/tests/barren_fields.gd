@@ -66,6 +66,7 @@ func _physics_process(_delta: float) -> void:
 	if _frames != 3:
 		return
 	_check_registry()
+	_check_looks()
 	_check_boxes()
 	_check_old_tags()
 	_check_walls()
@@ -293,6 +294,26 @@ func _check_wheat(tag: String, layout: LevelGenerator.Layout) -> void:
 
 
 ## A mod's piece with one of the tags the planet had before (bf_ruin, bf_tree) is still placed.
+## Every material the giants are exported with has a look on this planet: an unknown name would stay flat grey.
+func _check_looks() -> void:
+	LevelTextures.follow_planet()
+	_check("the planet has its textures", LevelTextures.terrain().is_empty(), false)
+	var plain: Array = []
+	var seen := {}
+	for id: String in GIANTS:
+		var mesh_scene := (load("res://mods/core/level/barren_fields/%s.glb" % id) as PackedScene).instantiate()
+		for node: Node in mesh_scene.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (node as MeshInstance3D).mesh
+			for i in mesh.get_surface_count():
+				var material := mesh.surface_get_material(i).resource_name
+				seen[material] = true
+				if material not in ["bf_thing", "native_glow"] and RelicMaterials.of(material) == null:
+					plain.append([id, material])
+		mesh_scene.free()
+	_check("the mill's stone is its own", seen.has("bf_fieldstone"), true)
+	_check("... and every stone of the giants has a look", plain, [])
+
+
 func _check_old_tags() -> void:
 	var pieces := PlanetDef.pieces_of(_planet).duplicate()
 	pieces.append(LevelPieceDef.new({"id": "mod_ruin", "size": [3, 3], "tags": ["bf_ruin"]}))

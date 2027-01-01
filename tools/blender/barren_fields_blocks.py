@@ -35,6 +35,10 @@ THING = "bf_thing"
 WOOD, DARKWOOD, CUT, RUST, ZINC, DAUB, RED, LINEN, IRON, CLAY, STRAW, HOLLOW, BARK, EARTH, BRICK, BLUE = range(16)
 
 lb.MATERIALS[THING] = ((0.3, 0.26, 0.22), 0.0, True)
+# The rough stone the mill is built of, block by block (barren_fields_look.gd dresses it).
+FIELDSTONE = "bf_fieldstone"
+lb.MATERIALS[FIELDSTONE] = lb.MATERIALS["native_stone"]
+lb.ROCK_TINTS[FIELDSTONE] = 1.6
 _weather = lb.weather
 
 
@@ -601,10 +605,10 @@ def rocks(seed, count, rmin, rmax):
         h = r * rng.uniform(0.4, 0.75)
         shade = rng.uniform(0.8, 1.2)
         low = [m.vert((x + r * math.cos(k * 1.2566 + _) * rng.uniform(0.7, 1.2), -0.03,
-                       z + r * math.sin(k * 1.2566 + _) * rng.uniform(0.7, 1.2)), (0.05 * shade, 0.045 * shade, 0.039 * shade)) for k in range(5)]
+                       z + r * math.sin(k * 1.2566 + _) * rng.uniform(0.7, 1.2)), (0.085 * shade, 0.073 * shade, 0.057 * shade)) for k in range(5)]
         high = [m.vert((x + r * 0.55 * math.cos(k * 1.2566 + _ + 0.3), h * rng.uniform(0.7, 1.0),
-                        z + r * 0.55 * math.sin(k * 1.2566 + _ + 0.3)), (0.11 * shade, 0.1 * shade, 0.086 * shade)) for k in range(5)]
-        top = m.vert((x, h * 1.05, z), (0.155 * shade, 0.142 * shade, 0.12 * shade))
+                        z + r * 0.55 * math.sin(k * 1.2566 + _ + 0.3)), (0.17 * shade, 0.15 * shade, 0.12 * shade)) for k in range(5)]
+        top = m.vert((x, h * 1.05, z), (0.22 * shade, 0.196 * shade, 0.16 * shade))
         for k in range(5):
             j = (k + 1) % 5
             m.quad(low[k], high[k], high[j], low[j], "scatter", 1.0, (x, 0.0, z))

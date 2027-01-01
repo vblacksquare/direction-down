@@ -7,11 +7,11 @@
   },
   "sets": {
     "grass": {
-      "albedo": "grass_albedo.png",
-      "normal": "grass_normal.png",
-      "orm": "grass_orm.png",
-      "tile_m": 2.8,
-      "note": "tilled soil"
+      "albedo": "straw_albedo.png",
+      "normal": "straw_normal.png",
+      "orm": "straw_orm.png",
+      "tile_m": 2.6,
+      "note": "the same earth"
     },
     "moss": {
       "albedo": "moss_albedo.png",
@@ -25,13 +25,13 @@
       "normal": "straw_normal.png",
       "orm": "straw_orm.png",
       "tile_m": 2.6,
-      "note": "chaff and broken stalks"
+      "note": "the earth under the wheat, with broken straw"
     },
     "mud": {
       "albedo": "mud_albedo.png",
       "normal": "mud_normal.png",
       "orm": "mud_orm.png",
-      "tile_m": 3.4,
+      "tile_m": 2.6,
       "note": "clay cracked into plates"
     },
     "sand": {
@@ -54,6 +54,20 @@
       "orm": "ash_orm.png",
       "tile_m": 3.6,
       "note": "what the burning left"
+    },
+    "rock": {
+      "albedo": "rock_albedo.png",
+      "normal": "rock_normal.png",
+      "orm": "rock_orm.png",
+      "tile_m": 4.2,
+      "note": "the rough stone of the land and of the mill"
+    },
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 6.4,
+      "note": "the coursed stone of the ancients"
     }
   }
 }

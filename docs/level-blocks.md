@@ -480,6 +480,7 @@ machine metal (`alloy`), `rock` and `bone`, projected from three sides in world 
 a much larger second sample that hides the repeat, the colour of the meadow on what faces up (it ties the stones to
 the ground), and calm surfaces: 30% of the drawing on rocks, 14% on what the ancients built, which is drawn by its
 form alone. The glow of the engraving is off (`LOOKS`); light sits only in the slots of the models. `native_glow` gets `relic_seam.gdshader`: uneven, slowly breathing seams.
+A mod gives a material of its own models a look with `RelicMaterials.add(name, look)`, `look` as in `RelicMaterials.LOOKS`.
 
 The models (`level_blocks.py`) follow one language of form: few, heavy, simple masses with a silhouette that reads from
 afar, never piles of small blocks. Three tones in the vertex colours draw them: a dark body (`TONE_DARK`), calm

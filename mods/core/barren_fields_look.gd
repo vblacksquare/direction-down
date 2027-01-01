@@ -2,12 +2,18 @@ extends RefCounted
 ## The one material of what is not stone on the Barren Fields: the wood and the cloth of the mill and the landing's
 ## paving (barren_fields_thing.gdshader), put on the models of a level of that planet in the place of the plain one
 ## they were exported with. And the stone of the ancients, which is paler and warmer here than elsewhere, dried by the
-## wind, and shows its courses.
+## wind, and shows its courses; the mill's rough stone, every block of which takes another piece of the drawing; and the
+## earth under the wheat, whose straw can be seen.
 
 const ThingShader := preload("barren_fields_thing.gdshader")
 const MATERIAL := "bf_thing"
-const STONE := Color(2.1, 2.03, 1.9)
-const STONE_DRAWN := 0.42
+const WOOD := "res://mods/core/level/barren_fields/things/wood_"
+const FIELDSTONE := "bf_fieldstone"
+const STONE := Color(1.1, 1.09, 1.07)
+const STONE_DRAWN := 0.85
+const STONE_RELIEF := 0.55
+const STONE_MOSS := 0.3
+const EARTH_DRAWN := 0.75
 
 static var _made: ShaderMaterial
 
@@ -16,19 +22,31 @@ static func material() -> ShaderMaterial:
 	if _made == null:
 		_made = ShaderMaterial.new()
 		_made.shader = ThingShader
+		_made.set_shader_parameter("wood_albedo", load(WOOD + "albedo.png"))
+		_made.set_shader_parameter("wood_normal", load(WOOD + "normal.png"))
 	return _made
 
 
 static func register(api: ModApi, planet: String) -> void:
+	RelicMaterials.add(FIELDSTONE, ["rock", STONE, 0.0, STONE_MOSS, 0.0, STONE_DRAWN])
 	api.on("level.dressed", func(ctx: Dictionary) -> void:
 		if PlanetDef.current == null or PlanetDef.current.id != planet:
 			return
 		var level: Level = ctx.level
+		if ctx.materials.terrain is ShaderMaterial:
+			(ctx.materials.terrain as ShaderMaterial).set_shader_parameter("detail", EARTH_DRAWN)
 		var stone := RelicMaterials.of("native_stone")
 		if stone:
 			stone.set_shader_parameter("tint", STONE)
 			stone.set_shader_parameter("detail", STONE_DRAWN)
-			stone.set_shader_parameter("normal_strength", STONE_DRAWN)
+			stone.set_shader_parameter("normal_strength", STONE_RELIEF)
+			stone.set_shader_parameter("colourful", 1.0)
+			stone.set_shader_parameter("moss", STONE_MOSS)
+		var rough := RelicMaterials.of(FIELDSTONE)
+		if rough:
+			rough.set_shader_parameter("normal_strength", STONE_RELIEF)
+			rough.set_shader_parameter("colourful", 1.0)
+			rough.set_shader_parameter("shuffle", 1.0)
 		var done := {}
 		for node: Node in level.find_children("*", "GeometryInstance3D", true, false):
 			var mesh: Mesh = null
