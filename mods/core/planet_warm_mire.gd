@@ -103,7 +103,7 @@ const AIR := {
 }
 
 ## The drawn peat, sedge and silt, and the ancients' courses damp with moss (tools/textures/warm_mire.py).
-const GROUND := {"detail": 0.58, "colourful": 0.85}
+const GROUND := {"detail": 0.46, "colourful": 0.2}
 const STONES := {
 	"native_stone": {"tint": Color(1.08, 1.08, 1.06), "detail": 0.85, "normal_strength": 0.5, "colourful": 1.0},
 	"rock": {"detail": 0.8, "normal_strength": 0.3, "colourful": 1.0},

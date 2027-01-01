@@ -15,11 +15,11 @@ from PIL import ImageDraw
 from kit import OVER, SIZE, blade, canvas, clouds, drawn_tones, fit_tones, painted, relief, save, shrink, soft, stone
 
 TEXTURES = "mods/core/level/warm_mire/textures"
-PEAT = np.array((0.24, 0.18, 0.13))  # sRGB, all of these
-PEAT_LIT = np.array((0.34, 0.26, 0.17))
-SEDGE = [(0.68, 0.61, 0.41), (0.63, 0.59, 0.4), (0.56, 0.55, 0.36), (0.65, 0.54, 0.34)]
-RUST = [(0.56, 0.33, 0.16), (0.52, 0.36, 0.17), (0.48, 0.39, 0.19), (0.37, 0.4, 0.2)]
-SPHAGNUM = [(0.4, 0.45, 0.24), (0.44, 0.46, 0.23), (0.36, 0.42, 0.24)]
+PEAT = np.array((0.27, 0.22, 0.15))  # sRGB, all of these
+PEAT_LIT = np.array((0.35, 0.29, 0.19))
+SEDGE = [(0.62, 0.57, 0.38), (0.6, 0.56, 0.38), (0.57, 0.55, 0.37), (0.61, 0.55, 0.37)]
+RUST = [(0.47, 0.39, 0.23), (0.45, 0.39, 0.23), (0.45, 0.41, 0.24), (0.42, 0.41, 0.25)]
+SPHAGNUM = [(0.43, 0.44, 0.26), (0.45, 0.45, 0.26), (0.41, 0.42, 0.26)]
 MOSS = (0.56, 0.78, 0.3)  # linear
 MUD = (0.0165, 0.0128, 0.0074)  # linear, the mean colour of a set
 SILT = (0.105, 0.09, 0.054)
@@ -176,7 +176,7 @@ def flat(name, light, height, color, depth, roughness):
 
 
 def main():
-    for name, broad, fine in (("grass", 0.85, 0.8), ("straw", 0.8, 0.7), ("moss", 0.9, 1.1)):
+    for name, broad, fine in (("grass", 0.5, 0.65), ("straw", 0.5, 0.6), ("moss", 0.6, 0.85)):
         color, height = growth(name)
         light = color.mean(axis=2) * (0.75 + 0.45 * np.clip(soft(height, 5.0), 0.0, 1.0))
         tone = drawn_tones(light, broad, fine)
