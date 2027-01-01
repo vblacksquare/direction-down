@@ -218,6 +218,7 @@ const LIST := {
 		"high_points": "Tops that can be reached by jumping", "player_spawn_point": "",
 		"clamp_inside": "", "distance_outside": "Metres past the border",
 		"light_fog": "Since 1.37: client: the fog past the border and the haze so many times as light as the planet's own; 1 puts it back",
+		"clear_fog": "Since 1.37: client: so much of the fog, 0 to 1, gone for the player, and of that past the border round `at`; 0 puts it back",
 		"weather": "WeatherClock",
 		"in_roof": "Whether a point is inside something overhead: a roof, another box that is not walkable, or the vault",
 		"ceiling": "Where the roof or vault over (x, z) begins for a body so tall to stay under; `INF` with none",

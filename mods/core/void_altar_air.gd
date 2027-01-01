@@ -2,7 +2,7 @@ extends Node3D
 ## Client: the void round the hidden altar (void_altar_look.gd), where the place is worn thin: small tears in the air that
 ## open and shut, a dark haze low over the ground and motes that rise out of it. It is seen only from near by, so that
 ## nobody finds the altar from across the map. From outside the fog all that glows is faint; to those who come up to it
-## it shines, and the fog itself grows lighter round them.
+## it shines, and the fog draws back: next to the altar there is none, and the haze of its own is gone with it.
 
 const Tear := preload("void_altar_tear.gdshader")
 
@@ -37,6 +37,7 @@ var _tears: Array[MeshInstance3D] = []
 var _torn: ShaderMaterial
 var _glowing: Array[StandardMaterial3D] = []
 var _lamp: OmniLight3D
+var _haze_material: StandardMaterial3D
 var _level: Level
 var _far := FAR.y
 
@@ -46,7 +47,9 @@ func _ready() -> void:
 	for i in TEARS:
 		_tears.append(tear_mesh(_torn))
 		add_child(_tears[i])
-	add_child(_haze())
+	var haze := _haze()
+	_haze_material = (haze.mesh as QuadMesh).material
+	add_child(haze)
 	add_child(_motes())
 	for node in get_children():
 		var drawn := node as GeometryInstance3D
@@ -75,6 +78,7 @@ func _process(_delta: float) -> void:
 func _exit_tree() -> void:
 	if is_instance_valid(_level):
 		_level.light_fog(1.0)
+		_level.clear_fog(0.0)
 
 
 ## The sprites of `cloud` glow with the rest from now on.
@@ -95,6 +99,9 @@ func _shine(share: float) -> void:
 	_lamp.visible = share > 0.0
 	if is_instance_valid(_level):
 		_level.light_fog(lerpf(1.0, LIGHTER, share))
+		_level.clear_fog(share, global_position)
+	# Its own haze is fog too.
+	_haze_material.albedo_color.a *= 1.0 - share
 
 
 ## Once the altar has been put where it stands: particles already flying would stay where it was made.
@@ -106,8 +113,8 @@ func _settle() -> void:
 
 ## Hangs the tears all round the altar, each in a part of the circle of its own, over open ground.
 func hang(level: Level) -> void:
-	_level = level
 	if level:
+		_level = level
 		_far = clampf(level.distance_outside(global_position), FAR.x, FAR.y)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(global_position.round())
