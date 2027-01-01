@@ -9,8 +9,10 @@ import math
 import numpy as np
 
 import barren_fields_blocks as bf
+import dead_trees as dead
 import level_blocks as lb
 import scene_blocks
+import tree_kit as tk
 from barren_fields_blocks import (BARK, BLUE, BRICK, CLAY, CUT, DARKWOOD, DAUB, EARTH, HOLLOW, IRON, LINEN, RED, RUST, STRAW, THING,
                                   WOOD, ZINC, beam, bent, box, drum, hexa, near, paint, sheet, solid, tri)
 
@@ -306,68 +308,155 @@ def harvester(p, seed):
 
 
 def windbreak(p, seed):
-    """Two trees of a windbreak that was planted and burnt before it grew a crown: bare trunks, a few arms."""
+    """Two trees of a windbreak that was planted and burnt before it grew a crown: charred, twisted trunks with
+    roots that grip the dry ground and a few broken arms."""
     rng = np.random.RandomState(seed)
     m = p.aerial
-    for x, tall in ((-2.0, rng.uniform(7.6, 9.4)), (2.2, rng.uniform(5.6, 8.0))):
+    for n, (x, tall) in enumerate(((-2.0, rng.uniform(7.6, 9.4)), (2.2, rng.uniform(5.6, 8.0)))):
         z = rng.uniform(-0.5, 0.5)
         pts = [(x, -0.05, z)]
         for k in range(1, 5):
             pts.append((x + rng.uniform(-0.28, 0.28) * k, tall * k / 4.0, z + rng.uniform(-0.2, 0.2) * k))
-        bent(m, pts, [0.42, 0.34, 0.26, 0.17, 0.05], BARK, 0.34, 6)
-        for k in range(5):
-            base = pts[1 + k % 3]
-            a = rng.uniform(0.0, 2.0 * math.pi)
-            reach = rng.uniform(1.0, 2.2) * (1.0 - 0.12 * k)
-            mid = (base[0] + math.cos(a) * reach * 0.55, base[1] + reach * 0.7, base[2] + math.sin(a) * reach * 0.55)
-            end = (base[0] + math.cos(a) * reach, base[1] + reach * 1.6, base[2] + math.sin(a) * reach)
-            bent(m, [base, mid, end], [0.13, 0.08, 0.03], BARK, 0.4, 4)
+        own = seed * 10 + n * 97
+        spine, rad = tk.tube(m, pts, [0.5, 0.33, 0.25, 0.2, 0.15], own, 6, tk.BARK, 0.3, twist=0.45, cap0=None,
+                             cap1="broken", step=dead.PLAIN)
+        for k in range(3):
+            a = own % 6 + k * 2.3
+            dead.root(m, x, z, a, 0.4, 1.2 + 0.15 * k, 0.15, own + 5 + k, sides=4)
+        for k, (t, long, side) in enumerate(((0.42, 2.3, 1.0), (0.64, 2.0, -1.0), (0.82, 1.4, 1.0))):
+            at, _d = tk.along(spine, t)
+            a = own % 5 + k * 2.4
+            tip = at + np.array((math.cos(a) * long * 0.8, long * (0.75 + 0.12 * k), math.sin(a) * long * 0.8))
+            dead.limb(m, at, tip, 0.17 - 0.025 * k, own + 20 + k, sides=5, points=4, kink=0.16,
+                      broken=k == 1, stubs=0, twigs=0)
+            # One fork near the end, in the same sharp manner.
+            mid = at + (tip - at) * 0.62
+            fork = mid + np.array((math.cos(a + 1.3 * side) * long * 0.4, long * 0.42, math.sin(a + 1.3 * side) * long * 0.4))
+            tk.tube(m, [mid, (mid + fork) / 2 + np.array((0.0, -0.08, 0.0)), fork], [0.09, 0.05, 0.012], own + 40 + k, 4,
+                    tk.BARK, 0.1, cap0=None, step=dead.PLAIN)
         collider(p, x, z, 0.8, 0.8, 2.4)
 
 
+def ribbon(m, at, bough, drop, seed, colour=RED, shade=0.2):
+    """A long strip of cloth tied round a bough of radius `bough` at `at`: it hangs torn and faded, one end short."""
+    rng = np.random.RandomState(seed)
+    x, y, z = at
+    yaw = rng.uniform(-0.5, 0.5)
+    ex, ez = math.cos(yaw), math.sin(yaw)
+
+    def strip(x0, y0, z0, length, width, sway):
+        rows = 4
+        before = None
+        for i in range(rows + 1):
+            t = i / rows
+            w = width * (1.0 - 0.45 * t) / 2.0
+            lean = 0.16 * math.sin(t * 4.0 + seed) * length * 0.35 * t
+            mid = (x0 + ex * lean, y0 - length * t, z0 + ez * lean + 0.08 * math.sin(t * 7.0 + seed))
+            turn = w * (1.0 - 0.5 * abs(math.sin(t * 2.6 + seed)) * t)
+            pair = ((mid[0] - ex * turn, mid[1], mid[2] - ez * turn), (mid[0] + ex * turn, mid[1], mid[2] + ez * turn))
+            if before:
+                s0, s1 = sway * (i - 1) / rows, sway * t
+                sheet(m, before[0], before[1], pair[1], pair[0], colour, shade + 0.06 * (i % 2), (s0, s0, s1, s1))
+            before = pair
+        # The torn end: two tongues of unequal length.
+        for a, b, long in ((before[0], mid, 0.16), (mid, before[1], 0.3)):
+            tip = ((a[0] + b[0]) / 2, mid[1] - length * long, (a[2] + b[2]) / 2)
+            sheet(m, a, b, tip, tip, colour, shade, (sway, sway, sway, sway))
+
+    wide = 0.5 + rng.uniform(-0.08, 0.14)
+    for side in (1.0, -1.0):
+        off = bough * 1.04 * side
+        strip(x - ez * off, y + bough * 0.3, z + ex * off, drop if side > 0 else drop * 0.4, wide, 0.6 if side > 0 else 0.35)
+        sheet(m, (x - ex * wide / 2 - ez * off, y + bough * 0.3, z - ez * wide / 2 + ex * off),
+              (x + ex * wide / 2 - ez * off, y + bough * 0.3, z + ez * wide / 2 + ex * off),
+              (x + ex * wide / 2, y + bough * 1.1, z + ez * wide / 2), (x - ex * wide / 2, y + bough * 1.1, z - ez * wide / 2),
+              colour, shade + 0.08)
+
+
 def great_tree(p, seed):
-    """A dead tree larger than any that grows now, older than the burning. People sat under it and tied their rags
-    to it."""
+    """A dead tree larger than any that grows now, burnt: the trunk split from the height of a roof into two charred
+    halves, boughs broken off short. People sat under it and tied their rags to it."""
     rng = np.random.RandomState(seed)
     m = p.aerial
+    p.boxes.append([0.0, 1.475, 0.0, 3.6, 3.05, 3.6])
 
-    def limb(start, direction, length, radius, depth):
-        pts = [np.array(start, float)]
-        d = np.array(direction, float)
-        d /= np.linalg.norm(d)
-        steps = 4
-        for i in range(steps):
-            d = d + rng.uniform(-0.3, 0.3, 3) + np.array((0.0, 0.1 if depth > 1 else -0.04, 0.0))
-            d /= np.linalg.norm(d)
-            pts.append(pts[-1] + d * length / steps)
-        radii = [radius * (1.0 - 0.55 * i / steps) for i in range(steps + 1)]
-        bent(m, pts, radii, BARK, 0.36 + 0.07 * depth, 7 if depth > 1 else 4)
-        if depth <= 0:
-            return
-        for k in range(3 if depth > 1 else 2):
-            at = pts[2 + (k % 3)] if k < 2 else pts[-1]
-            side = rng.uniform(-1.0, 1.0, 3)
-            side[1] = abs(side[1]) * 0.6 + 0.1
-            limb(at, d * 0.45 + side, length * rng.uniform(0.52, 0.7), radius * 0.46, depth - 1)
-
-    solid(p, 0.0, 0.0, 3.6, 3.6, -0.05, 3.0, BARK, 0.34)
-    trunk = [(0.0, -0.1, 0.0), (0.5, 3.6, 0.2), (-0.35, 7.0, 0.5), (0.25, 10.2, -0.4), (-0.6, 13.6, 0.1)]
-    bent(m, trunk, [2.5, 1.75, 1.45, 1.2, 0.75], BARK, 0.46, 9)
-    for k in range(7):  # ridges of the old bark
-        a = 2 * math.pi * k / 7
-        bent(m, [(2.35 * math.cos(a), 0.0, 2.35 * math.sin(a)), (0.45 + 1.7 * math.cos(a + 0.25), 3.6, 0.2 + 1.7 * math.sin(a + 0.25)),
-                 (-0.3 + 1.35 * math.cos(a + 0.5), 7.0, 0.5 + 1.35 * math.sin(a + 0.5))], [0.34, 0.24, 0.1], BARK, 0.3, 4)
+    # The foot: one thick ridged stem, with old strands wound round it that come out of the ground.
+    tk.tube(m, [(0.0, -0.5, 0.0), (0.05, 1.4, 0.0), (0.15, 3.2, 0.05), (0.05, 4.9, 0.0)], [2.2, 1.62, 1.35, 0.9],
+            seed, 14, tk.BARK, 0.3, twist=0.12, shade=0.8, cap0=None, cap1="point", step=1.0)
     for k in range(6):  # roots
         a = 2 * math.pi * k / 6 + rng.uniform(-0.3, 0.3)
-        bent(m, [(1.2 * math.cos(a), 2.0, 1.2 * math.sin(a)), (3.4 * math.cos(a), 0.55, 3.4 * math.sin(a)),
-                 (6.6 * math.cos(a + 0.2), -0.1, 6.6 * math.sin(a + 0.2))], [0.9, 0.55, 0.14], BARK, 0.36, 6)
-    limb((0.4, 6.4, 0.3), (0.95, 0.36, 0.15), 8.6, 0.95, 2)
-    limb((-0.2, 8.8, 0.3), (-0.97, 0.34, -0.2), 8.2, 0.86, 2)
-    limb((0.2, 10.4, -0.4), (0.25, 0.62, -0.85), 6.6, 0.7, 2)
-    limb((-0.4, 11.8, 0.0), (0.35, 0.75, 0.7), 6.4, 0.66, 2)
-    limb((-0.6, 13.6, 0.1), (-0.25, 1.0, -0.1), 6.8, 0.72, 2)
-    for x, y, z, drop in ((5.2, 8.0, 1.0, 1.9), (-4.8, 10.0, -0.8, 1.6), (1.4, 5.2, 2.0, 1.2)):
-        bf.cloth(m, x, y, z, x + 0.8, y - 0.1, z + 0.25, drop, RED, 0.55, 1.0)
+        turn = (-1) ** k * 0.08
+        tk.tube(m, [(0.95 * math.cos(a), 3.1, 0.95 * math.sin(a)), (1.65 * math.cos(a), 1.5, 1.65 * math.sin(a)),
+                    (3.4 * math.cos(a + turn), 0.5, 3.4 * math.sin(a + turn)),
+                    (5.0 * math.cos(a + 0.16), 0.22, 5.0 * math.sin(a + 0.16)),
+                    (6.7 * math.cos(a + 0.22), -0.3, 6.7 * math.sin(a + 0.22))],
+                [0.5, 0.9, 0.56, 0.38, 0.14], seed + 10 + k, 8, tk.BARK, 0.24, twist=0.5, step=1.4)
+        for side in (-1.0, 1.0):
+            at = (3.4 * math.cos(a + turn), 0.4, 3.4 * math.sin(a + turn))
+            b = a + side * (0.42 + 0.1 * (k % 3))
+            tk.tube(m, [at, (4.4 * math.cos(b), 0.3, 4.4 * math.sin(b)), (5.4 * math.cos(b + side * 0.06), -0.3,
+                                                                        5.4 * math.sin(b + side * 0.06))],
+                    [0.28, 0.18, 0.04], seed + 60 + k * 2 + (side > 0), 5, tk.BARK, 0.14, twist=0.5, cap0=None,
+                    step=dead.PLAIN)
+
+    # The two halves of the split trunk. The V between them opens to the south and to the north.
+    left = [(-0.65, 2.6, 0.1), (-1.45, 5.4, 0.25), (-1.95, 8.2, 0.35), (-1.8, 11.0, 0.1), (-2.3, 13.4, 0.15),
+            (-2.35, 15.6, 0.25)]
+    right = [(0.7, 2.6, -0.1), (1.55, 5.0, -0.15), (1.65, 7.4, -0.3), (1.25, 9.4, -0.15), (1.45, 11.2, -0.35),
+             (1.2, 12.8, -0.35)]
+    for side, path, radii in ((-1.0, left, [1.12, 0.92, 0.78, 0.66, 0.52, 0.34]),
+                              (1.0, right, [1.14, 0.9, 0.78, 0.66, 0.55, 0.38])):
+        own = seed + (100 if side < 0 else 200)
+        tk.tube(m, path, radii, own, 11, tk.BARK, 0.34, twist=0.2, cap0=None, cap1="broken", step=1.3)
+        # Strands of the old stem that go up each half, and end in long spikes of burnt wood.
+        for k in range(3):
+            a = (math.pi if side < 0 else 0.0) + (k - 1) * 0.95
+            line = [(2.25 * math.cos(a + 0.35), -0.25, 2.25 * math.sin(a + 0.35)),
+                    (1.72 * math.cos(a + 0.15), 1.5, 1.72 * math.sin(a + 0.15)),
+                    (1.34 * math.cos(a), 3.4, 1.34 * math.sin(a))]
+            thick = [0.3, 0.62, 0.52]
+            up = 3 + (k + (side > 0)) % 3
+            for i in range(2, up):
+                q = path[i]
+                b = a + 0.22 * i
+                line.append((q[0] + radii[i] * 0.74 * math.cos(b), q[1], q[2] + radii[i] * 0.74 * math.sin(b)))
+                thick.append(radii[i] * 0.46)
+            end = line[-1]
+            line.append((end[0] + 0.35 * math.cos(a), end[1] + 1.5 + 0.7 * k, end[2] + 0.35 * math.sin(a)))
+            thick.append(0.07)
+            tk.tube(m, line, thick, own + 20 + k, 7, tk.BARK, 0.22, twist=0.35, step=dead.PLAIN)
+        # Splinters that stand up beside the break.
+        top = path[-1]
+        for k, (dx, dz, h) in enumerate(((0.28 * side, 0.15, 2.2), (-0.2 * side, -0.2, 1.3))):
+            tk.tube(m, [(top[0] + dx, top[1] - 1.2, top[2] + dz), (top[0] + dx * 1.5, top[1] + h * 0.45, top[2] + dz),
+                        (top[0] + dx * 1.7, top[1] + h, top[2] + dz * 1.3)], [0.26, 0.15, 0.02], own + 40 + k, 5,
+                    tk.BARK, 0.2, cap0=None, step=dead.PLAIN)
+    # The black inside of the split, seen from both sides: a burnt-out hollow that opens into the V.
+    for face in (1.0, -1.0):
+        bent(m, [(0.05, 0.9, 1.72 * face), (0.18, 2.4, 1.5 * face), (0.02, 3.9, 1.18 * face), (0.1, 5.4, 0.66 * face),
+                 (0.08, 7.0, 0.16 * face)], [0.04, 0.34, 0.56, 0.48, 0.05], HOLLOW, 0.1, 6)
+    ring = [(0.1 + 0.6 * math.cos(2 * math.pi * k / 9), 4.4, 0.5 * math.sin(2 * math.pi * k / 9)) for k in range(9)]
+    tk.splinters(m, ring, (0.1, 4.4, 0.0), (0.0, 1.0, 0.0), 0.55, seed + 310, tk.BARK, reach=4.2, floor=False)
+
+    # The boughs: crooked, forked, some snapped off.
+    boughs = {}
+    for k, (a, b, r0, twigs, stubs, broken) in enumerate((
+            ((1.5, 6.0, -0.15), (9.2, 10.4, 1.3), 0.95, 3, 1, False),
+            ((-1.75, 6.8, 0.25), (-9.0, 11.0, -0.9), 0.98, 3, 1, False),
+            ((1.5, 9.0, -0.25), (6.6, 15.6, -2.8), 0.6, 2, 1, True),
+            ((-1.85, 10.4, 0.15), (-6.4, 16.4, 2.6), 0.6, 2, 1, False),
+            ((1.4, 11.0, -0.3), (3.8, 17.8, 1.9), 0.48, 2, 0, False),
+            ((-2.2, 13.0, 0.15), (-3.6, 19.4, -1.6), 0.46, 2, 0, False),
+            ((1.6, 7.4, -0.3), (2.2, 10.4, -4.8), 0.42, 1, 1, True),
+            ((-1.95, 8.6, 0.3), (-2.6, 11.2, 4.4), 0.4, 1, 1, True))):
+        boughs[k] = dead.limb(m, a, b, r0, seed + 400 + k * 13, sides=9 if r0 > 0.55 else 7, points=5, twigs=twigs,
+                              stubs=stubs, broken=broken, kink=0.11, rise=0.04, reach=0.36)
+    for k, (bough, t, drop, colour, shade) in enumerate(((0, 0.5, 3.0, RED, 0.36), (0, 0.8, 1.9, BRICK, 1.0),
+                                                         (1, 0.46, 2.6, RED, 0.3), (1, 0.74, 3.2, RED, 0.38),
+                                                         (3, 0.55, 2.2, BRICK, 0.95), (2, 0.4, 1.8, RED, 0.3))):
+        spine, rad = boughs[bough]
+        at, _d = tk.along(spine, t)
+        ribbon(m, at, tk.radius_at(rad, t), drop, seed + 500 + k, colour, shade)
     bf.bench(p, 3.6, 4.6, 2.6)
     bf.stool(p.decor, 1.4, 5.2, fallen=True)
     bf.jug(p.decor, 5.3, 4.9, 0.0, 1.4)

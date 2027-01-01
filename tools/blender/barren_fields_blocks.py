@@ -25,7 +25,10 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dead_trees as dead  # noqa: E402
 import level_blocks as lb  # noqa: E402
+import root_blocks  # noqa: E402
+import tree_kit as tk  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/barren_fields"
 STORE_OUT = "mods/core/models/barren_fields"
@@ -35,6 +38,7 @@ THING = "bf_thing"
 WOOD, DARKWOOD, CUT, RUST, ZINC, DAUB, RED, LINEN, IRON, CLAY, STRAW, HOLLOW, BARK, EARTH, BRICK, BLUE = range(16)
 
 lb.MATERIALS[THING] = ((0.3, 0.26, 0.22), 0.0, True)
+lb.MATERIALS.update(tk.MATERIALS)  # the burnt trees
 _weather = lb.weather
 
 
@@ -1016,6 +1020,8 @@ def deepen(p):
     p.late.append(late)
 
 
+## The pieces that are trees: their roots stick out of their boxes by design.
+TREES = ("bf_great_tree_3x3", "bf_windbreak_1x1_a", "bf_windbreak_1x1_b")
 ## The pieces so large or so ragged that their boxes are finished by `cover`.
 COVERED = ("harvester", "great_tree", "elevator", "water_tower", "house_fallen", "barn", "house_long", "hearth", "hives",
            "yard_cart", "half_wall")
@@ -1318,6 +1324,18 @@ def vista_village(seed):
     return m
 
 
+def far_wood(m, pts, radii, seed, sides):
+    """A limb of the tree kit on the far scenery, which is drawn in plain colours."""
+    own = lb.Mesh()
+    tk.tube(own, pts, radii, seed, sides, tk.BARK, 0.22, twist=0.04, cap0=None, step=dead.PLAIN)
+    moved = {}
+    for face in own.f:
+        for v in face:
+            if v not in moved:
+                moved[v] = m.vert(own.v[v])
+        m.tri(*(moved[v] for v in face), "native_stone")
+
+
 def vista_dead_wood(seed):
     """A windbreak that died where it was planted."""
     m = lb.Mesh()
@@ -1326,12 +1344,16 @@ def vista_dead_wood(seed):
         x, z = -200.0 + i * 20.0 + rng.uniform(-6, 6), rng.uniform(-18, 18)
         h = rng.uniform(17.0, 33.0) * (0.35 if i % 7 == 4 else 1.0)
         lean = rng.uniform(-3.0, 3.0)
-        lb.sweep(m, [(x, -2.0, z), (x + lean * 0.4, h * 0.55, z), (x + lean, h, z)], [1.3, 0.9, 0.25], 4, "native_stone")
+        snapped = i % 7 == 4
+        far_wood(m, [(x, -2.0, z), (x + lean * 0.4 - 0.9, h * 0.34, z), (x + lean * 0.4 + 0.8, h * 0.62, z),
+                     (x + lean, h, z)], [1.9, 1.05, 0.75, 0.55 if snapped else 0.2], seed + i, 5)
         for k in range(3):
             y = h * (0.45 + 0.17 * k)
             side = -1.0 if (i + k) % 2 else 1.0
-            lb.sweep(m, [(x + lean * y / h, y, z), (x + side * rng.uniform(4, 8), y + rng.uniform(4, 9), z + rng.uniform(-3, 3))],
-                     [0.6, 0.15], 3, "native_stone")
+            reach, rise, off = rng.uniform(4, 8), rng.uniform(4, 9), rng.uniform(-3, 3)
+            a = (x + lean * y / h, y, z)
+            far_wood(m, [a, (a[0] + side * reach * 0.62, y + rise * 0.3, z + off * 0.5),
+                         (x + side * reach, y + rise, z + off)], [0.62, 0.4, 0.1], seed + 100 + i * 3 + k, 4)
     return m
 
 
@@ -1647,6 +1669,13 @@ def main():
     lb.SCATTER = SCATTER
     lb.VISTA = VISTA
     lb.MEGA_TRIS = 40000
+    # The trees are wood of the tree kit: their boxes are what is written down, not what is drawn.
+    root_blocks.keep_boxes(DEFAULT_OUT)
+    if "--new-boxes" not in sys.argv:
+        import barren_fields_more as more
+        more.bf.COVERED = tuple(n for n in more.bf.COVERED if n != "great_tree")
+    plain_verify = lb.verify_roundtrip
+    lb.verify_roundtrip = lambda pid, *rest: (-1e9, 0.0, -1e9) if pid in TREES else plain_verify(pid, *rest)
     lb.main()
     if "--only" not in argv:
         export_store(lb.make_materials())

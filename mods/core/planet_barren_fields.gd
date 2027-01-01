@@ -10,6 +10,7 @@ const Ground := preload("barren_fields_ground.gd")
 const Look := preload("barren_fields_look.gd")
 const Sowing := preload("barren_fields_sowing.gd")
 const Round := preload("barren_fields_world.gd")
+const Trees := preload("tree_dress.gd")
 
 ## No bird and no beast calls here: the wind, the metal, the doors and what stone gives back.
 const AMBIENCE := ["planet", "barren_wind", "barren_mast", "barren_door", "stone", "collapse", "howl", "height",
@@ -80,6 +81,13 @@ const AIR := {
 const FAUNA := {"spider": 1.0, "golem": 0.16, "wisp": 0.15}
 
 
+## The burnt trees: charred black bark, the broken wood smoked brown, no moss.
+const TREES := {
+	"bark": {"tint": Vector3(0.52, 0.43, 0.39), "colour_kept": 0.62, "moss_amount": 0.0},
+	"end": {"tint": Vector3(0.3, 0.22, 0.17), "colour_kept": 0.85, "moss_amount": 0.0},
+}
+
+
 static func register(api: ModApi) -> void:
 	# Out of the journey until the first story chapter is put together.
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
@@ -88,6 +96,7 @@ static func register(api: ModApi) -> void:
 		"ambience": AMBIENCE, "ambient_life": LIFE, "picture": "pictures/barren_fields.webp",
 		"weather": {"clear": 4.0, "bf_dust": 3.0, "storm": 1.5}})
 	Look.register(api, ID)
+	Trees.register(api, ID, TREES)
 	Sowing.register(api, ID)
 	Ground.register(api, ID)
 	Round.register(api, ID)
