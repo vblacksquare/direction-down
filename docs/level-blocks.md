@@ -394,7 +394,8 @@ them off (`tools/blender/soft_edges.py`: a bevel of a few centimetres, at most 2
 that turns softly over it; boulders, the roots and the loose stone of the Hollow are rounded whole, and snow on stones
 becomes one cap)
 and first writes `<model>.sharp.res`, the model as it was: that stays solid, so the bevels are only drawn and a level
-of a given seed plays as before. After rebuilding a model run it again over that file. Creatures are left alone: the
+of a given seed plays as before. A model that a mod puts in the place of the game's (`overrides/`) is solid as the mod
+drew it, or as the `.sharp.res` beside it in the mod says. After rebuilding a model run it again over that file. Creatures are left alone: the
 UVs of their models are the numbers of their vertices.
 
 `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
