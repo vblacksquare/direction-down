@@ -1,0 +1,61 @@
+{
+  "convention": {
+    "normal": "tangent space, OpenGL (+Y)"
+  },
+  "sets": {
+    "grass": {
+      "albedo": "grass_albedo.png",
+      "normal": "grass_normal.png",
+      "orm": "grass_orm.png",
+      "tile_m": 3.6
+    },
+    "moss": {
+      "albedo": "moss_albedo.png",
+      "normal": "moss_normal.png",
+      "orm": "moss_orm.png",
+      "tile_m": 3.0
+    },
+    "straw": {
+      "albedo": "straw_albedo.png",
+      "normal": "straw_normal.png",
+      "orm": "straw_orm.png",
+      "tile_m": 3.4
+    },
+    "mud": {
+      "albedo": "mud_albedo.png",
+      "normal": "mud_normal.png",
+      "orm": "mud_orm.png",
+      "tile_m": 3.6
+    },
+    "sand": {
+      "albedo": "sand_albedo.png",
+      "normal": "sand_normal.png",
+      "orm": "sand_orm.png",
+      "tile_m": 2.8
+    },
+    "ash": {
+      "albedo": "ash_albedo.png",
+      "normal": "ash_normal.png",
+      "orm": "ash_orm.png",
+      "tile_m": 4.0
+    },
+    "rock": {
+      "albedo": "rock_albedo.png",
+      "normal": "rock_normal.png",
+      "orm": "rock_orm.png",
+      "tile_m": 7.0
+    },
+    "relic": {
+      "albedo": "relic_albedo.png",
+      "normal": "relic_normal.png",
+      "orm": "relic_orm.png",
+      "tile_m": 6.0
+    },
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 6.4
+    }
+  }
+}
