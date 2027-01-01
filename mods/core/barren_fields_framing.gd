@@ -1,8 +1,8 @@
 extends RefCounted
 ## The middle distance of the Barren Fields (barren_fields_plan.gd): between the landing and each of the four far
-## things lies a shape of land of its own that frames it, and the furrows there run towards it. To the north a sunken
-## lane between two banks, to the east two terrace edges, to the south a windbreak on a bank with a low field edge
-## across from it, to the west two long swells with a notch in their crests.
+## things lies a shape of land of its own that frames it. To the north a sunken lane between two banks, to the east two
+## terrace edges, to the south a bank with a low edge across from it, to the west two long swells with a notch in their
+## crests.
 ##
 ## A side's `aim` is the middle of the far thing that stands on it, metres. `d` is how far a spot is from the landing
 ## towards it, `s` how far off that line to the side.
@@ -14,12 +14,11 @@ enum { NORTH, EAST, SOUTH, WEST }
 ## Where the shapes begin, metres from the landing, and how far short of the far thing they end.
 const FROM := 20.0
 const SHORT := 26.0
-## Nothing tall or wide is built this close to a line to a far thing: at the yard, and beyond it.
+## Nothing tall or wide is built this close to a line to a far thing: near the landing, and beyond.
 const SIGHT_NEAR := 9.0
 const SIGHT_FAR := 21.0
-## The row of the windbreak: this far off the line to the south, one tree-pair every so many metres.
-const ROW_OFF := 15.0
-const ROW_STEP := 10.5
+## The bank to the south lies this far off the line.
+const BANK_OFF := 15.0
 ## Each shape lies within this of its line (by side); the lane widens towards the landing, see `_lane`.
 const EDGE: Array[float] = [20.0, 60.0, 24.0, 68.0]
 const TERRACE_LIPS: Array[float] = [28.0, 46.0, 66.0]
@@ -63,20 +62,6 @@ static func off_sight(p: Vector2, aims: Array[Vector2]) -> float:
 	return best
 
 
-## The spots of the windbreak's trees, from the landing outwards.
-static func row(aim: Vector2) -> Array[Vector2]:
-	var spots: Array[Vector2] = []
-	if aim == Vector2.ZERO:
-		return spots
-	var u := aim.normalized()
-	var v := Vector2(-u.y, u.x)
-	var d := FROM + 8.0
-	while d < aim.length() - SHORT:
-		spots.append(u * d + v * ROW_OFF)
-		d += ROW_STEP
-	return spots
-
-
 ## The four shapes of land, added to a grid of `m` by `m` points `step` metres apart over the whole map (heights and
 ## tones). They are broad: the coarse grid the swells are made on holds them, at a twentieth of the cost of metres.
 static func raise(high: PackedFloat32Array, tone: PackedFloat32Array, m: int, step: int, outer: float,
@@ -117,8 +102,7 @@ static func raise(high: PackedFloat32Array, tone: PackedFloat32Array, m: int, st
 				tone[k] = clampf(tone[k] + add.y, -1.0, 1.0)
 
 
-## A farmstead's level ground can take a whole side's swells with it. Such a side gets a bank between the floor and
-## the yard's houses, with a way through on the line to its far thing. Called on the levelled land; it goes round
+## The level ground of a ruin can take a whole side's swells with it. Such a side gets a bank near the landing, with a way through on the line to its far thing. Called on the levelled land; it goes round
 ## whatever stands there.
 static func banks(layout: LevelGenerator.Layout, tones: PackedFloat32Array, aims: Array[Vector2]) -> void:
 	var n := layout.samples()
@@ -128,7 +112,7 @@ static func banks(layout: LevelGenerator.Layout, tones: PackedFloat32Array, aims
 		var c := Vector2(pl.center.x, pl.center.z)
 		if pl.kind == "piece" and absf(c.x) < 80.0 and absf(c.y) < 80.0:
 			var size := Vector2(pl.size) * LevelPieceDef.BLOCK
-			# The threshing floor is under the landing itself: nothing to go round.
+			# The old floor is under the landing itself: nothing to go round.
 			if c.length() > 1.0:
 				stands.append(Rect2(c - size * 0.5, size))
 	for aim in aims:
@@ -223,7 +207,7 @@ static func _bank(d: float, s: float, far: float, seed: int) -> Vector2:
 	var ends := _ends(d, far)
 	if ends <= 0.0:
 		return Vector2.ZERO
-	var bank := _ease(1.0 - absf(s - ROW_OFF) / 9.0) * ends
+	var bank := _ease(1.0 - absf(s - BANK_OFF) / 9.0) * ends
 	var edge := _ease(1.0 - absf(s + 18.0) / 6.0) * ends
 	var rise := 0.85 + 0.3 * LevelNoise.value(d * 0.06, 11.0, seed + 75)
 	return Vector2(4.8 * rise * bank + 3.0 * edge, 0.5 * bank * bank - 0.3 * bank * (1.0 - bank) * 4.0 + 0.65 * edge * edge
@@ -244,39 +228,3 @@ static func _swells(d: float, s: float, seed: int) -> Vector2:
 		# Dark on the face towards the landing, pale along the crest.
 		out.y += (0.75 * _ease(1.0 - absf(at) * 2.8) - (0.45 * h * (1.0 - h) * 4.0 if at < 0.0 else 0.0)) * wide
 	return out
-
-
-## The furrows before each far thing: they run towards it, wider apart near the landing. `land` is the ground before a
-## plough touched it.
-static func comb(layout: LevelGenerator.Layout, tones: PackedFloat32Array, land: PackedFloat32Array,
-		aims: Array[Vector2]) -> PackedFloat32Array:
-	var n := layout.samples()
-	var outer := layout.outer_half()
-	for aim in aims:
-		if aim == Vector2.ZERO:
-			continue
-		var far := aim.length()
-		var u := aim / far
-		var v := Vector2(-u.y, u.x)
-		var box := Rect2(u * 22.0, Vector2.ZERO).expand(u * far).grow(40.0)
-		for j in range(maxi(int(box.position.y + outer), 0), mini(int(box.end.y + outer) + 1, n)):
-			var z := j - outer
-			for i in range(maxi(int(box.position.x + outer), 0), mini(int(box.end.x + outer) + 1, n)):
-				var x := i - outer
-				var d := x * u.x + z * u.y
-				if d <= 22.0 or d >= far - 16.0:
-					continue
-				var s := x * v.x + z * v.y
-				var half := 10.0 + d * 0.22
-				var w := _ease((half - absf(s)) / 6.0) * _ease((d - 22.0) / 8.0) * _ease((far - 16.0 - d) / 16.0)
-				if w <= 0.0:
-					continue
-				var k := j * n + i
-				# By s over what is left of the way: every furrow ends at the far thing.
-				var t := s / (far - d) * 17.0 + 0.5
-				t -= floorf(t)
-				var wave := 1.0 - absf(2.0 * t - 1.0)
-				wave = wave * wave * (3.0 - 2.0 * wave) - 0.5
-				layout.terrain[k] = lerpf(layout.terrain[k], land[k] + wave * 0.34, w)
-				tones[k] = lerpf(tones[k], clampf(wave * 1.3 + 0.3, -1.0, 1.0), w)
-	return tones

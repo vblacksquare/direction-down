@@ -1,19 +1,19 @@
 extends RefCounted
 ## The third sowing of the Barren Fields (planet_barren_fields.gd): in a few fields stand rows of what came up, pale
-## stalks that turn after whoever passes, and in the middle of each the settlers' store. Who goes slowly, or cuts them
-## down from the one furrow the plough left, is let be; who rushes through the rows or shoots into them wakes the
-## field, and a pack rises out of the furrows round them. Alone or in a party the same.
+## stalks that turn after whoever passes, and in the middle of each the old store. Who goes slowly, or cuts them
+## down from the one bare way through the rows, is let be; who rushes through the rows or shoots into them wakes the
+## field, and a pack rises from between the rows round them. Alone or in a party the same.
 ##
 ## Each sown field is an entity of the mod (api.entity); where it lies is the plan's (Layout.notes["bf_sown"]:
 ## {"store", "half" (of the rows, metres each way), "axis" (the rows run along x: 0, or z: 1), "mouth" (where the
-## plough's furrow to the store comes in)}), the same on every machine. The server alone decides: state {"i": field,
+## bare way to the store comes in)}), the same on every machine. The server alone decides: state {"i": field,
 ## "woke": run time it woke or -1, "at": where, "cut": [Vector3(x, z, radius)...]}. The rows are drawn and turned by
 ## barren_fields_stalks.gd.
 
 const FIELD := "bf_sowing"
 const STORE := "bf_store"
-## Metres between two rows (barren_fields_plan.gd raises the ridges under them), half the bare width of the plough's
-## furrow and the clearing round the store.
+## Metres between two rows (barren_fields_plan.gd raises the ridges under them), half the bare width of the way
+## through them and the clearing round the store.
 const ROW := 3.0
 const FURROW := 2.3
 const CLEARING := 3.8
@@ -54,10 +54,10 @@ static func register(api: ModApi, planet: String) -> void:
 	api.entity({"id": FIELD, "health": 0.0, "radius": 0.1, "height": 0.1, "mark": "",
 		"tick": rules._tick,
 		"view": func(_def: EntityDef, entity: Dictionary) -> Node3D: return view.new(entity)})
-	# The store: a chest of the settlers, free, one to a sown field.
+	# The store: a stone chest of the ancients, free, one to a sown field.
 	api.map_object({"id": STORE, "count": 0, "cost": 0.0, "mark": "chest", "sound": "chest_open", "bot": false,
 		"model": "models/barren_fields/store.glb", "body_size": Vector3(1.8, 0.95, 1.05), "rarity": "green",
-		"color": Color(0.17, 0.12, 0.08), "trim": Color(0.42, 0.06, 0.035), "roll_tier": "large",
+		"color": Color(0.2, 0.185, 0.165), "trim": Color(0.3, 0.22, 0.09), "roll_tier": "large",
 		"rarities": {"white": 52.5, "green": 40.0, "red": 7.5}})
 	api.on("run.started", func(ctx: Dictionary) -> void:
 		if is_instance_valid(ctx.world):
@@ -74,7 +74,7 @@ static func in_field(field: Dictionary, at: Vector2) -> bool:
 	return absf(at.x - store.x) <= half.x and absf(at.y - store.y) <= half.y
 
 
-## Bare ground of a sown field: the plough's furrow from its mouth to the store, and the clearing round the store.
+## Bare ground of a sown field: the way from its mouth to the store, and the clearing round the store.
 static func in_furrow(field: Dictionary, at: Vector2) -> bool:
 	var store: Vector2 = field.store
 	if at.distance_to(store) < CLEARING:
@@ -85,7 +85,7 @@ static func in_furrow(field: Dictionary, at: Vector2) -> bool:
 		and at[axis] <= maxf(mouth, store[axis]) + 1.0
 
 
-## Whether stalks stand at `at`: in the field, off the furrow, not cut down.
+## Whether stalks stand at `at`: in the field, off the way, not cut down.
 static func among(field: Dictionary, cuts: Array, at: Vector2) -> bool:
 	if not in_field(field, at) or in_furrow(field, at):
 		return false
@@ -146,7 +146,7 @@ func _tick(world: World, e: Dictionary, delta: float) -> void:
 			return
 
 
-## A blow or a shot of a hero: from the furrow it cuts the stalks before them down; among the rows, or into them from
+## A blow or a shot of a hero: from the way it cuts the stalks before them down; among the rows, or into them from
 ## outside, it wakes the field.
 func _on_ability(ctx: Dictionary) -> void:
 	var world: World = ctx.world
@@ -212,7 +212,7 @@ func _wake(world: World, e: Dictionary, at: Vector3) -> void:
 	e.memory.waker = at
 
 
-## The pack rises out of the furrows round `waker`: within the field, never at a hero's feet.
+## The pack rises from between the rows round `waker`: within the field, never at a hero's feet.
 func _raise(world: World, field: Dictionary, waker: Vector3) -> void:
 	var store: Vector2 = field.store
 	var half: Vector2 = field.half

@@ -1,19 +1,20 @@
 extends RefCounted
-## A planet of the base game, the Barren Fields: the Commission's first settlement, on land another party burned long
-## ago. It was sown three times, and what came up was not sown. Its pieces, scatter and far scenery are in
-## level/barren_fields (tools/blender/barren_fields_blocks.py), its plan of fields, tracks and farmsteads is
-## barren_fields_plan.gd, what the settlers made is painted by barren_fields_look.gd and the sown fields are
-## barren_fields_sowing.gd's.
+## A planet of the base game, the Barren Fields: an open yellow land where wheat has gone wild round what the ancients
+## left, with one stone mill still standing in it. It was sown three times, and some of what came up was not sown. Its
+## pieces, scatter and far scenery are in level/barren_fields (tools/blender/barren_fields_blocks.py), its plan is
+## barren_fields_plan.gd, the wheat barren_fields_wheat.gd's, the mill's sails barren_fields_mill.gd's and the sown
+## fields barren_fields_sowing.gd's.
 
 const Plan := preload("barren_fields_plan.gd")
 const Ground := preload("barren_fields_ground.gd")
 const Look := preload("barren_fields_look.gd")
 const Sowing := preload("barren_fields_sowing.gd")
+const Wheat := preload("barren_fields_wheat.gd")
+const Mill := preload("barren_fields_mill.gd")
 const Round := preload("barren_fields_world.gd")
 
-## No bird and no beast calls here: the wind, the metal, the doors and what stone gives back.
-const AMBIENCE := ["planet", "barren_wind", "barren_mast", "barren_door", "stone", "collapse", "howl", "height",
-	"underwater", "border"]
+## No bird and no beast calls here: the wind and what stone gives back.
+const AMBIENCE := ["planet", "barren_wind", "stone", "collapse", "howl", "height", "underwater", "border"]
 const LIFE := ["barren_chaff", "ash"]
 
 const ID := "barren_fields"
@@ -23,8 +24,7 @@ const DIR := "level/barren_fields"
 const RULES := {"map_blocks": Plan.MAP_BLOCKS, "ring_blocks": Plan.RING_BLOCKS, "relief": false,
 	"macro_amplitude": 0.0, "river": false, "crater_min": 0, "crater_max": 0}
 
-## A low grey day: cloud from edge to edge, a pale sun behind it, dust over brown-black soil. No colour of its own
-## but what the settlers brought.
+## A low grey day: cloud from edge to edge, a pale sun behind it, and under it the yellow of the wheat.
 const AIR := {
 	"fog_color": Color(0.44, 0.435, 0.425),
 	"fog_end": 950.0,
@@ -60,12 +60,12 @@ const AIR := {
 	"planet_land": Color(0.3, 0.29, 0.28),
 	"planet_air": Color(0.45, 0.42, 0.4),
 	"rock_color": Color(0.27, 0.25, 0.23),
-	"structure_color": Color(0.2, 0.18, 0.16),
+	"structure_color": Color(0.33, 0.31, 0.285),
 	"meadow_green": Color(0.275, 0.242, 0.201),
 	"meadow_moss": Color(0.25, 0.221, 0.186),
-	"meadow_dry": Color(0.43, 0.385, 0.305),
+	"meadow_dry": Color(0.51, 0.43, 0.262),
 	"soil_color": Color(0.19, 0.163, 0.133),
-	# Nothing grows: no carpet of grass at all. What is left of the sowings lies with the pebbles (the scatter).
+	# No carpet of grass: wheat stands in its place (barren_fields_wheat.gd).
 	"grass_amount": 0.0,
 	"cloud_depth": 0.14,
 	"clump_depth": 0.22,
@@ -90,4 +90,6 @@ static func register(api: ModApi) -> void:
 	Look.register(api, ID)
 	Sowing.register(api, ID)
 	Ground.register(api, ID)
+	Wheat.register(api, ID)
+	Mill.register(api, ID)
 	Round.register(api, ID)

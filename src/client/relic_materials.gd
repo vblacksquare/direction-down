@@ -40,6 +40,12 @@ static func dress(root: Node) -> void:
 				mi.set_surface_override_material(i, made)
 
 
+## The material a known name is drawn with on the level shown, for a planet that wants it otherwise (it is made anew for
+## the next planet); null for an unknown name.
+static func of(name: String) -> ShaderMaterial:
+	return null if LevelTextures.terrain().is_empty() else _material(name) as ShaderMaterial
+
+
 ## Forgets the materials (tests, and a mod list that changed).
 static func reset() -> void:
 	_made.clear()

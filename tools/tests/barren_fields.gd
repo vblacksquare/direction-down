@@ -1,6 +1,6 @@
 extends Node
-## A planet of the base game, the Barren Fields: the planet is registered whole; levels of many seeds hold the yard, the
-## mast, the farmsteads and the sown fields, can be walked on (the boss's site, every store and every spot a chest may
+## A planet of the base game, the Barren Fields: the planet is registered whole; levels of many seeds hold the
+## mill, the ruins, the wheat and the sown fields, can be walked on (the boss's site, every store and every spot a chest may
 ## take are reached from the spawn with the default jump), the landing and the boss's site are level and dry, and the
 ## server and a client build the same ground, no part of any model hangs over the land or is buried in it, and no step
 ## is cut into it. Exits with code 1 if a check fails.
@@ -9,7 +9,6 @@ extends Node
 
 const Sowing := preload("res://mods/core/barren_fields_sowing.gd")
 const Plan := preload("res://mods/core/barren_fields_plan.gd")
-const Wires := preload("res://mods/core/barren_fields_wires.gd")
 const ID := "barren_fields"
 const DT := 1.0 / 30.0
 const SEEDS := [2, 11, 29, 47, 88, 131, 700, 1234, 5000, 90210, 7, 4096]
@@ -17,7 +16,7 @@ const SPOTS := 200
 ## The sharpest the land may climb, metres a metre: the gully's and the canal's sides come to 2.1.
 const STEEPEST := 2.5
 ## What stands once in a world, one of each, seen from everywhere.
-const GIANTS := ["bf_mast_3x3", "bf_ancients_5x5", "bf_elevator_3x3", "bf_harvester_3x3", "bf_great_tree_3x3"]
+const GIANTS := ["bf_mill_3x3", "bf_ancients_5x5", "bf_tower_3x3", "bf_gateway_3x3"]
 
 ## Of each of the four far things this share of its view is seen from the landing, at the least, and what is seen of
 ## it takes this much of the eye, degrees from foot to top.
@@ -37,13 +36,9 @@ const WALL_BAND := Vector2(0.75, 1.6)
 const HERO := 0.8
 ## The middle of a chest keeps this far from the side of a wall's box: half its depth, and a little.
 const CHEST_CLEAR := 0.55
-## A spot indoors of each piece with a door (and of the mast's hut): a walker comes to it from the piece's edge.
-const INDOORS := {"bf_house_plank_1x1": Vector2(0.5, 0.5), "bf_house_sheet_1x1": Vector2(0.5, -1.5),
-	"bf_house_long_2x2": Vector2(-4.5, -2.5), "bf_barn_2x2": Vector2(0.5, 0.5), "bf_shed_1x1": Vector2(0.5, 0.5),
-	"bf_mast_3x3": Vector2(0.5, 0.5)}
-const COVERED := ["bf_harvester_3x3", "bf_great_tree_3x3", "bf_elevator_3x3", "bf_water_tower_2x2", "bf_ancients_5x5",
-	"bf_house_fallen_1x1", "bf_barn_2x2", "bf_house_long_2x2", "bf_mast_3x3", "bf_windbreak_1x1_a", "bf_windbreak_1x1_b",
-	"bf_hearth_1x1", "bf_hives_1x1", "bf_cart_1x1", "bf_half_wall_1x1"]
+## The pieces whose model is held to its boxes.
+const COVERED := ["bf_mill_3x3", "bf_ancients_5x5", "bf_tower_3x3", "bf_gateway_3x3", "bf_court_2x2",
+	"bf_keep_2x2", "bf_colonnade_2x2", "bf_halls_3x3"]
 
 var _world: World
 var _frames := 0
@@ -91,7 +86,7 @@ func _check_registry() -> void:
 	_check("it is on the journey", Journey.route().has(_planet.id), true)
 	var own := PlanetDef.pieces_of(_planet)
 	_check("it is built of its own pieces only", own.all(func(p: LevelPieceDef) -> bool: return p.id.begins_with("bf_")), true)
-	_check("... enough of them", own.size() >= 50, true)
+	_check("... enough of them", own.size() >= 35, true)
 	_check("the first planet has none of them",
 		PlanetDef.pieces_of(null).any(func(p: LevelPieceDef) -> bool: return p.id.begins_with("bf_")), false)
 	PlanetDef.current = _planet
@@ -114,8 +109,8 @@ func _check_seed(s: int) -> int:
 	var count := {}
 	for pl: Dictionary in layout.placements:
 		count[pl.id] = int(count.get(pl.id, 0)) + 1
-	_check(tag + "one of each giant: mast, ancients, grain tower, harvester, great tree",
-		GIANTS.map(func(id: String) -> int: return count.get(id, 0)), [1, 1, 1, 1, 1])
+	_check(tag + "one of each giant: mill, ancients, tower, gateway",
+		GIANTS.map(func(id: String) -> int: return count.get(id, 0)), [1, 1, 1, 1])
 	_check(tag + "... each on a side of the landing of its own", _sides(layout), [0, 1, 2, 3])
 	_check(tag + "... each well seen from the landing", _unseen(layout, by_id_all), [])
 	var scenes := 0
@@ -129,14 +124,14 @@ func _check_seed(s: int) -> int:
 			scenes += int(count[id])
 		if piece != null and (piece.has_tag("bf_land") or piece.has_tag("bf_outcrop") or piece.has_tag("bf_heap")):
 			shapes[id] = true
-	_check(tag + "scenes of people who left stand about", scenes >= 16, true)
+	_check(tag + "smaller ruins stand about", scenes >= 16, true)
 	_check(tag + "... and shapes of land, many kinds", shapes.size() >= 9, true)
-	_check(tag + "weeds and stones lie in drifts, and wires hang from the poles",
-		[layout.notes.get("bf_drifts", []).size() >= 500, layout.notes.get("bf_wires", []).size() >= 16], [true, true])
-	var big := 0
-	for id: String in ["bf_barn_2x2", "bf_house_long_2x2", "bf_silo_2x2"]:
-		big += int(count.get(id, 0))
-	_check(tag + "farmsteads stand (barns, long houses, silos)", big >= 5, true)
+	_check(tag + "weeds and stones lie in drifts", layout.notes.get("bf_drifts", []).size() >= 500, true)
+	_check_wheat(tag, layout)
+	var halls := 0
+	for id: String in count:
+		halls += int(count[id]) if by_id.has(id) and by_id[id].has_tag("bf_hall") else 0
+	_check(tag + "large ruins stand", halls >= 4, true)
 	var sown: Array = layout.notes.get("bf_sown", [])
 	_check(tag + "four sown fields", sown.size(), 4)
 	var half := level.map_half
@@ -171,7 +166,11 @@ func _check_seed(s: int) -> int:
 	rng.seed = s
 	var lost := 0
 	var walled := 0
-	var walls := layout.boxes.filter(_is_wall)
+	# As high as it is over the land it stands on.
+	var walls := layout.boxes.filter(func(b: Array) -> bool:
+		var over := b.duplicate()
+		over[1] -= layout.terrain_at(b[0], b[2])
+		return _is_wall(over))
 	for i in SPOTS:
 		var spot := level.chest_point(rng)
 		if not _reached(level, seen, spot):
@@ -185,7 +184,6 @@ func _check_seed(s: int) -> int:
 
 	_check(tag + "no part of anything hangs over the land or is buried in it", _adrift(layout, by_id), [])
 	_check(tag + "no step is cut into the land", _steepest(layout) <= STEEPEST, true)
-	_check(tag + "no wire runs into the land or through a wall", _wires_wrong(layout), 0)
 
 	var again := Level.new()
 	add_child(again)
@@ -203,7 +201,7 @@ func _check_seed(s: int) -> int:
 func _unseen(layout: LevelGenerator.Layout, by_id: Dictionary) -> Array:
 	var wrong := []
 	for pl: Dictionary in layout.placements:
-		if not pl.id in GIANTS.slice(1):
+		if not pl.id in GIANTS:
 			continue
 		var centre := Vector2(pl.center.x, pl.center.z)
 		var u := centre.normalized()
@@ -274,23 +272,24 @@ func _points(piece: LevelPieceDef) -> PackedVector3Array:
 	return _surface[piece.id]
 
 
-## The spans whose drawn wires go under the land or through a box, away from their poles.
-func _wires_wrong(layout: LevelGenerator.Layout) -> int:
+## The wild wheat: over a good part of the map, and none where it would be in the way or stand on nothing.
+func _check_wheat(tag: String, layout: LevelGenerator.Layout) -> void:
+	var told: PackedByteArray = layout.notes.get("bf_wheat", PackedByteArray())
+	var side := (layout.samples() - 1) / Plan.GRAIN + 2
+	_check(tag + "the wheat is told for the whole map", told.size(), side * side)
+	var half := layout.outer_half()
+	var stands := 0
 	var wrong := 0
-	for wire: Array in layout.notes.get("bf_wires", []):
-		var from: Vector3 = wire[0]
-		var to: Vector3 = wire[1]
-		var bad := false
-		for points in Wires.strands(layout, wire):
-			for k in points.size() - 1:
-				for u in 5:
-					var p := points[k].lerp(points[k + 1], u / 5.0)
-					bad = bad or p.y < layout.terrain_at(p.x, p.z) - 0.25
-					if Vector2(p.x - from.x, p.z - from.z).length() > 3.0 and Vector2(p.x - to.x, p.z - to.z).length() > 3.0:
-						bad = bad or layout.boxes.any(func(b: Array) -> bool:
-							return absf(p.x - b[0]) < b[3] * 0.5 and absf(p.y - b[1]) < b[4] * 0.5 and absf(p.z - b[2]) < b[5] * 0.5)
-		wrong += int(bad)
-	return wrong
+	for k in told.size():
+		var at := Vector2(k % side, k / side) * Plan.GRAIN - Vector2(half, half)
+		stands += int(told[k] > 127)
+		if told[k] > 0:
+			wrong += int(at.length() < 14.0 or layout.target_rect.has_point(at))
+			for f: Dictionary in layout.notes.bf_sown:
+				wrong += int(Rect2(f.store - f.half, f.half * 2.0).has_point(at))
+	var share := float(stands) / maxi(told.size(), 1)
+	_check(tag + "... it covers a good part of the map (%d%%)" % roundi(share * 100.0), share > 0.35 and share < 0.85, true)
+	_check(tag + "... but not the landing, the boss's site or the sown fields", wrong, 0)
 
 
 ## A mod's piece with one of the tags the planet had before (bf_ruin, bf_tree) is still placed.
@@ -314,15 +313,6 @@ func _check_boxes() -> void:
 			if bare > BARE:
 				wrong.append("%s: %.1f m2" % [piece.id, bare])
 	_check("the large pieces are as solid as they are drawn", wrong, [])
-	# The game lays chests on the tops of boxes this wide: in a mast's leg or in the reel one would stand in the lattice.
-	var tops: Array[String] = []
-	for piece in PlanetDef.pieces_of(_planet):
-		for box: Array in piece.boxes:
-			var low: bool = float(box[1]) + float(box[4]) * 0.5 < 2.6
-			if low and minf(box[3], box[5]) >= Level.HIGH_SIZE and (piece.id == "bf_mast_3x3"
-					or (piece.id == "bf_harvester_3x3" and float(box[0]) > 6.0)):
-				tops.append("%s: %s" % [piece.id, box])
-	_check("no chest is laid in the mast or the reel", tops, [])
 
 
 func _is_wall(b: Array) -> bool:
@@ -331,10 +321,9 @@ func _is_wall(b: Array) -> bool:
 
 
 ## Walls thinner than the enemies' height grid: where one stands in a hero's way it is on the grid, so that a walker does
-## not go through it, and what has a door is still walked into.
+## not go through it.
 func _check_walls() -> void:
 	var through := []
-	var shut := []
 	for piece in PlanetDef.pieces_of(_planet):
 		if piece.glb == "" or piece.boxes.is_empty():
 			continue
@@ -347,10 +336,7 @@ func _check_walls() -> void:
 			open += _leaks(solid, faces, b)
 		if open > 0:
 			through.append("%s: %d" % [piece.id, open])
-		if INDOORS.has(piece.id) and not _walked_into(solid, INDOORS[piece.id]):
-			shut.append(piece.id)
 	_check("no walker goes through a wall", through, [])
-	_check("... and every door lets one in", shut, [])
 
 
 ## The half metres along a wall's box where the model keeps a hero from crossing and no cell of the grid stops a walker.
@@ -392,31 +378,6 @@ func _leaks(solid: PieceSolid, faces: PackedVector3Array, b: Array) -> int:
 				stopped = stopped or solid.tops[k] > EnemyWorld.STEP_UP
 		open += int(not stopped)
 	return open
-
-
-## Whether a walker comes from the piece's edge to `to` over the field its path is found on: one metre cells, each as high
-## as the highest of its four of the height grid (SwarmNav).
-func _walked_into(solid: PieceSolid, to: Vector2) -> bool:
-	var wide := solid.columns / 2
-	var high := func(c: Vector2i) -> bool:
-		for k: int in [0, 1, solid.columns, solid.columns + 1]:
-			if solid.tops[c.y * 2 * solid.columns + c.x * 2 + k] > EnemyWorld.STEP_UP:
-				return true
-		return false
-	var goal := Vector2i(floori(to.x + wide * 0.5), floori(to.y + wide * 0.5))
-	var seen := {Vector2i.ZERO: true}
-	var queue: Array[Vector2i] = [Vector2i.ZERO]
-	while not queue.is_empty():
-		var at: Vector2i = queue.pop_back()
-		if at == goal:
-			return true
-		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-			var next := at + step
-			if next.x >= 0 and next.y >= 0 and next.x < wide and next.y < solid.rows / 2 and not seen.has(next) \
-					and not high.call(next):
-				seen[next] = true
-				queue.append(next)
-	return false
 
 
 func _scene(piece: LevelPieceDef) -> PackedScene:
@@ -581,7 +542,7 @@ func _model(piece: LevelPieceDef) -> Array:
 func _sides(layout: LevelGenerator.Layout) -> Array:
 	var sides := []
 	for pl: Dictionary in layout.placements:
-		if pl.id in GIANTS.slice(1):
+		if pl.id in GIANTS:
 			var c: Vector3 = pl.center
 			sides.append((1 if c.x > 0.0 else 3) if absf(c.x) > absf(c.z) else (2 if c.z > 0.0 else 0))
 	sides.sort()
@@ -618,7 +579,7 @@ func _check_placements() -> void:
 	_check("... and nests and outposts", camps > 0, true)
 
 
-## The device, on the server: the rows and stores are put down; going slowly, the plough's furrow and cutting from it
+## The device, on the server: the rows and stores are put down; going slowly, the bare way and cutting from it
 ## are let be; rushing, shooting into the rows or striking among them wakes a field, and a pack rises.
 func _check_sowing() -> void:
 	_world.objects.spawn()
@@ -650,7 +611,7 @@ func _check_sowing() -> void:
 	var among: Vector2 = field.store + across * 9.0
 	var furrow: Vector2 = field.store
 	furrow[axis] = lerpf(field.store[axis], field.mouth, 0.5)
-	_check("the plough's furrow is bare, the rows beside it are not",
+	_check("the bare way is bare, the rows beside it are not",
 		[Sowing.in_furrow(field, furrow), Sowing.among(field, [], among), Sowing.among(field, [], furrow)], [true, true, false])
 	_stay(p, among, 2.5, true, 3.0)
 	_check("crawling through the rows wakes nothing", _woke(rows[0]), false)
