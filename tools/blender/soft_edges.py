@@ -34,6 +34,22 @@ LEFT = re.compile(r"^(tree_.*|bf_fieldstone|bf_boulder|bf_stalk|reed|leaf|vein|s
 # Twigs and the like: too many and too thin for a bevel, only their light is turned.
 THIN = re.compile(r"^(twig|scatter|gill|fungus|cap|sac|root|yolk|shell|crack|th_far)$")
 
+# What water and time have rounded, not cut: it has no edges left to bevel. Roots everywhere, and the loose and the grown
+# stone of the Hollow (its cut blocks keep their shape).
+ROUND = re.compile(r"^root$")
+ROUND_STONE = re.compile(r"/hw_(boulders|heap|fallen|teeth|stubs|hang|ridge|fang|pillar|sc_fallroof|sc_cairn|sc_beast)[^/]*\.glb$")
+ROUND_FACES = 260  # a part with more faces than this is round enough as it is
+ROUND_LEAST = 0.45  # m, and one smaller than this is only a pebble
+
+# Rock that was never cut is worn rounder than a block: a wider bevel, in two bends.
+WORN = re.compile(r"^(rock|rock_brown|cave)$")
+WORN_WIDEST, WORN_SHARE = 0.5, 0.19
+# A boulder of it, a part of at most so many faces and so many metres, is rounded whole, as wide and as tall as it was;
+# not the courses of a spire (one on another) and not a stone with snow on it, which lies on its flat faces.
+BOULDER_FACES, BOULDER_MOST = 120, 7.0
+SNOW_SHRUNK = 0.94  # frozen_blocks.py lays snow on a face triangle by triangle, each drawn in by this
+SNOW_SLOPE = 0.16  # m, how wide the edge of such a cap slopes down
+
 WIDEST = 0.24  # m, how much of a face the bevel takes at most
 SHARE = 0.12  # ... and of the thinnest side of the part
 THINNEST = 0.14  # m, a part thinner than this has no bevel
@@ -42,7 +58,7 @@ TURNS = math.cos(math.radians(62.0))  # across an edge that turns less than this
 BROAD = math.cos(math.radians(34.0))  # ... where both its faces are broad: over more, light would smear in wedges
 PLACE = 1e4  # vertices this close (1 / m) are one
 
-COUNTS = {"parts": 0, "in places": 0, "given up": 0}
+COUNTS = {"rounded": 0, "parts": 0, "in places": 0, "given up": 0}
 
 KINDS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -181,29 +197,58 @@ class _Solid:
         self.bm, self.tree = bm, BVHTree.FromBMesh(bm)
 
 
-def soften_part(points, faces, corners, bevel):
+def _rounded(bm):
+    """Every face in four, and the corners drawn in toward their neighbours; open ends stay where they are."""
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
+    inner = [v for v in bm.verts if not v.is_boundary]
+    for _ in range(2):
+        bmesh.ops.smooth_vert(bm, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.normal_update()
+
+
+def _as_large(bm, points):
+    """Smoothing draws a stone in: back to the box it filled, or it would stand over its own foot."""
+    low, high = points.min(axis=0), points.max(axis=0)
+    now = np.array([v.co[:] for v in bm.verts])
+    least, size = now.min(axis=0), np.maximum(np.ptp(now, axis=0), 1e-6)
+    for v, at in zip(bm.verts, low + (now - least) / size * (high - low)):
+        v.co = at.tolist()
+    bm.normal_update()
+
+
+def soften_part(points, faces, corners, bevel, rounded=False, worn=False, loose=False):
     """One part. `corners`: a row of numbers (colour, UV) for each corner of each face. Returns places, normals and rows,
     three to a triangle."""
     bm, carried = _made(points, faces, corners)
     size = points.max(axis=0) - points.min(axis=0)
-    narrow = 0.0 if bevel else min(WIDEST, SHARE * float(size.min()))  # how wide its bevels are, or its builder's
+    boulder = loose and worn and bevel and len(faces) <= BOULDER_FACES and size.max() <= BOULDER_MOST and size.min() >= THINNEST
+    rounded = (rounded and len(faces) <= ROUND_FACES or boulder) and size.max() >= ROUND_LEAST
+    if rounded:
+        _rounded(bm)
+        if boulder:
+            _as_large(bm, points)
+        bevel = False
+        COUNTS["rounded"] += 1
+    widest, share = (WORN_WIDEST, WORN_SHARE) if worn else (WIDEST, SHARE)
+    narrow = 0.0 if bevel else min(widest, share * float(size.min()))  # how wide its bevels are, or its builder's
     if bevel and size.min() >= THINNEST:
         old = _Solid(bm)
-        cut, left = min(WIDEST, SHARE * float(size.min())), []  # `left`: places whose edges stay as they are
+        cut, left = min(widest, share * float(size.min())), []  # `left`: places whose edges stay as they are
         for again in range(8):
             new, layers = _made(points, faces, corners)
             _join_flat(new, layers)
             sharp = []
             for edge in new.edges:
                 turn = _meet(edge)
-                if (turn is not None and turn < SHARP and edge.is_convex and edge.calc_length() > 2.5 * cut
+                if (turn is not None and turn < SHARP and edge.is_convex and edge.calc_length() > (1.8 if worn else 2.5) * cut
                         and not any(_reach(edge, at) < 2.0 * cut for at in left)):
                     sharp.append(edge)
             if not sharp:
                 new.free()
                 COUNTS["given up"] += bool(left)
                 break
-            bmesh.ops.bevel(new, geom=sharp, offset=cut, offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES",
+            bmesh.ops.bevel(new, geom=sharp, offset=cut, offset_type="OFFSET", segments=2 if worn else 1, profile=0.5, affect="EDGES",
                             clamp_overlap=True, loop_slide=True)
             bmesh.ops.dissolve_degenerate(new, dist=1e-4, edges=new.edges[:])
             new.normal_update()
@@ -266,11 +311,11 @@ def soften_part(points, faces, corners, bevel):
                 for edge in one.edges:
                     if vert in edge.verts:
                         turn = _meet(edge)
-                        if turn is not None and turn > (BROAD if broad(edge) else TURNS):
+                        if turn is not None and (rounded or turn > (BROAD if broad(edge) else TURNS)):
                             for other in edge.link_faces:
                                 # Where a bevel runs out, two broad faces meet round it: they keep their own light.
                                 least = BROAD if wide[face.index] and wide[other.index] else TURNS
-                                if other not in seen and other.normal.dot(face.normal) > least:
+                                if other not in seen and (rounded or other.normal.dot(face.normal) > least):
                                     seen.add(other)
                                     wait.append(other)
             if turned.length < 1e-12 or turned.normalized().dot(face.normal) < 0.2:
@@ -282,7 +327,83 @@ def soften_part(points, faces, corners, bevel):
     return out_p, out_n, out_c
 
 
-def soften_surface(doc, chunk, prim, bevel):
+def _near(triangles):
+    """Which of these triangles, at their full size, share a corner: lists of their numbers."""
+    corner, owner = {}, list(range(len(triangles)))
+
+    def find(i):
+        while owner[i] != i:
+            owner[i] = owner[owner[i]]
+            i = owner[i]
+        return i
+
+    for i, tri in enumerate(triangles):
+        middle = tri.mean(axis=0)
+        for at in middle + (tri - middle) / SNOW_SHRUNK:
+            own = np.round(at / 0.012).astype(int)
+            for step in np.ndindex(2, 2, 2):
+                key = tuple(own + np.array(step))
+                if key in corner:
+                    owner[find(i)] = find(corner[key])
+                corner[key] = i
+    groups = {}
+    for i in range(len(triangles)):
+        groups.setdefault(find(i), []).append(i)
+    return list(groups.values())
+
+
+def _cap(points, corners):
+    """One cover of the loose triangles snow was laid in on a stone: no gaps, and an edge that slopes down. `points`: three
+    rows to a triangle."""
+    bm = bmesh.new()
+    for tri in points.reshape(-1, 3, 3):
+        middle = tri.mean(axis=0)
+        bm.faces.new([bm.verts.new(middle + (p - middle) / SNOW_SHRUNK) for p in tri])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.012)
+    bm.normal_update()
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts[:], edges=bm.edges[:], use_dissolve_boundaries=False)
+    size = np.ptp(points, axis=0)
+    wide = min(SNOW_SLOPE, 0.2 * float(min(size[0], size[2])))
+    if wide > 0.02:
+        bmesh.ops.inset_region(bm, faces=bm.faces[:], thickness=wide, use_boundary=True, use_even_offset=True)
+        for v in bm.verts:
+            if v.is_boundary:
+                v.co.y -= 0.6 * wide
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.normal_update()
+    out_p, out_n = [], []
+    for face in bm.faces:
+        if face.normal.y < 0.0:
+            face.normal_flip()
+    bm.normal_update()
+    for face in bm.faces:
+        for v in face.verts:
+            turned = face.normal * 0.0
+            for other in v.link_faces:
+                turned = turned + other.normal * other.calc_area()
+            out_p.append(v.co[:])
+            out_n.append((turned if turned.length > 1e-9 else face.normal).normalized()[:])
+    bm.free()
+    return out_p, out_n, [corners.reshape(-1, corners.shape[-1])[0].tolist()] * len(out_p)
+
+
+def _stacked(boxes):
+    """Which of these parts, [low, high] each, are courses of one spire: another stands on them or they on it."""
+    found = set()
+    for i, (low, high) in enumerate(boxes):
+        for k, (base, top) in enumerate(boxes):
+            if i == k:
+                continue
+            middle = (base + top) * 0.5
+            # The one above begins within the upper part of this one, goes on well over it and keeps to its middle.
+            tall = high[1] - low[1]
+            if (high[1] - 0.45 * tall < base[1] < high[1] + 0.1 * tall and top[1] > high[1] + 0.4 * tall
+                    and all(abs(middle[a] - (low[a] + high[a]) * 0.5) < 0.3 * (high[a] - low[a]) for a in (0, 2))):
+                found |= {i, k}
+    return found
+
+
+def soften_surface(doc, chunk, prim, bevel, rounded=False, worn=False, snow=False, snowed=False):
     """The new arrays of a surface: {attribute: values}, index."""
     names = [n for n in prim["attributes"] if n not in ("POSITION", "NORMAL")]
     got = {n: values(doc, chunk, prim["attributes"][n]) for n in names}
@@ -294,11 +415,34 @@ def soften_surface(doc, chunk, prim, bevel):
     same = same.ravel()
     faces = same[index]
     part = parts_of(faces, len(first))
-    p, n, c = [], [], []
+    p, n, c, loose = [], [], [], {}
+    light = values(doc, chunk, prim["attributes"]["NORMAL"])
+    stacked = set()
+    if worn and not snowed:
+        every = np.unique(part)
+        boxes = [points[index[part == which].ravel()] for which in every]
+        stacked = {every[i] for i in _stacked([(b.min(axis=0), b.max(axis=0)) for b in boxes])}
     for which in np.unique(part):
         mine = np.nonzero(part == which)[0]
+        if snow:
+            row = index[mine].ravel()
+            if len(mine) == 1:
+                # Snow on one stone: triangles that lie within reach of each other.
+                loose[int(mine[0])] = row
+            else:
+                p += points[row].tolist()
+                n += light[row].tolist()
+                c += extra[row].tolist()
+            continue
         used, local = np.unique(faces[mine], return_inverse=True)
-        a, b, d = soften_part(points[first[used]], local.reshape(-1, 3).tolist(), extra[index[mine]], bevel)
+        a, b, d = soften_part(points[first[used]], local.reshape(-1, 3).tolist(), extra[index[mine]], bevel, rounded, worn,
+                              not snowed and which not in stacked)
+        p += a
+        n += b
+        c += d
+    for group in _near([points[row] for row in loose.values()]):
+        rows = np.concatenate([list(loose.values())[i] for i in group])
+        a, b, d = _cap(points[rows], extra[rows])
         p += a
         n += b
         c += d
@@ -323,15 +467,19 @@ def soften(path, normals_only=False, again=False):
     if doc.get("skins") or doc.get("images") or os.path.exists(path[:-4] + ".vat"):
         return None
     fresh, before, after = {}, 0, 0  # number of an accessor -> its new values
+    snowed = any(m["name"].startswith("snow") for m in doc.get("materials", []))
     for mesh in doc.get("meshes", []):
         for prim in mesh["primitives"]:
             count = doc["accessors"][prim["indices"]]["count"] // 3
             before += count
             name = re.sub(r"\.\d+$", "", doc["materials"][prim["material"]]["name"]) if "material" in prim else ""
-            if LEFT.match(name) or prim.get("targets") or prim.get("mode", 4) != 4:
+            snow = name == "snow" and not normals_only
+            if LEFT.match(name) and not snow or prim.get("targets") or prim.get("mode", 4) != 4:
                 after += count
                 continue
-            out, index = soften_surface(doc, chunk, prim, not (normals_only or THIN.match(name)))
+            rounded = not normals_only and bool(ROUND.match(name) or name == "cave" and ROUND_STONE.search("/" + path))
+            out, index = soften_surface(doc, chunk, prim, not (normals_only or THIN.match(name)), rounded, bool(WORN.match(name)),
+                                        snow, snowed)
             after += len(index) // 3
             for key, got in out.items():
                 fresh[prim["attributes"][key]] = got
