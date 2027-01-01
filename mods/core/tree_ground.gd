@@ -309,7 +309,8 @@ func _prepare(planet: String) -> void:
 	rng.seed = 0x47524F55
 	for v in 2:
 		_skirts.append(_skirt_mesh(rng, _style.tuft, _style.drift))
-		_low.append(_skirt_mesh(rng, "straw" if _style.tuft == "straw" else "grass", _style.drift))
+	# One kind at stone, where little grows: every kind is a node in every square.
+	_low.append(_skirt_mesh(rng, "straw" if _style.tuft == "straw" else "grass", _style.drift))
 	_stilt = _stilt_mesh()
 	_look = _material()
 	if _level._view:
