@@ -128,7 +128,7 @@ So trust comparisons (character against character, number before against number 
 absolute values such as "the median run lasts N minutes". A person who has learned the game will do better than
 `good`. When the bot's rules change, old records no longer compare with new ones.
 
-The game started from the menu runs with `--invulnerable` by choice; bot runs do not.
+Players can die both in the game started from the menu and in bot runs: neither runs with `--invulnerable`.
 
 ## Camps
 

@@ -79,7 +79,7 @@ func _run() -> void:
 	_lobby.start_requested.connect(_enter)
 	_port = int(OS.get_environment("PORT")) if OS.get_environment("PORT") != "" else Net.find_free_port()
 	Net.args["no-lobby"] = "true"
-	_check("the local server starts", Net.launch_local_server(_port), true)
+	_check("the local server starts", Net.launch_local_server(_port, ["--invulnerable"]), true)
 	_check("the host connects", await _connect(), true)
 	_lobby.send_join("", Net.host_secret_for("127.0.0.1:%d" % _port))
 	await _until(func() -> bool: return _world != null and _world.local_player != null and _world.hud != null)

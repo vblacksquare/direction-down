@@ -65,7 +65,7 @@ func _run() -> void:
 
 ## The first client: the host, whose hero does the standing.
 func _check_match() -> void:
-	_check("the local server starts", Net.launch_local_server(_port), true)
+	_check("the local server starts", Net.launch_local_server(_port, ["--invulnerable"]), true)
 	_check("the host connects", await _connect(), true)
 	if _welcomed.is_empty():
 		return

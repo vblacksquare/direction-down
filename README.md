@@ -131,8 +131,8 @@ weather storm
 
 Commands change the match on the server, so only the host of the lobby may use them. A server started with `--cheats`
 takes them from everybody, except `eval` (any expression, run on the server) and `kick`. `reset` takes back every
-switch; the switches also end with the match. A game started from the menu runs its server with `--invulnerable` for now:
-players do not die there until `undying off`.
+switch; the switches also end with the match. Players die in a game started from the menu as on any server; `undying on`
+keeps them alive, and so does starting the game with `-- --invulnerable`.
 
 The commands are in `src/server/console_server_commands.gd` and `src/client/console_client_commands.gd`; mods add theirs
 with `api.command` ([docs/modding.md](docs/modding.md#console-commands)).
