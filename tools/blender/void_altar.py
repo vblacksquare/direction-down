@@ -23,6 +23,8 @@ import sys
 
 import bpy
 import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_structures as bs  # noqa: E402
@@ -40,7 +42,7 @@ LIP, WIDE = 1.38, 0.66
 RING = (0.0, 2.75, 0.22)
 RADIUS = 1.98
 # The floor: the top of its slabs and its blood.
-FLOOR, BLOOD_AT = 0.13, 0.075
+FLOOR, BLOOD_AT = 0.15, 0.1
 # The channels run out from under the bowl: degrees from the front, how far, how wide.
 CHANNELS = ((0.0, 5.6, 0.42), (42.0, 4.2, 0.2), (-42.0, 4.2, 0.2), (95.0, 4.2, 0.18), (-95.0, 4.2, 0.18))
 RING_CHANNEL = (4.05, 0.17)
@@ -152,13 +154,16 @@ def figures():
     out = []
     for side, seed in ((1, 3), (-1, 14)):
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        b = stone.Block((-3.8, -2.4, DEEP * 3 - 0.1), (3.8, 1.6, 7.7), 0.055)
+        b = stone.Block((-3.8, -2.4, DEEP * 3 - 0.1), (3.8, 1.6, 7.7), 0.045)
         bs.guard(b, side, seed)
         bs.settle(b)
-        obj = stone.finish([b.carve(7000)], "figure")
+        obj = stone.finish([b.carve(13000)], "figure")
         points = [(v.co.x, v.co.y, v.co.z) for v in obj.data.vertices]
+        worn = [0.0] * len(points)
+        for loop, c in zip(obj.data.loops, obj.data.color_attributes.active_color.data):
+            worn[loop.vertex_index] = 1.0 - c.color[0]
         faces = [list(f.vertices) for f in obj.data.polygons]
-        out.append((side, points, faces))
+        out.append((side, points, faces, worn))
     return out
 
 
@@ -167,12 +172,12 @@ FIGURE, APART_BY, FORWARD = 0.4, 1.28, 0.86
 
 
 def put_figures(m, carved):
-    for side, points, faces in carved:
+    for side, points, faces, worn in carved:
         # Seen from the front the first of them is on the viewer's left.
-        ids = [m.vert((-x * FIGURE - side * APART_BY, z * FIGURE, y * FIGURE + FORWARD)) for x, y, z in points]
+        ids = [m.vert((-x * FIGURE - side * APART_BY, z * FIGURE, y * FIGURE + FORWARD), (1.0, w, 1.0)) for (x, y, z), w in zip(points, worn)]
         for f in faces:
             for k in range(1, len(f) - 1):
-                m.tri(ids[f[0]], ids[f[k]], ids[f[k + 1]], STONE, 1.15)
+                m.tri(ids[f[0]], ids[f[k]], ids[f[k + 1]], STONE)
         # What runs from its hands: down to the step and the floor.
         hand = -side * (APART_BY + 0.13 * FIGURE)
         inward = side * 0.05
@@ -195,13 +200,22 @@ def floor():
             for k in range(count):
                 if row >= 3 and rng.uniform() < 0.12 * (row - 2):
                     continue
+                mid = math.radians(lo + (hi - lo) * (k + 0.5) / count)
+                if math.hypot(outer * math.sin(mid), outer * math.cos(mid) - 5.75) < 1.35:  # the pool is there
+                    continue
                 a, b = math.radians(lo + (hi - lo) * k / count + 0.5), math.radians(lo + (hi - lo) * (k + 1) / count - 0.5)
                 top = FLOOR + rng.uniform(-0.03, 0.025)
                 far = outer + (rng.uniform(-0.35, 0.1) if row == len(rows) - 1 else 0.0)
-                arc = [a + (b - a) * t / 3 for t in range(4)]
-                ground = [(x0 + inner * math.sin(w), z0 + inner * math.cos(w)) for w in arc] + [(x0 + far * math.sin(w), z0 + far * math.cos(w)) for w in reversed(arc)]
-                faces = lb.prism([[(px, y, pz) for px, pz in ground] for y in (-0.35, top)], 1.08)
-                lb.add_solid(m, faces, STONE, rng, (0.98, 1.08, 1.02, 0.92, 0.86)[row] + rng.uniform(-0.08, 0.08), bottom=False)
+                tone = (0.98, 1.08, 1.02, 0.92, 0.86)[row] + rng.uniform(-0.08, 0.08)
+                at = lambda w, r, y: (x0 + r * math.sin(w), y, z0 + r * math.cos(w))  # noqa: E731
+                # In three straight pieces: a solid has to be convex to be wound the right way out.
+                for t in range(3):
+                    v, w = a + (b - a) * t / 3, a + (b - a) * (t + 1) / 3
+                    rim = 0.04
+                    v2, w2 = v + (rim / far if t == 0 else 0.0), w - (rim / far if t == 2 else 0.0)
+                    faces = lb.prism([[at(v, inner, y), at(w, inner, y), at(w, far, y), at(v, far, y)] for y in (-0.35, top - rim)]
+                                     + [[at(v2, inner + rim, top), at(w2, inner + rim, top), at(w2, far - rim, top), at(v2, far - rim, top)]], 1.0)
+                    lb.add_solid(m, faces, STONE, rng, tone, bottom=False)
     # The blood: down every channel, round the ring of it, and in a pool before the front.
     for degrees, far, wide in CHANNELS:
         a = math.radians(degrees)
@@ -246,6 +260,37 @@ def ruin():
     return m
 
 
+def shade(m):
+    """The vertex colours of the hewn stone: red how much light gets there, green how worn it is, as the figures have it
+    from stone.finish; the edges of the blocks are found here. What void_altar_stone.gdshader reads."""
+    points = [Vector(v) for v in m.v]
+    tree = BVHTree.FromPolygons(points, m.f)
+    rng = np.random.RandomState(5)
+    rays = [Vector(d).normalized() for d in rng.normal(size=(40, 3))]
+    for f, mat in zip(m.f, m.mat):
+        if mat != STONE:
+            continue
+        normal = (points[f[1]] - points[f[0]]).cross(points[f[2]] - points[f[0]])
+        if normal.length < 1e-9:
+            continue
+        normal.normalize()
+        mid = (points[f[0]] + points[f[1]] + points[f[2]]) / 3.0
+        for i in f:
+            if m.col[i][2] < 1.0:
+                continue
+            start = points[i].lerp(mid, 0.04) + normal * 0.015
+            shut = light = 0.0
+            for d in rays:
+                up = d.dot(normal)
+                if up <= 0.0:
+                    continue
+                light += up
+                hit = tree.ray_cast(start, d, 0.9)
+                if hit[0]:
+                    shut += up * (1.0 - hit[3] / 0.9)
+            m.col[i] = (max(0.0, 1.0 - 1.5 * shut / light), m.col[i][1], 0.0)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     out = args[args.index("--out") + 1]
@@ -259,11 +304,18 @@ def main():
         m = make()
         if make != floor:
             put_figures(m, carved)
+        hewn = {v: m.col[v] for f, mat in zip(m.f, m.mat) if mat == STONE for v in f}
         lb.weather(m, lambda x, z: 0.0, 77, 0.5)
         for i in {v for f, mat in zip(m.f, m.mat) if mat in blood for v in f}:
             m.col[i] = (1.0, 1.0, 1.0)
+        for i, was in hewn.items():  # blocks are worn a little all over
+            m.col[i] = (1.0, 0.25 if was[1] == 1.0 else was[1], 1.0)
+        shade(m)
         lb._clear_scene()
         obj = lb.mesh_object(name, m, materials)
+        for p in obj.data.polygons:
+            p.use_smooth = True
+        obj.data.set_sharp_from_angle(angle=math.radians(32.0))
         lb.export_objects(os.path.join(out, name + ".glb"), [obj])
         size = [(min(v[k] for v in m.v), max(v[k] for v in m.v)) for k in range(3)]
         print("[altar] %s: %d triangles, x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f" % (name, m.tris(), *[a for s in size for a in s]))

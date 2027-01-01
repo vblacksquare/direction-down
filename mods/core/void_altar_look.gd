@@ -8,6 +8,7 @@ const Air := preload("void_altar_air.gd")
 const Table := preload("threshold_hole_table.gd")
 const Hole := preload("void_altar.gdshader")
 const Blood := preload("void_altar_blood.gdshader")
+const Stone := preload("void_altar_stone.gdshader")
 const FLOOR := "models/void_altar_floor.glb"
 const HEAP := "models/void_altar_rocks.glb"
 ## For planets built over by the ancients: there a heap is of their blocks (tools/blender/void_altar.py).
@@ -23,6 +24,9 @@ const WEEP := "void_weep"
 ## So far the blood runs from the bowl, metres, and in how many seconds.
 const REACH := 8.0
 const RUNNING := 4.5
+## The stone that was hewn here (void_altar_stone.gdshader), in the colour of this layer of the level's textures.
+const HEWN := "native_stone"
+const HEWN_LAYER := "rock"
 ## Where drops fall from: the lip of the bowl, and the hands of the figures.
 const LIPS: Array[Vector3] = [Vector3(0.0, 1.36, 1.62), Vector3(0.76, 1.36, 0.85), Vector3(-0.76, 1.36, 0.85)]
 const HANDS: Array[Vector3] = [Vector3(1.26, 2.05, 0.86), Vector3(-1.26, 2.05, 0.86)]
@@ -49,6 +53,7 @@ var _light: OmniLight3D
 var _motes: CPUParticles3D
 var _air: Air
 var _blood: ShaderMaterial
+var _slabs: ShaderMaterial
 var _floor: Node3D
 var _laid := false
 var _clock := 0.0
@@ -62,6 +67,8 @@ func _init() -> void:
 	var planet := PlanetDef.current.id if PlanetDef.current else ""
 	_blood = _make_blood(false)
 	var weeping := _make_blood(true)
+	var hewn := _hewn(false)
+	_slabs = _hewn(true)
 	var heap := (load(dir.path_join(RUIN if planet in BUILT_OVER else HEAP)) as PackedScene).instantiate() as Node3D
 	_floor = (load(dir.path_join(FLOOR)) as PackedScene).instantiate() as Node3D
 	for part: Node3D in [heap, _floor]:
@@ -72,7 +79,9 @@ func _init() -> void:
 			var mi := node as MeshInstance3D
 			for i in mi.mesh.get_surface_count():
 				var was := mi.mesh.surface_get_material(i)
-				if was and was.resource_name in [FLOW, WEEP]:
+				if was and was.resource_name == HEWN:
+					mi.set_surface_override_material(i, _slabs if part == _floor else hewn)
+				elif was and was.resource_name in [FLOW, WEEP]:
 					mi.set_surface_override_material(i, _blood if was.resource_name == FLOW else weeping)
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for at in HANDS:
@@ -128,6 +137,18 @@ func hang(level: Level) -> void:
 		mi.mesh = out
 
 
+static func _hewn(flat_floor: bool) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = Stone
+	out.set_shader_parameter("stone_tex", preload("textures/void_altar_stone.png"))
+	out.set_shader_parameter("flat_floor", flat_floor)
+	var tex := LevelTextures.terrain()
+	if not tex.is_empty():
+		out.set_shader_parameter("albedo_tex", tex.albedo)
+		out.set_shader_parameter("layer", float(LevelTextures.LAYERS.find(HEWN_LAYER)))
+	return out
+
+
 static func _make_blood(falls: bool) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = Blood
@@ -169,6 +190,7 @@ static func _drops(at: Vector3, amount: int) -> CPUParticles3D:
 
 func _run_blood(share: float) -> void:
 	_blood.set_shader_parameter("reach", REACH * share)
+	_slabs.set_shader_parameter("reach", REACH * share)
 
 
 func _process(delta: float) -> void:
@@ -251,6 +273,10 @@ static func warm(parent: Node3D, args: Dictionary) -> void:
 	pool.mesh = QuadMesh.new()
 	pool.material_override = blood
 	out.add_child(pool)
+	var slab := MeshInstance3D.new()
+	slab.mesh = pool.mesh
+	slab.material_override = _hewn(true)
+	out.add_child(slab)
 	out.create_tween().tween_callback(out.queue_free).set_delay(1.0)
 
 
