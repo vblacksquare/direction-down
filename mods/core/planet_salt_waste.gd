@@ -4,8 +4,8 @@ extends RefCounted
 ## islands of rock and ruin, and the way between two of them is the risk. The flat is framed and led through: a giant in
 ## every quarter of the sky, the cliffs of the dried shore, a dead river bed, brine lakes, old roads and ridges of crust.
 ## Now and then a salt gale takes the sight away. Its pieces, textures, scatter and far scenery are in level/salt_waste
-## (tools/blender/salt_blocks.py; the drawn ground and stone by tools/textures/salt_waste.py), its plan is salt_plan.gd's
-## and its sealed work salt_seal.gd's.
+## (tools/blender/salt_blocks.py; the drawn ground and stone by tools/textures/salt_waste.py, the bone by
+## tools/blender/salt_textures.py), its plan is salt_plan.gd's and its sealed work salt_seal.gd's.
 
 const PlanetLook := preload("planet_look.gd")
 const Plan := preload("salt_plan.gd")
