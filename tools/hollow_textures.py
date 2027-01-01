@@ -1,10 +1,8 @@
-"""The textures of the Hollow's cave shader (mods/core/hollow_cave.gdshader), all made here: tiling stone and the
-root's veins. Run from the project root:
+"""The root's veins and the quarry's grooves for the Hollow (mods/core/hollow_cave.gdshader); its rock and floor are
+drawn by tools/textures/hollow.py. Run from the project root:
 
     uv run --with numpy --with pillow python tools/hollow_textures.py
 
-- stone.png: R broad mottle, G fine grain, B cracks (1 on a crack), A height.
-- stone_normal.png: the normal map of that height.
 - veins.png: R the vein (1 in its middle), G how far along its root (the pulse runs by it), B the glow round it.
 - drag.png: the grooves of hauled blocks, a decal of the quarry.
 """
@@ -29,45 +27,6 @@ def noise(seed, fall, low=1.0):
     wave = np.fft.ifft2(amp * np.exp(2j * np.pi * rng.random((SIZE, SIZE)))).real
     wave -= wave.min()
     return wave / wave.max()
-
-
-def cells(seed, count, warp):
-    """Tiling distance to the borders of `count` broken cells: 0 on a border."""
-    rng = np.random.default_rng(seed)
-    points = rng.random((count, 2)) * SIZE
-    y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32)
-    x = x + (noise(seed + 1, 1.8, 3) - 0.5) * warp
-    y = y + (noise(seed + 2, 1.8, 3) - 0.5) * warp
-    first = np.full((SIZE, SIZE), 1e9, np.float32)
-    second = first.copy()
-    for px, py in points:
-        dx = np.abs(x - px) % SIZE
-        dy = np.abs(y - py) % SIZE
-        d = np.hypot(np.minimum(dx, SIZE - dx), np.minimum(dy, SIZE - dy)).astype(np.float32)
-        closer = d < first
-        second = np.where(closer, first, np.minimum(second, d))
-        first = np.where(closer, d, first)
-    return second - first
-
-
-def stone():
-    broad = noise(11, 1.9, 2)
-    fine = noise(12, 0.9, 24)
-    plates = cells(13, 46, 90.0)
-    small = cells(16, 260, 34.0)
-    # A few long splits and no net of them, which reads as dried mud.
-    cracks = np.clip(1.0 - plates / 4.0, 0, 1) * np.clip(noise(14, 1.6, 3) * 3.2 - 1.9, 0, 1)
-    facets = np.clip(plates / 90.0, 0, 1) ** 0.5
-    height = np.clip(0.5 * broad + 0.22 * facets + 0.16 * noise(17, 1.7, 6) + 0.05 * fine - 0.2 * cracks
-                     + 0.05 * np.clip(small / 30.0, 0, 1), 0, 1)
-    height -= height.min()
-    height /= height.max()
-    save("stone.png", np.dstack([broad, fine, cracks, height]))
-    gx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 14.0
-    gy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 14.0
-    n = np.dstack([-gx, gy, np.ones_like(gx)])
-    n /= np.linalg.norm(n, axis=2, keepdims=True)
-    save("stone_normal.png", n * 0.5 + 0.5)
 
 
 def veins():
@@ -137,7 +96,6 @@ def save(name, data):
 
 
 if __name__ == "__main__":
-    stone()
     veins()
     drag()
     print("textures ->", OUT)
