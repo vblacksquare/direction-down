@@ -9,9 +9,11 @@ const TREES := {"bark": {"tint": Vector3(1.5, 1.18, 0.9), "colour_kept": 0.95, "
 const Plan := preload("storm_roost_plan.gd")
 const RoostSky := preload("storm_roost_sky.gd")
 const Clutches := preload("storm_clutches.gd")
+const PlanetLook := preload("planet_look.gd")
 
 const ID := "storm_roost"
-## The planet's pieces, textures, scatter and far scenery, made by tools/blender/storm_blocks.py and storm_textures.py.
+## The planet's pieces, textures, scatter and far scenery: made by tools/blender/storm_blocks.py, the textures by
+## tools/textures/storm_roost.py.
 const DIR := "level/storm_roost"
 const DIR_RES := "res://mods/core/" + DIR + "/"
 
@@ -69,6 +71,14 @@ const AIR := {
 	"paving_reach": 0.0,
 }
 
+## The drawn plates, grass and nest litter, and the ancients' courses with lichen (tools/textures/storm_roost.py).
+const GROUND := {"detail": 0.6, "colourful": 0.3}
+const STONES := {
+	"native_stone": {"tint": Color(1.08, 1.09, 1.1), "detail": 0.85, "normal_strength": 0.5, "colourful": 1.0},
+	"rock": {"detail": 0.75, "normal_strength": 0.35},
+	"rock_brown": {"detail": 0.75, "normal_strength": 0.35},
+}
+
 ## Who lives here: the flyers that keep the eggs warm, the spiders in the litter of the nests and a few of stone.
 const FAUNA := {"wisp": 0.24, "spider": 1.5, "golem": 0.07}
 
@@ -102,6 +112,8 @@ static func register(api: ModApi) -> void:
 	_records(api)
 	_moods(api)
 	_surroundings(api)
+	# Before the sky: it hands the rock of the pieces to its own shader, with what the planet has given it.
+	PlanetLook.register(api, ID, GROUND, STONES)
 	RoostSky.register(api, ID)
 	TreeDress.register(api, ID, TREES)
 	Clutches.register(api, ID)
