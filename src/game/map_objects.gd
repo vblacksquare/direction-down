@@ -176,7 +176,8 @@ func _make_solid(object: Dictionary) -> void:
 ## An obstacle's box on the height map, where its body is.
 func _stand_on_ground(object: Dictionary, def: MapObjectDef) -> void:
 	var size := def.body_size * def.scale
-	world.level.put_box("object:%d" % object.id, object.pos + Vector3(0.0, size.y * 0.5, 0.0), size)
+	world.level.put_box("object:%d" % object.id, object.pos + Vector3(0.0, size.y * 0.5, 0.0), size,
+		_turn(object.pos, def))
 
 
 func _off_ground(object: Dictionary) -> void:
@@ -314,7 +315,7 @@ func add(kind: String, pos: Vector3) -> int:
 func _make_room(object: Dictionary, def: MapObjectDef) -> void:
 	var size := def.body_size * def.scale
 	if size != Vector3.ZERO and world.solids:
-		world.solids.make_room(object.pos + Vector3(0.0, size.y * 0.5, 0.0), size, 0.0, true, true)
+		world.solids.make_room(object.pos + Vector3(0.0, size.y * 0.5, 0.0), size, _turn(object.pos, def), true, true)
 
 
 ## Server: takes an object off the map.
@@ -909,15 +910,21 @@ func _take_in(e: Array, visuals: bool) -> void:
 ## (MapObjectDef.upright) is everywhere.
 func _seat(pos: Vector3, def: MapObjectDef) -> Transform3D:
 	var layout := world.level.layout if world.level else null
+	var turned := Basis(Vector3.UP, _turn(pos, def))
 	if layout == null or absf(pos.y - layout.terrain_at(pos.x, pos.z)) > 0.3:
-		return Transform3D(Basis(), pos)
+		return Transform3D(turned, pos)
 	if def and def.upright:
-		return Transform3D(Basis(), Vector3(pos.x, layout.terrain_at(pos.x, pos.z) - SUNK, pos.z))
+		return Transform3D(turned, Vector3(pos.x, layout.terrain_at(pos.x, pos.z) - SUNK, pos.z))
 	var d := 0.6
 	var up := Vector3(layout.terrain_at(pos.x - d, pos.z) - layout.terrain_at(pos.x + d, pos.z), 2.0 * d,
 			layout.terrain_at(pos.x, pos.z - d) - layout.terrain_at(pos.x, pos.z + d)).normalized()
-	var basis := Basis(Quaternion(Vector3.UP, up))
+	var basis := Basis(Quaternion(Vector3.UP, up)) * turned
 	return Transform3D(basis, Vector3(pos.x, layout.terrain_at(pos.x, pos.z) - SUNK, pos.z))
+
+
+## How far an object standing at `pos` is turned about its middle, radians (MapObjectDef.turn).
+func _turn(pos: Vector3, def: MapObjectDef) -> float:
+	return float(def.turn.call(world.level, pos)) if def and def.turn.is_valid() and world.level else 0.0
 
 
 ## Client: a try that did not spend the object, or a change of its state.

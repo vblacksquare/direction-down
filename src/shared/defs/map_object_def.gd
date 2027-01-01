@@ -92,6 +92,9 @@ var remove_on_use := false
 var body_size := Vector3(1.2, 0.7, 0.8)
 ## A structure: it stands straight whatever the slope, and is put on level ground with room for its whole body.
 var upright := false
+## func(level: Level, position: Vector3) -> float: how far it is turned about its middle, radians (0: its front to +z).
+## Asked on the server and on every client, which must come to the same.
+var turn: Callable
 ## How far from its middle (metres) a player can use it; 0: MapObjects.RANGE, or more round a body wider than that.
 var reach := 0.0
 # --- Looks and sound (clients) ----------------------------------------------
@@ -190,6 +193,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	update = d.get("update", Callable())
 	obstacle = bool(d.get("obstacle", false))
 	upright = bool(d.get("upright", false))
+	turn = d.get("turn", Callable())
 	reach = float(d.get("reach", 0.0))
 	mark = str(d.get("mark", "dot"))
 	ping = str(d.get("ping", ""))

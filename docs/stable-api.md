@@ -89,6 +89,7 @@ What `api.after` returns.
 | `var flight` | Server: ShipFlight, the time aboard the ship between two planets (since 1.19) |
 | `func in_flight() -> bool` | Whether the players are aboard the ship between two planets (since 1.19) |
 | `var stages: Stages` | Server: Stages |
+| `var journey: Journey` | Server: Journey, the way from planet to planet (since API 1.37) |
 | `func level_info() -> Dictionary` | Since 1.21: the level being played, on both sides: `{"planet", "stage", "cleared", "seed", "time", "mode", ...}`, `time` being the second of the run at which it began |
 | `var hud: Hud` | Client: the HUD, or null |
 | `func set_dial(id: String, value: float, source: String = "mod") -> bool` | Server: turns a dial (Dials) for one source until the run ends; 1 takes it back |
@@ -598,6 +599,16 @@ Static.
 | Member | |
 | --- | --- |
 | `var info: Dictionary` | The level being played: `seed`, `stage`, `planet`, `data`, `mode`, `options` |
+
+### Journey
+
+`world.journey`, since API 1.37.
+
+| Member | |
+| --- | --- |
+| `func can_cross() -> bool` | Whether the party is still on the planet and may leave it by a way of its own |
+| `func cross(planet: String) -> bool` | Takes everybody to `planet` as the next stage at once, without the ship: the planet left does not burn and does not count as cleared |
+| `func expect(planet: String) -> void` | Begins to work out the planet of a `cross` that is soon to come, which then takes less time |
 
 ### Combat
 

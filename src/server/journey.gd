@@ -9,7 +9,8 @@ extends RefCounted
 ##
 ## A planet with PlanetDef.journey_end is where a drawn journey is over: it follows the ROUND planets of the first round,
 ## always, and nothing is flown to from it. With several, the run's seed draws one. Without any, round follows round
-## without end.
+## without end. One that is also PlanetDef.journey_hidden does not follow by itself: the rounds go on as without it, and
+## the party gets there only by another way than the ship (cross).
 ##
 ## Between two planets the players are aboard the ship (ShipFlight).
 ##
@@ -64,11 +65,12 @@ static func _mod_route() -> Array[String]:
 	return out
 
 
-## The planets a drawn journey may end on (PlanetDef.journey_end), by id: the same order on every side.
+## The planets the ship ends a drawn journey on (PlanetDef.journey_end, but for the hidden ones), by id: the same order
+## on every side.
 static func ends() -> Array[String]:
 	var out: Array[String] = []
 	for def: PlanetDef in Content.planets.values():
-		if def.journey_end:
+		if def.journey_end and not def.journey_hidden:
 			out.append(def.id)
 	out.sort()
 	return out
@@ -100,9 +102,11 @@ static func drawn(mode: GameModeDef = null) -> bool:
 
 ## Where stage `stage` (0: the first of a run) stands for the players: x the round, y the stage within it, both from 0.
 ## After the last planet of a round they are on the first stage again; the difficulty goes on by `stage` itself. A fixed
-## route has no rounds, and neither has a journey with an end.
-static func place_of(stage: int, mode: GameModeDef = null) -> Vector2i:
-	if not drawn(mode) or not ends().is_empty():
+## route has no rounds, and neither has a journey with an end. `planet`: the one stood on, if it is known: the end belongs
+## to no round, wherever it was come to from.
+static func place_of(stage: int, mode: GameModeDef = null, planet: String = "") -> Vector2i:
+	var def: PlanetDef = Content.planets.get(planet)
+	if not drawn(mode) or not ends().is_empty() or (def and def.journey_end):
 		return Vector2i(0, stage)
 	var size := mini(ROUND, route().size())
 	return Vector2i(stage / size, stage % size)
@@ -222,6 +226,33 @@ func go_on() -> void:
 	GoldExchange.depart(world, int(world.flight.wanted.get("stage", stage)))
 	if not flies:
 		world.change_level(world.flight.wanted)
+
+
+## Off this planet by another way than the ship (a door, a rift): everybody at once, wherever they stand, to `planet` as
+## the next stage, with no flight between. The planet left behind is not burned and does not count as cleared. False if
+## nobody can go now: the ship has them already, or the run is over.
+func cross(planet: String) -> bool:
+	if not can_cross() or not Content.planets.has(planet):
+		return false
+	_flying = true
+	var stage := int(world.stages.info.stage) + 1
+	print("[server] the party crosses over to %s: stage %d, %d cleared" % [planet, stage + 1, cleared])
+	# What is left in the purses becomes experience, as aboard.
+	GoldExchange.depart(world, stage)
+	world.change_level({"stage": stage, "planet": planet})
+	return true
+
+
+## Begins to work out `planet` for a cross() that is soon to come, which then takes that much less time.
+func expect(planet: String) -> void:
+	# Nobody is kept waiting where nobody has a level on a screen.
+	if not world.ready_peers.is_empty():
+		LevelPrep.expect({"planet": planet, "seed": hash([int(world.stages.info.seed), int(world.stages.info.stage) + 1])})
+
+
+## Whether the party is still on the planet and may leave it by a way of its own.
+func can_cross() -> bool:
+	return not (_flying or world.run_over or world.flight.on() or world.evacuation.stage in ["burning", "over"])
 
 
 ## Everybody has built the next planet.

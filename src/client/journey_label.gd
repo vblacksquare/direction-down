@@ -28,7 +28,7 @@ static func text_of(info: Dictionary) -> String:
 		return ""
 	var stage := int(info.get("stage", 0))
 	var cleared := int(info.get("cleared", 0))
-	var place := Journey.place_of(stage)
+	var place := Journey.place_of(stage, null, str(info.get("planet", "")))
 	var words := Describe.t("HUD_STAGE") % (place.y + 1) if cleared <= 0 \
 		else Describe.t("HUD_STAGE_CLEARED") % [place.y + 1, cleared]
 	return words if place.x == 0 else "%s · %s" % [Describe.t("RUN_ROUND") % (place.x + 1), words]

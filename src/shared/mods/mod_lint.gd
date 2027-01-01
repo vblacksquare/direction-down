@@ -14,7 +14,7 @@ const HANDLERS := {
 	"hints": {"text": 2, "when": 3, "done": 3},
 	"moods": {"steer": 1},
 	"map_objects": {"placement": 2, "on_use": 3, "can_use": 3, "hint": 3, "report": 4, "choices": 3, "choose": 4,
-		"look": 1, "update": 2},
+		"look": 1, "update": 2, "turn": 2},
 	"vfx": {"play": 2},
 }
 const FILE_TYPES := ["glb", "gltf", "png", "jpg", "jpeg", "webp", "svg", "ogg", "wav", "mp3"]
