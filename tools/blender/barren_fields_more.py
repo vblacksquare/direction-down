@@ -383,7 +383,7 @@ def great_tree(p, seed):
 
     # The foot: one thick ridged stem, with old strands wound round it that come out of the ground.
     tk.tube(m, [(0.0, -0.5, 0.0), (0.05, 1.4, 0.0), (0.15, 3.2, 0.05), (0.05, 4.9, 0.0)], [2.2, 1.62, 1.35, 0.9],
-            seed, 14, tk.BARK, 0.3, twist=0.12, shade=0.8, cap0=None, cap1="point", step=1.0)
+            seed, 14, tk.BARK, 0.3, twist=0.12, shade=0.8, cap0=None, cap1="point", step=1.0, fill=True)
     for k in range(6):  # roots
         a = 2 * math.pi * k / 6 + rng.uniform(-0.3, 0.3)
         turn = (-1) ** k * 0.08

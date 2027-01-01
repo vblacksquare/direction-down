@@ -1,7 +1,8 @@
 extends Node
 ## The pieces that are solid as they were before their trees were remade (<model>.solid.res): the wood that is drawn
-## has to agree with that solid where a hero meets it. No wall is seen far behind where it stops the hero, no wood
-## stands far in front of it, and no chest or other object of the map lies in wood that is only drawn.
+## has to agree with that solid at every height, as it is climbed, flown by, shot at and seen past. No wall is seen far
+## behind where it stops the hero, no wood stands far in front of it, and no chest or other object of the map lies in
+## wood that is only drawn.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/tree_solid.gd
@@ -9,9 +10,9 @@ extends Node
 const TIME_LIMIT := 900.0
 ## How many pieces have a solid of their own. A piece whose model is made solid again comes off this number.
 const OWN := 80
-## The heights over a piece's ground a hero meets, and how far apart the samples of a surface are, metres.
+## From how high over a piece's ground its surfaces are compared (below it the ground hides them), and how far apart
+## the samples of a surface are, metres.
 const LOW := 0.5
-const HIGH := 1.8
 const STEP := 0.3
 ## A hero cannot tell a smaller difference than this between what is seen and what stops them.
 const APART := 0.75
@@ -142,7 +143,7 @@ func _inside(faces: PackedVector3Array, cells: Dictionary, p: Vector3) -> bool:
 	return winding > 0
 
 
-## Samples of the faces at a hero's heights, one to a cube of STEP metres.
+## Samples of the faces from LOW up, one to a cube of STEP metres.
 func _samples(piece: LevelPieceDef, faces: PackedVector3Array) -> Array[Vector3]:
 	var seen := {}
 	var out: Array[Vector3] = []
@@ -155,7 +156,7 @@ func _samples(piece: LevelPieceDef, faces: PackedVector3Array) -> Array[Vector3]
 			for j in n + 1 - i:
 				var p := a + (b - a) * (float(i) / n) + (c - a) * (float(j) / n)
 				var over := p.y - _ground(piece, p.x, p.z)
-				if over < LOW or over > HIGH:
+				if over < LOW:
 					continue
 				var key := Vector3i((p / STEP).round())
 				if not seen.has(key):

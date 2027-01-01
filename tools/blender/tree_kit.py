@@ -295,6 +295,267 @@ def held(centre, q):
 
 
 # ---------------------------------------------------------------------------------------------------------
+# The drawn wood against the old solid, at every height
+# ---------------------------------------------------------------------------------------------------------
+
+# The limbs are held to the old solid as they are built only where a hero walks. What is climbed, flown by, shot at and
+# seen past reaches to the top, so a finished piece is gone over once more (level_blocks.main): wood far from the solid
+# is cut away, the solid the new wood does not cover is drawn in bark of its own, and the leaves follow the wood.
+STRAY = 0.55  # wood this far outside the solid is drawn in
+GONE = 0.3  # a limb with more of itself than this out there is not drawn at all
+BARE = 0.35  # solid this far from anything drawn is bare
+WHOLE = 0.15  # a limb of the solid with more of itself than this bare is drawn whole, or it shows as loose bits
+LIMB = 45.0  # a part of the solid with less face than this, square metres, is a limb; a stem is only patched
+PIECE = 0.7  # the solid is drawn in triangles no longer than this
+ADRIFT = 0.8  # a pad of leaves this far from all wood is brought to it
+DARK = "bone"  # the dark of a mouth, a cleft or a knot hole (mire_trees.py)
+LOOSE = 0.45  # a dark patch this far from all wood is left out
+
+
+def has_old(pid):
+    return os.path.isfile(os.path.join(SOLIDS, pid + ".npz"))
+
+
+class _Join:
+    def __init__(self):
+        self.up = {}
+
+    def root(self, a):
+        while self.up.setdefault(a, a) != a:
+            self.up[a] = self.up[self.up[a]]
+            a = self.up[a]
+        return a
+
+    def join(self, a, b):
+        self.up[self.root(a)] = self.root(b)
+
+
+def _at(p):
+    return (round(p[0], 3), round(p[1], 3), round(p[2], 3))
+
+
+def _tree_of(points, faces):
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    return BVHTree.FromPolygons([Vector(p) for p in points], faces) if faces else None
+
+
+def _draw_in(m, solid):
+    """`m` without the limbs that stand out of the solid, and with the rest of its wood kept near it. The dark of a
+    hollow goes with the wood it lies in."""
+    wood = [i for i, mat in enumerate(m.mat) if mat in WOOD or mat == DARK]
+    join = _Join()
+    for i in wood:
+        a, b, c = (_at(m.v[v]) for v in m.f[i])
+        join.join(a, b)
+        join.join(b, c)
+    out = {}
+    for i in wood:
+        for v in m.f[i]:
+            key = _at(m.v[v])
+            if key not in out:
+                p = _v(m.v[v])
+                far = float(np.linalg.norm(p - solid.nearest(p)))
+                out[key] = far if far > STRAY and p[1] > solid.ground(p) and not solid.inside(p) else 0.0
+    parts = {}
+    for key in out:
+        parts.setdefault(join.root(key), []).append(key)
+    gone = {root for root, keys in parts.items() if sum(out[k] > 0.0 for k in keys) > GONE * len(keys)}
+    drop = {i for i in wood if join.root(_at(m.v[m.f[i][0]])) in gone}
+    for v in {v for i in wood if i not in drop for v in m.f[i]}:
+        p = _v(m.v[v])
+        if out.get(_at(p), 0.0) > 0.0:
+            near = solid.nearest(p)
+            m.v[v] = tuple(float(x) for x in near + _unit(p - near) * 0.12)
+            m.nrm.pop(v, None)
+    if not drop:
+        return m
+    kept = type(m)()
+    moved = {}
+    for i in range(len(m.f)):
+        if i not in drop:
+            kept.take(m, i, moved)
+    return kept
+
+
+def _drop_loose(m):
+    """`m` without the dark patches that no longer lie on any wood, or they hang in the air as black shapes."""
+    from mathutils import Vector
+    wood = [m.f[i] for i, mat in enumerate(m.mat) if mat in WOOD]
+    dark = [i for i, mat in enumerate(m.mat) if mat == DARK]
+    if not wood or not dark:
+        return m
+    tree = _tree_of(m.v, [tuple(f) for f in wood])
+    join = _Join()
+    for i in dark:
+        a, b, c = (_at(m.v[v]) for v in m.f[i])
+        join.join(a, b)
+        join.join(b, c)
+    parts = {}
+    for i in dark:
+        parts.setdefault(join.root(_at(m.v[m.f[i][0]])), []).append(i)
+    drop = set()
+    for faces in parts.values():
+        away = [tree.find_nearest(Vector(m.v[v]))[3] for i in faces for v in m.f[i]]
+        if float(np.median(away)) > LOOSE:
+            drop.update(faces)
+    if not drop:
+        return m
+    kept = type(m)()
+    moved = {}
+    for i in range(len(m.f)):
+        if i not in drop:
+            kept.take(m, i, moved)
+    return kept
+
+
+def _pieces_of(a, b, c):
+    long = max(np.linalg.norm(b - a), np.linalg.norm(c - b), np.linalg.norm(a - c))
+    n = max(int(math.ceil(long / PIECE)), 1)
+    grid = [[a + (b - a) * (i / n) + (c - a) * (j / n) for j in range(n + 1 - i)] for i in range(n + 1)]
+    for i in range(n):
+        for j in range(n - i):
+            yield grid[i][j], grid[i + 1][j], grid[i][j + 1]
+            if j < n - i - 1:
+                yield grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]
+
+
+def _bare(solid, faces, meshes):
+    """The triangles of the old solid to draw: every part of it (a limb, a root) that the new wood leaves bare."""
+    points, drawn = [], []
+    for m in meshes:
+        base = len(points)
+        points.extend(m.v)
+        drawn.extend(tuple(base + v for v in m.f[i]) for i, mat in enumerate(m.mat) if mat != LEAF)
+    tree = _tree_of(points, drawn)
+    new = _Solid.__new__(_Solid)  # the drawn wood, asked the same questions as the old solid
+    new.tree, new.vector, new.rays = tree, solid.vector, solid.rays
+    join = _Join()
+    for a, b, c in faces:
+        join.join(_at(a), _at(b))
+        join.join(_at(b), _at(c))
+    parts = {}
+    for a, b, c in faces:
+        part = parts.setdefault(join.root(_at(a)), [])
+        for x, y, z in _pieces_of(a, b, c):
+            normal = np.cross(y - x, z - x)
+            if float(np.linalg.norm(normal)) < 1e-6:
+                continue
+            middle = (x + y + z) / 3
+            if middle[1] < solid.ground(middle) + 0.2:
+                continue
+            # A face within other wood of the solid is never seen, unless the drawn wood there is thinner.
+            if solid.inside(middle + _unit(normal) * 0.06) and (tree is None or new.inside(middle)):
+                continue
+            samples = (middle, (x + middle) / 2, (y + middle) / 2, (z + middle) / 2)
+            bare = tree is None or any(tree.find_nearest(solid.vector(p))[3] > BARE for p in samples)
+            part.append((x, y, z, bare))
+    out = []
+    for part in parts.values():
+        face = sum(float(np.linalg.norm(np.cross(y - x, z - x))) * 0.5 for x, y, z, _ in part)
+        whole = face < LIMB and sum(bare for *_, bare in part) > WHOLE * len(part)
+        out.extend((x, y, z) for x, y, z, bare in part if bare or whole)
+    return out
+
+
+def _skin(m, solid, tris, mat):
+    """Draws `tris` of the old solid in bark: rounded off, ridged, with UVs laid on from the side each looks to."""
+    at, points, normals, faces = {}, [], [], []
+    for a, b, c in tris:
+        normal = _unit(np.cross(b - a, c - a))
+        face = []
+        for p in (a, b, c):
+            key = _at(p)
+            if key not in at:
+                at[key] = len(points)
+                points.append(p)
+                normals.append(np.zeros(3))
+            face.append(at[key])
+            normals[at[key]] = normals[at[key]] + normal
+        faces.append((face, normal))
+    ids = []
+    for p, n in zip(points, normals):
+        n = _unit(n)
+        ridge = math.sin(p[0] * 7.3 + p[2] * 5.9 + math.sin(p[1] * 1.7) * 1.3)
+        q = p + n * (0.04 + 0.05 * ridge)
+        tone = 0.5 + 0.35 * math.sin(p[0] * 2.1 + p[1] * 1.3) * math.sin(p[2] * 1.9 - p[1] * 0.7)
+        ids.append(_wood_col(m, q, 0.72 + 0.2 * ridge, tone, lambda x, z: solid.ground((x, 0.0, z))))
+    for face, normal in faces:
+        uvs = []
+        for i in face:
+            x, y, z = points[i]
+            if abs(normal[1]) > 0.75:
+                uvs.append((x / TILE[0], z / TILE[1]))
+            else:
+                uvs.append(((z if abs(normal[0]) > abs(normal[2]) else x) / TILE[0], y / TILE[1]))
+        _tri(m, [ids[i] for i in face], uvs, mat)
+
+
+def _bring_leaves(meshes):
+    """Moves the pads of leaves that hang in the air to the nearest wood that is still drawn."""
+    points, wood = [], []
+    for m in meshes:
+        base = len(points)
+        points.extend(m.v)
+        wood.extend(tuple(base + v for v in m.f[i]) for i, mat in enumerate(m.mat) if mat in WOOD)
+    tree = _tree_of(points, wood)
+    if tree is None:
+        return
+    from mathutils import Vector
+    for m in meshes:
+        join = _Join()
+        for i, mat in enumerate(m.mat):
+            if mat == LEAF:
+                a, b, c = m.f[i]
+                join.join(a, b)
+                join.join(b, c)
+        cards = {}
+        for v in list(join.up):
+            cards.setdefault(join.root(v), []).append(v)
+        # Cards close to one another are one pad, and move as one.
+        pads, cells = _Join(), {}
+        for root, verts in cards.items():
+            centre = np.mean([m.v[v] for v in verts], axis=0)
+            cell = tuple(int(math.floor(c / 0.9)) for c in centre)
+            pads.root(root)
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for dz in (-1, 0, 1):
+                        for other, there in cells.get((cell[0] + dx, cell[1] + dy, cell[2] + dz), []):
+                            if float(np.linalg.norm(there - centre)) < 0.9:
+                                pads.join(root, other)
+            cells.setdefault(cell, []).append((root, centre))
+        grown = {}
+        for root, verts in cards.items():
+            grown.setdefault(pads.root(root), []).extend(verts)
+        for verts in grown.values():
+            best = None
+            for v in verts:
+                hit = tree.find_nearest(Vector(m.v[v]))
+                if best is None or hit[3] < best[0]:
+                    best = (hit[3], _v(hit[0]) - _v(m.v[v]))
+            if best[0] > ADRIFT:
+                for v in verts:
+                    m.v[v] = tuple(float(x) for x in _v(m.v[v]) + best[1])
+
+
+def conform(pid, solid_mesh, aerial_mesh):
+    """The two meshes of a finished piece's props, made to agree with its old solid at every height: (solid, aerial).
+    A piece with no old solid is left as it is."""
+    if not has_old(pid):
+        return solid_mesh, aerial_mesh
+    old = _Solid(os.path.join(SOLIDS, pid + ".npz"))
+    data = np.load(os.path.join(SOLIDS, pid + ".npz"))
+    faces = data["faces"].reshape(-1, 3, 3)[:, ::-1].astype(float)
+    meshes = [_drop_loose(_draw_in(solid_mesh, old)), _drop_loose(_draw_in(aerial_mesh, old))]
+    mats = [mat for m in meshes for mat in m.mat if mat in (BARK, DEAD)]
+    mat = DEAD if mats.count(DEAD) > mats.count(BARK) else BARK
+    _skin(meshes[1], old, _bare(old, faces, meshes), mat)
+    _bring_leaves(meshes)
+    return meshes[0], meshes[1]
+
+
+# ---------------------------------------------------------------------------------------------------------
 # Wood
 # ---------------------------------------------------------------------------------------------------------
 

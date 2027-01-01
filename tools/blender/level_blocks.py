@@ -2966,6 +2966,7 @@ def main():
         if has_glb:
             _clear_scene()
             objects = []
+            props.solid, props.aerial = tree_kit.conform(spec["id"], props.solid, props.aerial)
             if not (props.solid.empty() and props.aerial.empty()):
                 objects.append(mesh_object(spec["id"] + "_props", merged(props.solid, props.aerial), materials))
             decor, near = split_near(props.decor)
@@ -2977,6 +2978,8 @@ def main():
             export_objects(path, objects)
             if verify:
                 over, gap, reed = verify_roundtrip(spec["id"], spec["size"], h, props, path)
+                if tree_kit.has_old(spec["id"]):
+                    over = -1e9  # its model is only drawn: the old solid, which may leave the boxes, is what is solid
                 worst = [max(worst[0], over), max(worst[1], gap), max(worst[2], reed)]
                 line += "  tris %d+%d/%d, top %.0f m, overshoot %.3f, gap %.3f" % (
                     props.solid.tris(), props.aerial.tris(), props.decor.tris(), tall, over, gap)
