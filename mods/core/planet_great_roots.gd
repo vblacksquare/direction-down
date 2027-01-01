@@ -4,6 +4,7 @@ extends RefCounted
 ## light roots_view.gd, the hollow and its knots roots_heart.gd. Pieces, textures, scatter and far scenery are in
 ## level/great_roots (tools/blender/root_blocks.py).
 
+const PlanetLook := preload("planet_look.gd")
 const RootsPlan := preload("roots_plan.gd")
 const RootsView := preload("roots_view.gd")
 const RootsHeart := preload("roots_heart.gd")
@@ -68,6 +69,14 @@ const AIR := {
 	"paving_reach": 0.5,
 }
 
+## The drawn floor of the forest and the ancients' courses under their moss (tools/textures/great_roots.py).
+const GROUND := {"detail": 0.8, "colourful": 0.4}
+const STONES := {
+	"native_stone": {"tint": Color(1.08, 1.09, 1.08), "detail": 0.85, "normal_strength": 0.5, "colourful": 1.0},
+	"rock": {"detail": 0.8, "normal_strength": 0.3, "colourful": 1.0},
+	"rock_brown": {"detail": 0.8, "normal_strength": 0.3, "colourful": 1.0},
+}
+
 ## Who lives among the roots: mostly the spiders that run up their sides; the rest come as the run grows harder.
 const FAUNA := {"spider": 1.0, "wisp": 0.18, "golem": 0.1}
 ## What is heard and what moves: a closed damp forest, none of the first planet's open meadow.
@@ -84,6 +93,7 @@ static func register(api: ModApi) -> void:
 		"generator": RootsPlan.generate, "generator_threaded": true, "picture": "pictures/great_roots.webp",
 		"fauna": FAUNA, "ambience": AMBIENCE, "ambient_life": LIFE,
 		"weather": {"clear": 4.0, "rain": 3.0, "storm": 0.5}})
+	PlanetLook.register(api, ID, GROUND, STONES)
 	RootsView.register(api, ID)
 	RootsHeart.register(api, ID)
 	_surroundings(api)

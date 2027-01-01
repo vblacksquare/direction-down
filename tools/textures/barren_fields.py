@@ -12,7 +12,8 @@ import os
 import numpy as np
 from PIL import Image
 
-SIZE = 1024
+from kit import SIZE, soft
+
 SOURCE = "tools/textures/barren_fields"
 TEXTURES = "mods/core/level/barren_fields/textures"
 THINGS = "mods/core/level/barren_fields/things"
@@ -23,17 +24,6 @@ SETS = {
     "ancient": [TEXTURES + "/hull", (0.112, 0.105, 0.093), 2.1, 8.0, ()],
     "planks": [THINGS + "/wood", (0.24, 0.213, 0.185), 2.0, 6.0, ()],
 }
-
-
-def soft(a, radius, axes=(0, 1)):
-    """A gaussian blur that wraps round the edges, so that the tile stays one."""
-    f = np.fft.fftfreq(SIZE)
-    k = np.ones((SIZE, SIZE))
-    if 0 in axes:
-        k = k * np.exp(-2.0 * (np.pi * radius * f[:, None]) ** 2)
-    if 1 in axes:
-        k = k * np.exp(-2.0 * (np.pi * radius * f[None, :]) ** 2)
-    return np.real(np.fft.ifft2(np.fft.fft2(a) * k))
 
 
 def heal(drawn, row, reach=150):

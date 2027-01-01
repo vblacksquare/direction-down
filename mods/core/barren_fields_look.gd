@@ -5,6 +5,7 @@ extends RefCounted
 ## wind, and shows its courses; the mill's rough stone, every block of which takes another piece of the drawing; and the
 ## dry grass lying under the wheat, whose blades can be seen.
 
+const PlanetLook := preload("planet_look.gd")
 const ThingShader := preload("barren_fields_thing.gdshader")
 const MATERIAL := "bf_thing"
 const WOOD := "res://mods/core/level/barren_fields/things/wood_"
@@ -32,26 +33,14 @@ static func material() -> ShaderMaterial:
 static func register(api: ModApi, planet: String) -> void:
 	RelicMaterials.add(BOULDER, ["rock", STONE, 0.0, STONE_MOSS, 0.0, STONE_DRAWN])
 	RelicMaterials.add(FIELDSTONE, ["rock", STONE, 0.0, STONE_MOSS, 0.0, STONE_DRAWN])
+	var rough := {"normal_strength": ROUGH_RELIEF, "colourful": 1.0}
+	PlanetLook.register(api, planet, {"detail": EARTH_DRAWN, "colourful": 1.0}, {
+		"native_stone": {"tint": STONE, "detail": STONE_DRAWN, "normal_strength": STONE_RELIEF, "colourful": 1.0, "moss": STONE_MOSS},
+		FIELDSTONE: rough.merged({"shuffle": 1.0}), BOULDER: rough})
 	api.on("level.dressed", func(ctx: Dictionary) -> void:
 		if PlanetDef.current == null or PlanetDef.current.id != planet:
 			return
 		var level: Level = ctx.level
-		if ctx.materials.terrain is ShaderMaterial:
-			(ctx.materials.terrain as ShaderMaterial).set_shader_parameter("detail", EARTH_DRAWN)
-			(ctx.materials.terrain as ShaderMaterial).set_shader_parameter("colourful", 1.0)
-		var stone := RelicMaterials.of("native_stone")
-		if stone:
-			stone.set_shader_parameter("tint", STONE)
-			stone.set_shader_parameter("detail", STONE_DRAWN)
-			stone.set_shader_parameter("normal_strength", STONE_RELIEF)
-			stone.set_shader_parameter("colourful", 1.0)
-			stone.set_shader_parameter("moss", STONE_MOSS)
-		for name: String in [FIELDSTONE, BOULDER]:
-			var rough := RelicMaterials.of(name)
-			if rough:
-				rough.set_shader_parameter("normal_strength", ROUGH_RELIEF)
-				rough.set_shader_parameter("colourful", 1.0)
-				rough.set_shader_parameter("shuffle", 1.0 if name == FIELDSTONE else 0.0)
 		var done := {}
 		for node: Node in level.find_children("*", "GeometryInstance3D", true, false):
 			var mesh: Mesh = null
