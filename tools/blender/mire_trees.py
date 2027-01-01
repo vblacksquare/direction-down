@@ -285,7 +285,8 @@ def shell(m, axis, radius_of, levels, sides, seed, top, ground=dry_ground, slit=
         far = radius_of(min(y, levels[-1])) * scale
         if boxed and face_of and y <= boxed[0]:
             far = max(far, boxed[1] * least)
-        return np.array([x, y, z]) + _out(turn) * far
+        q = np.array([x, y, z]) + _out(turn) * far
+        return tk.held((x, y, z), q) if face_of else q
 
     def dark(q):
         # The inside of the wall: the same wood, never lit.
@@ -475,7 +476,7 @@ def web_root(m, pts, radii, seed, ground, foot, reach, sides=7, width=1.02, ribs
                 low = min(base * flare, low)
                 waist = min(waist, low * 1.1)
             for y, k, shade in ((q[1], width * r, 0.62), ((q[1] + bottom) / 2, waist, 0.38), (bottom, low, 0.28)):
-                at = np.array([mid[0], y, mid[2]]) + across * sign * k
+                at = tk.held((mid[0], y, mid[2]), np.array([mid[0], y, mid[2]]) + across * sign * k)
                 near = float(np.clip(1.0 - (y - ground(at[0], at[2])) / 1.7, 0.0, 1.0))
                 idx = m.vert(at, (shade, near, tone))
                 m.raw.add(idx)

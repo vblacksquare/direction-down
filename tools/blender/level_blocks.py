@@ -42,6 +42,9 @@ from collections import deque
 import bpy
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tree_kit
+
 BLOCK = 10.0
 SAMPLE_STEP = 1.0
 MAX_FACE_GRADIENT = math.tan(math.radians(35.0))  # rise over run of the steepest allowed face
@@ -2144,7 +2147,9 @@ def build_piece(spec):
     pid = spec["id"]
     props = Props(zlib.crc32(pid.encode()) % 100000)
     props.half = (spec["size"][0] * 5.0, spec["size"][1] * 5.0)
+    tree_kit.keep(pid)
     h = np.array(spec["build"](f, props), dtype=float)
+    tree_kit.keep(None)
     apply_pads(f, h, props)
     h[f.border] = 0.0
     h = np.round(h, 3) + 0.0  # + 0.0 turns -0.0 into 0.0

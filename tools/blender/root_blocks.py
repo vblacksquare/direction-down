@@ -291,9 +291,10 @@ def burl_ball(p, x, y, z, r, seed, solid=True):
 # The great pieces (2x2)
 # ---------------------------------------------------------------------------------------------------------
 
-def hollow_wall(m, angles, foot, rims, outer, inner, seed, mat=tk.BARK, open_left=False, open_right=False):
+def hollow_wall(m, angles, foot, rims, outer, inner, seed, mat=tk.BARK, open_left=False, open_right=False, torn=1.0):
     """A run of the wall of a hollow stem, between `angles` (rising): from height `foot` to `rims` (one height an
-    angle). `outer(a, y)` and `inner(a, y)` give the radius. Its jambs are closed where a way in is beside it."""
+    angle). `outer(a, y)` and `inner(a, y)` give the radius. Its jambs are closed where a way in is beside it.
+    `torn`: how much taller than a stump's the ragged ends of its rim stand."""
     rng = np.random.RandomState(seed)
     heights = [[foot + (top - foot) * t for t in (0.0, 0.1, 0.3, 0.55, 0.8, 1.0)] for top in rims]
 
@@ -341,7 +342,8 @@ def hollow_wall(m, angles, foot, rims, outer, inner, seed, mat=tk.BARK, open_lef
             m.uv[len(m.f)] = tuple(uvs[i] for i in tri)
             m.tri(*(ids[i] for i in tri), kind)
 
-    # The broken rim: a floor of pale wood with splinters that stand up from it.
+    # The broken rim: a floor of pale wood, and along its outer edge the torn ends of the wood - thin ragged shards,
+    # most of them short and a few long. They keep to the edge, so that what stands on the rim is not walled in.
     for i in range(len(angles) - 1):
         a0, a1 = angles[i], angles[i + 1]
         y0, y1 = rims[i], rims[i + 1]
@@ -349,15 +351,27 @@ def hollow_wall(m, angles, foot, rims, outer, inner, seed, mat=tk.BARK, open_lef
         i0, i1 = point(a0, inner(a0, y0), y0), point(a1, inner(a1, y1), y1)
         plank([tuple(o0), tuple(o1)], [tuple(i0), tuple(i1)], [(0.0, 0.0), (0.4, 0.0), (0.4, 0.2), (0.0, 0.2)], tk.END,
               (0.0, 1.0, 0.0), 0.85)
-        mid = (o0 + o1 + i0 + i1) / 4
-        tall = rng.uniform(0.05, 1.0) ** 1.6 * 1.1 * (2.1 if rng.uniform() < 0.13 else 1.0)
-        tip = mid + np.array((0.0, tall, 0.0)) + (o0 - i0) * rng.uniform(-0.1, 0.25)
-        for a, b, kind, toward in ((o0, o1, mat, (math.cos((a0 + a1) / 2), 0.2, math.sin((a0 + a1) / 2))),
-                                   (i1, i0, tk.END, (-math.cos((a0 + a1) / 2), 0.2, -math.sin((a0 + a1) / 2))),
-                                   (o1, i1, mat, (-math.sin((a0 + a1) / 2), 0.2, math.cos((a0 + a1) / 2))),
-                                   (i0, o0, mat, (math.sin((a0 + a1) / 2), 0.2, -math.cos((a0 + a1) / 2)))):
-            plank([tuple(a), tuple(b)], [tuple(tip), tuple(tip)], [(0.0, 0.5), (0.5, 0.5), (0.25, 0.0), (0.25, 0.0)],
-                  kind, toward, 0.95)
+        cut = rng.uniform(0.35, 0.65)
+        for f0, f1 in ((0.0, cut), (cut, 1.0)):
+            b0, b1 = o0 + (o1 - o0) * f0, o0 + (o1 - o0) * f1
+            in0, in1 = i0 + (i1 - i0) * f0, i0 + (i1 - i0) * f1
+            c0, c1 = b0 + (in0 - b0) * 0.22, b1 + (in1 - b1) * 0.22
+            tall = 0.12 + rng.uniform() ** 2 * 0.75 + (rng.uniform(0.7, 1.5) if rng.uniform() < 0.14 else 0.0)
+            tall *= torn
+            lean = rng.uniform(0.15, 0.85)
+            up = np.array((0.0, tall, 0.0))
+            tip0 = b0 + (b1 - b0) * lean + up
+            tip1 = tip0 + (b1 - b0) * rng.uniform(0.04, 0.16) - np.array((0.0, tall * rng.uniform(0.03, 0.2), 0.0))
+            t2, t3 = tip0 + (c0 - b0) * 0.4, tip1 + (c1 - b1) * 0.4
+            mid = (a0 + (a1 - a0) * (f0 + f1) / 2)
+            out = (math.cos(mid), 0.1, math.sin(mid))
+            along_ = (-math.sin(mid), 0.2, math.cos(mid))
+            uv = [(0.0, 0.6), (0.4, 0.6), (0.3, 0.0), (0.2, 0.0)]
+            plank([tuple(b0), tuple(b1)], [tuple(tip0), tuple(tip1)], uv, mat, out, 0.95)
+            plank([tuple(c1), tuple(c0)], [tuple(t3), tuple(t2)], uv, tk.END, tuple(-v for v in out), 0.8)
+            plank([tuple(b1), tuple(c1)], [tuple(tip1), tuple(t3)], uv, mat, along_, 0.8)
+            plank([tuple(c0), tuple(b0)], [tuple(t2), tuple(tip0)], uv, mat, tuple(-v for v in along_), 0.8)
+            plank([tuple(tip0), tuple(tip1)], [tuple(t2), tuple(t3)], uv, tk.END, (0.0, 1.0, 0.0), 0.9)
     for open_, k, turn in ((open_left, 0, -1.0), (open_right, len(angles) - 1, 1.0)):
         if not open_:
             continue
@@ -382,7 +396,7 @@ def hollow_stump(seed, radius, height):
         # The broken rim: one line all round, so the wall is not a row of teeth.
         rim = height * rng.uniform(0.25, 1.0, n)
         rim = (np.roll(rim, 1) + 2 * rim + np.roll(rim, -1)) / 4
-        top_of = [(float(rim[k - 1]) + float(rim[k % n])) / 2 for k in range(n)]
+        top_of = [float(v) for v in rim]  # the old wall's heights: what stands on it (a chest) is not walled in
         phase = rng.uniform(0, 6.28)
 
         def outer(a, y):
@@ -414,10 +428,10 @@ def hollow_stump(seed, radius, height):
                        (radius * 1.08 * math.cos(a - 0.1), 1.0, radius * 1.08 * math.sin(a - 0.1)),
                        (radius * 1.02 * math.cos(a + 0.02), tall * 0.55, radius * 1.02 * math.sin(a + 0.02)),
                        (radius * 0.95 * math.cos(a + 0.12), tall * 0.95, radius * 0.95 * math.sin(a + 0.12)),
-                       (radius * 0.98 * math.cos(a + 0.16), tall + rng.uniform(1.0, 2.6),
+                       (radius * 0.98 * math.cos(a + 0.16), tall + rng.uniform(0.4, 1.2),
                         radius * 0.98 * math.sin(a + 0.16))]
-                tk.tube(p.solid, pts, [radius * 0.1, radius * 0.11, radius * 0.08, radius * 0.06, 0.04], seed + 90 + k, 7,
-                        tk.BARK, 0.2, twist=0.5)
+                tk.tube(p.solid, pts, [radius * 0.1, radius * 0.11, radius * 0.08, radius * 0.05, radius * 0.025],
+                        seed + 90 + k, 7, tk.BARK, 0.2, twist=0.5, cap1="broken")
         surface_roots(p, 0.0, 0.0, radius * 0.92, 9, 9.6 - radius, 0.75, seed + 1, climb=False)
         for k in range(14):
             a = rng.uniform(0, 6.28)
@@ -746,7 +760,8 @@ def great_trunk(seed, radius, height):
         def axis(y):
             return (lean[0] * (y / height) ** 2, lean[1] * (y / height) ** 2)
 
-        tk.braid(p.solid, seed, radius * 0.98, height * 0.5, 5, axis, 2.2, foot=1.6, sides=10, root_top=3.0)
+        tk.braid(p.solid, seed, radius * 0.98, height * 0.5, 5, axis, 2.2, foot=1.6, sides=16, root_top=3.0,
+                 core=0.85, swell=(1.38, 1.18, 0.92))
         tk.tube(p.solid, [at(0.42), at(0.62), at(0.8), at(1.0)],
                 [radius * 0.72, radius * 0.6, radius * 0.48, radius * 0.22], seed + 3, 12, tk.BARK, 0.24, 5,
                 twist=0.05, cap0=None)

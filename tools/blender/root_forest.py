@@ -278,8 +278,8 @@ def dead_tree(seed, height, radius, boughs, broken=False):
             return (lean[0] * t * t, lean[1] * t * t)
 
         box(p, 0, 0, radius * 1.9, radius * 1.9, -0.1, 4.0)
-        tk.braid(p.solid, seed, radius * 0.98, height * 0.5, 4, axis, 2.3, tk.DEAD, foot=1.6, sides=7,
-                 core=0.66)
+        tk.braid(p.solid, seed, radius * 0.98, height * 0.5, 4, axis, 2.3, tk.DEAD, foot=1.6, sides=10,
+                 core=0.8, swell=(1.45, 1.15, 0.92))
         tk.tube(p.solid, [at(0.42), at(0.6), at(0.8), at(1.0)],
                 [radius * 0.72, radius * 0.64, radius * 0.52, radius * (0.44 if broken else 0.3)], seed + 2, 11, tk.DEAD,
                 0.3, 4, twist=0.25, cap0=None, cap1="broken")
@@ -1159,10 +1159,12 @@ def giant_hollow(seed):
                 return outer(a, max(y, 7.0) if door else y, mid_h, top)
 
             def in_r(a, y, out_r=out_r):
-                return radius * (0.6 + 0.09 * min(max(y, 0.0) / 12.0, 1.0)) + 0.18 * math.sin(a * 13.0 + y * 0.6)
+                # Near the ground the wall is as thick as it is solid; higher up the hall widens no further.
+                swell = radius * (1.0 + 0.07 * math.sin(3 * a + 1.0))
+                return swell * (0.8 - 0.06 * min(max(y, 0.0) / 10.0, 1.0)) + 0.1 * math.sin(a * 13.0 + y * 0.6)
 
             hollow_wall(p.aerial if door else p.solid, angles, foot, rims, out_r, in_r, seed + 200 + k,
-                        tk.BARK, not door and (k - 1) % n in doors, not door and (k + 1) % n in doors)
+                        tk.BARK, not door and (k - 1) % n in doors, not door and (k + 1) % n in doors, torn=2.0)
             mid = step * (k + 0.5)
             out = radius * (1.0 + 0.07 * math.sin(3 * mid + 1.0))
             if not door:
@@ -1170,10 +1172,6 @@ def giant_hollow(seed):
                 arc = 2 * math.pi * r / n
                 box(p, r * math.cos(mid), r * math.sin(mid), max(abs(math.sin(mid)) * arc, 2.2), max(abs(math.cos(mid)) * arc, 2.2),
                     -0.1, 9.0)
-            if k % 2 == 0:
-                knotted(p.aerial, [(out * 0.8 * math.cos(mid), min(h0, h1) - 1.0, out * 0.8 * math.sin(mid)),
-                                   (out * 0.86 * math.cos(mid), max(h0, h1) + rng.uniform(1.0, 4.5), out * 0.86 * math.sin(mid))],
-                        [0.9, 0.06], 7, seed + k, "bark")
             if not door:
                 # The strands that hold it up: out of the ground as roots, up its face to the rim.
                 knotted(p.solid,

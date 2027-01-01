@@ -317,6 +317,7 @@ def windbreak(p, seed):
         pts = [(x, -0.05, z)]
         for k in range(1, 5):
             pts.append((x + rng.uniform(-0.28, 0.28) * k, tall * k / 4.0, z + rng.uniform(-0.2, 0.2) * k))
+        rng.uniform(size=10)  # what the arms of the old wood drew: the second trunk stands where it is solid
         own = seed * 10 + n * 97
         spine, rad = tk.tube(m, pts, [0.5, 0.33, 0.25, 0.2, 0.15], own, 6, tk.BARK, 0.3, twist=0.45, cap0=None,
                              cap1="broken", step=dead.PLAIN)

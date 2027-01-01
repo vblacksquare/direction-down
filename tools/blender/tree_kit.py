@@ -30,6 +30,7 @@ The pieces of the kit:
 """
 
 import math
+import os
 
 import numpy as np
 
@@ -104,7 +105,7 @@ def radius_at(radii, t):
 
 
 # ---------------------------------------------------------------------------------------------------------
-# Wood
+# Parts of a face
 # ---------------------------------------------------------------------------------------------------------
 
 def _tri(m, ids, uvs, mat, smooth=True):
@@ -127,8 +128,178 @@ def _wood_col(m, p, shade, tone, ground):
     return _vert(m, p, (float(np.clip(shade, 0.0, 1.0)), near, float(np.clip(tone, 0.0, 1.0))))
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Keeping to the old solid
+# ---------------------------------------------------------------------------------------------------------
+
+# Some pieces are solid as they were before their trees were remade (<model>.solid.res, src/shared/piece_solid.gd).
+# Their old solid and ground are kept in solids/<piece id>.npz, and while such a piece is built its limbs are held to
+# it where a hero meets them, so that the wood that is drawn is the wood that is solid.
+SOLIDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "solids")
+MET = 2.1  # what stands this high over the ground or a solid top is met, metres
+LET_BE = 3.0  # above it the wood is as it was built; between, part of the way
+PROUD = 0.15  # how far the wood is left outside the solid
+THROUGH = 0.4  # wood this far outside the solid is drawn in
+FAR = 2.2  # a limb further from the solid than this is lifted over a head, or laid low
+HOLLOW = 0.4  # a trunk's core this far behind the solid's face is brought out to it
+FILL = 2.6  # but no further than this
+FINE = 0.7  # rings of a limb are this far apart where a hero is
+_keep = None
+
+
+class _Solid:
+    def __init__(self, path):
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        data = np.load(path)
+        tris = data["faces"].reshape(-1, 3, 3)[:, ::-1]  # Godot winds its faces the other way round
+        verts = [Vector(p) for p in tris.reshape(-1, 3).tolist()]
+        self.tree = BVHTree.FromPolygons(verts, [(i, i + 1, i + 2) for i in range(0, len(verts), 3)])
+        self.heights = data["heights"]
+        self.w, self.d = (int(x) for x in data["size"])
+        self.vector = Vector
+        self.rays = [Vector(v).normalized() for v in ((0.013, 1.0, 0.007), (1.0, 0.011, 0.017), (-0.019, 0.009, -1.0))]
+
+    def ground(self, p):
+        cols = self.w * 10 + 1
+        i = min(max(int(round(p[0] + self.w * 5)), 0), self.w * 10)
+        j = min(max(int(round(p[2] + self.d * 5)), 0), self.d * 10)
+        return float(self.heights[j * cols + i])
+
+    def over(self, p):
+        """How high `p` is over what a hero stands on under it: the ground, or a top of the solid."""
+        low = self.ground(p)
+        at, down = self.vector(p), self.vector((0.0, -1.0, 0.0))
+        for _ in range(8):
+            hit = self.tree.ray_cast(at, down)
+            if hit[0] is None or hit[0].y <= low:
+                break
+            if abs(hit[1].y) > 0.5 and p[1] - hit[0].y > 0.35:
+                return p[1] - hit[0].y
+            at = hit[0] + down * 0.01
+        return p[1] - low
+
+    def _winding(self, p, direction):
+        at, travelled, hits = self.vector(p), 0.0, []
+        for _ in range(48):
+            hit = self.tree.ray_cast(at, direction)
+            if hit[0] is None:
+                break
+            travelled += hit[3] + 0.002
+            hits.append((travelled, 1 if hit[1].dot(direction) > 0.0 else -1))
+            at = hit[0] + direction * 0.002
+        return sum(step for _, step in hits), hits
+
+    def inside(self, p):
+        return sum(self._winding(p, d)[0] > 0 for d in self.rays) >= 2
+
+    def way_out(self, p, direction):
+        """How far along `direction` from `p`, which is inside, the solid ends; None if it does not."""
+        d = self.vector(direction).normalized()
+        count, hits = self._winding(p, d)
+        for far, step in hits:
+            count -= step
+            if count <= 0:
+                return far
+        return None
+
+    def nearest(self, p):
+        return np.array(self.tree.find_nearest(self.vector(p))[0])
+
+
+def keep(pid):
+    """The limbs built from now on are those of the piece `pid` (none if it has no old solid)."""
+    global _keep
+    path = os.path.join(SOLIDS, pid + ".npz") if pid else ""
+    _keep = _Solid(path) if os.path.isfile(path) else None
+
+
+def _finer(spine, rad):
+    """More rings where the limb is near the ground, so that it can be held there."""
+    out, sizes = [spine[0]], [rad[0]]
+    for a, b, ra, rb in zip(spine[:-1], spine[1:], rad[:-1], rad[1:]):
+        low = min(a[1] - _keep.ground(a), b[1] - _keep.ground(b)) - max(ra, rb)
+        parts = int(np.clip(math.ceil(np.linalg.norm(b - a) / FINE), 1, 12)) if low < LET_BE + 1.0 else 1
+        for k in range(1, parts + 1):
+            out.append(a + (b - a) * (k / parts))
+            sizes.append(ra + (rb - ra) * (k / parts))
+    return out, sizes
+
+
+def _held(spine, rad):
+    """The spine, moved into the old solid where it runs outside it at a height a hero meets."""
+    shift = [np.zeros(3) for _ in spine]
+    for i, (c, r) in enumerate(zip(spine, rad)):
+        over = _keep.over(c)
+        if over - r > LET_BE or _keep.inside(c):
+            continue
+        near = _keep.nearest(c)
+        away = float(np.linalg.norm(c - near))
+        if away + r <= THROUGH:
+            continue
+        if away - r > FAR:
+            floor = c[1] - over
+            to = floor + MET + r + 0.3 if over > 1.2 else floor - r * 0.6
+            shift[i] = np.array((0.0, to - c[1], 0.0))
+        else:
+            deep = near + (near - c) / max(away, 1e-6) * min(r, 0.4)
+            move = deep - c
+            shift[i] = move * min(1.0, (away + r - THROUGH) / max(float(np.linalg.norm(move)), 1e-6))
+        weight = float(np.clip((LET_BE - (over - r)) / (LET_BE - MET), 0.0, 1.0))
+        shift[i] *= weight
+    # The limb bends into place, it does not jump.
+    for _ in range(2):
+        shift = [shift[i] if float(np.linalg.norm(shift[i])) > 1e-6 else
+                 (shift[max(i - 1, 0)] + shift[min(i + 1, len(shift) - 1)]) * 0.3 for i in range(len(shift))]
+    return [c + d for c, d in zip(spine, shift)]
+
+
+def _part(centre, q, fill=False):
+    """How far of its way from `centre` the point `q` of a limb's face is to stay: less than 1 where it stands out
+    of the old solid, more (with `fill`, for a trunk's core) where the solid's face is well outside it."""
+    off = q - centre
+    far = float(np.linalg.norm(off))
+    over = _keep.over(q)
+    if far < 1e-6 or not -0.2 < over < LET_BE:
+        return 1.0
+    ends = _keep.way_out(centre, off)
+    if ends is None:
+        return 1.0
+    weight = float(np.clip((LET_BE - over) / (LET_BE - MET), 0.0, 1.0))
+    if far > ends + THROUGH or (fill and HOLLOW < ends - far < FILL):
+        return 1.0 + ((ends + (PROUD if far > ends else -PROUD)) / far - 1.0) * weight
+    return 1.0
+
+
+def _hold(spine, rings, fill):
+    """The rings of a limb, drawn in where they stand out of the old solid."""
+    part = np.ones((len(rings), len(rings[0])))
+    for i, (centre, ring) in enumerate(zip(spine, rings)):
+        if _keep.inside(centre):
+            part[i] = [_part(centre, q, fill) for q in ring]
+    # What is moved takes what is round it along, or the face is left jagged.
+    for _ in range(2):
+        tall = np.vstack([part[:1], part, part[-1:]])
+        mean = (tall[:-2] + tall[2:] + np.roll(part, 1, 1) + np.roll(part, -1, 1)) / 4
+        part = np.where(mean < 1.0, np.minimum(part, mean), np.where(part > 1.0, part, (part + mean) / 2))
+    return [[centre + (q - centre) * part[i, k] for k, q in enumerate(ring)]
+            for i, (centre, ring) in enumerate(zip(spine, rings))]
+
+
+def held(centre, q):
+    """A point of a face made by hand (not a tube), drawn towards `centre` if it stands out of the old solid."""
+    centre, q = _v(centre), _v(q)
+    if _keep is None or not _keep.inside(centre):
+        return q
+    return centre + (q - centre) * _part(centre, q)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Wood
+# ---------------------------------------------------------------------------------------------------------
+
 def tube(m, pts, radii, seed, sides=None, mat=BARK, depth=0.18, lobes=None, twist=0.2, shade=1.0, cap0="point",
-         cap1="point", step=None, ground=_flat_ground, smooth=True, shade0=None):
+         cap1="point", step=None, ground=_flat_ground, smooth=True, shade0=None, fill=False):
     """A limb along `pts` with `radii`: its face ridged in `lobes` rounded strands `depth` deep that wind `twist`
     radians a metre. Caps: "point", "broken" (splintered) or None (the end lies hidden in other wood). `shade0`
     darkens the start, where it leaves another part. Returns the smoothed spine and radii."""
@@ -137,6 +308,9 @@ def tube(m, pts, radii, seed, sides=None, mat=BARK, depth=0.18, lobes=None, twis
         spine, rad = smooth_path(pts, radii, step)
     else:
         spine, rad = [_v(p) for p in pts], list(radii)
+    if _keep is not None:
+        spine, rad = _finer(spine, rad)
+        spine = _held(spine, rad)
     n = len(spine)
     thick = max(rad)
     if sides is None:
@@ -153,7 +327,7 @@ def tube(m, pts, radii, seed, sides=None, mat=BARK, depth=0.18, lobes=None, twis
     phase, phase2 = rng.uniform(0, 6.28), rng.uniform(0, 6.28)
     knots = rng.uniform(-1, 1, n)
     u = None
-    rings, shades, runs = [], [], []
+    faces, lit, shades, runs = [], [], [], []
     s = 0.0
     for i in range(n):
         t = _unit(spine[min(i + 1, n - 1)] - spine[max(i - 1, 0)])
@@ -165,7 +339,7 @@ def tube(m, pts, radii, seed, sides=None, mat=BARK, depth=0.18, lobes=None, twis
             s += float(np.linalg.norm(spine[i] - spine[i - 1]))
         runs.append(s)
         k0 = 1.0 if shade0 is None else float(np.clip(shade0 + (1.0 - shade0) * s / max(rad[0] * 2.5, 0.3), 0, 1))
-        ring = []
+        places, lights = [], []
         for k in range(sides):
             a = 2 * math.pi * k / sides
             turn = a + twist * s
@@ -174,10 +348,15 @@ def tube(m, pts, radii, seed, sides=None, mat=BARK, depth=0.18, lobes=None, twis
             r = rad[i] * (1.0 + depth * 1.35 * ridge + depth * 0.25 * math.sin(2 * turn + phase2 + s * 0.6)
                           + 0.05 * knots[i] + 0.035 * rng.uniform(-1, 1))
             q = spine[i] + r * (math.cos(a) * u + math.sin(a) * v)
-            light = shade * k0 * (1.0 - min(depth * 1.9, 0.4) * (1.0 - wave ** 0.55))
-            ring.append(_wood_col(m, q, light, tone, ground))
-        rings.append(ring)
+            places.append(q)
+            lights.append(shade * k0 * (1.0 - min(depth * 1.9, 0.4) * (1.0 - wave ** 0.55)))
+        faces.append(places)
+        lit.append(lights)
         shades.append(shade * k0)
+    if _keep is not None:
+        faces = _hold(spine, faces, fill)
+    rings = [[_wood_col(m, q, light, tone, ground) for q, light in zip(places, lights)]
+             for places, lights in zip(faces, lit)]
 
     def uv(k, i):
         # The grain follows the twist of the ridges.
@@ -339,7 +518,7 @@ def forked(m, a, b, r0, seed, twigs=2, reach=0.45, rise=0.16, kink=0.1, mat=BARK
 
 
 def braid(m, seed, radius, top, strands=5, axis=None, turn=2.4, mat=BARK, outs=(), ground_y=0.0, foot=1.5,
-          core=0.56, crest=0.14, sides=None, ground=_flat_ground, root_top=0.4):
+          core=0.56, crest=0.14, sides=None, ground=_flat_ground, root_top=0.4, swell=()):
     """A trunk: a core and strands wound round it. Each strand comes out of the ground as a root `foot` trunk
     radii out, climbs `turn` radians round the axis and ends at `top`: inside the crown of the trunk, or as a bough
     to its target in `outs` [(point, end radius)]. `axis(y)` -> (x, z) of the middle at height y. Returns the spines
@@ -355,8 +534,10 @@ def braid(m, seed, radius, top, strands=5, axis=None, turn=2.4, mat=BARK, outs=(
     ys = [-0.6, top * 0.06, top * 0.22, top * 0.48, top * 0.75, top * 1.02]
     widths = [radius * 1.12, radius * 0.86, radius * core, radius * core * 0.95, radius * core * 0.9,
               radius * core * 0.5]
+    # `swell`: how wide the core is at its lowest rings instead, in trunk radii.
+    widths[:len(swell)] = [radius * w for w in swell]
     tube(m, [at(y, 0.0, 0.0) for y in ys], widths, seed, sides, mat, 0.22, twist=turn / max(top, 1.0), shade=0.55,
-         cap0=None, cap1="point", ground=ground)
+         cap0=None, cap1="point", ground=ground, fill=True)
     out = []
     start = rng.uniform(0, 6.28)
     for k in range(strands):
