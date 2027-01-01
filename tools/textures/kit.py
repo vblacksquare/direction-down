@@ -9,7 +9,7 @@ and with `colourful` its hues; the mean colour of grass, moss and straw is the m
 import math
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 SIZE = 1024
 OVER = 2  # drawn this many times larger, for smooth edges

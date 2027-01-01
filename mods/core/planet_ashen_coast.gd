@@ -1,7 +1,7 @@
 extends RefCounted
 ## The second planet of the base game, the Ashen Coast: the shore of a dead sea with the natives' drowned harbours.
 ## Its pieces, textures, scatter and far scenery are in level/ashen_coast (tools/blender/coast_blocks.py and
-## coast_textures.py). The land is the generator's, then worn down by `shape`: tidal flats and channels between the
+## tools/textures/ashen_coast.py). The land is the generator's, then worn down by `shape`: tidal flats and channels between the
 ## harbour works, and on one side of the world the open sea. The sea comes back now and then (the tide).
 
 const ID := "ashen_coast"
