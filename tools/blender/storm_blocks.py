@@ -30,6 +30,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import level_blocks as lb  # noqa: E402
 import storm_land  # noqa: E402
+import tree_kit as tk  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/storm_roost"
 
@@ -67,6 +68,8 @@ def lime_weather(m, ground, seed, moss=0.5):
             for v in face:
                 pale[v] = True
     for i, (x, y, z) in enumerate(m.v):
+        if i in m.raw:  # the wood and leaves of the trees (tree_kit): their colour is read by their shaders
+            continue
         k = 0.76 + 0.18 * float(broad[i]) + 0.08 * float(fine[i])
         r, g, b = (c * k for c in m.col[i])
         rel = max(y - ground(x, z), 0.0)
@@ -383,21 +386,41 @@ def plumes(seed, count, spread, lying):
 
 
 def snag(seed, trunks):
-    """A dead tree bent flat by a wind that has not let up since: (x, z, height, lean x, lean z)."""
+    """A tree bent flat by a wind that has not let up since, its roots wrapped round a stone:
+    (x, z, height, lean x, lean z)."""
     def build(f, p):
         rng = np.random.RandomState(seed)
-        for x, z, height, lx, lz in trunks:
+        for n, (x, z, height, lx, lz) in enumerate(trunks):
             p.structure_pad(x, z, 0.6, 0.6)
             p.solid_box(x, z, 0.8, 0.8, -0.1, 1.5, "rock_brown", bevel=0.2)
-            top = (x + lx, height, z + lz)
-            mid = (x + lx * 0.3, height * 0.65, z + lz * 0.3)
-            lb.sweep(p.decor, [(x, 0.0, z), (x - lx * 0.05, height * 0.3, z), mid, top], [0.46, 0.34, 0.22, 0.07], 6, "twig")
-            for i in range(9):
-                t = rng.uniform(0.35, 1.0)
-                at = np.array([x + lx * t * t, height * t, z + lz * t * t])
-                end = at + np.array([lx * rng.uniform(0.15, 0.5) + rng.uniform(-0.7, 0.7), rng.uniform(-0.3, 1.0),
-                                     lz * rng.uniform(0.15, 0.5) + rng.uniform(-0.7, 0.7)])
-                twig(p.decor, at, end, 0.11 * (1.2 - t), rng)
+            long = math.hypot(lx, lz)
+            wind = (lx / long, lz / long)
+            girth = 0.13 * height ** 0.55
+            axis = [(x, 1.4, z), (x - lx * 0.08, height * 0.46 + 0.5, z - lz * 0.08),
+                    (x + lx * 0.14, height * 0.7 + 0.35, z + lz * 0.14), (x + lx * 0.46, height * 0.86 + 0.25, z + lz * 0.46),
+                    (x + lx * 0.82, height * 0.93 + 0.2, z + lz * 0.82)]
+            first = np.random.RandomState(seed + n + 7000).uniform(0, 6.28)  # where wind_tree starts its strands
+            roots = []
+            for k in range(3):
+                a = first + 2 * math.pi * k / 3
+                roots.append(storm_land.gripping(x, z, a, rng, girth))
+            drawn = lb.Mesh()
+            storm_land.wind_tree(drawn, seed + n, axis, girth, wind, height, roots)
+            # Lesser roots over the faces the great ones leave bare.
+            for k in range(2):
+                path = storm_land.gripping(x, z, first + 2 * math.pi * (k + 0.5) / 3, rng, girth * 0.55)
+                tk.tube(drawn, path[::-1], [girth * 0.34, girth * 0.3, girth * 0.24, girth * 0.06], seed + 90 + k, 4,
+                        tk.BARK, 0.15, cap0=None, step=2.0)
+            moved = {}
+            for i in range(len(drawn.f)):
+                p.decor.take(drawn, i, moved)
+            # The rock they hold: broken stone heaped against the block, low enough to step over.
+            for k in range(4):
+                a = first + math.pi / 2 * k + rng.uniform(-0.3, 0.3)
+                size = rng.uniform(0.3, 0.46) * (1.0 if k % 2 else 0.8)
+                storm_land.chunk(p.decor, (x + 0.62 * math.cos(a), size * 0.2, z + 0.62 * math.sin(a)),
+                                 (size, size * 0.6, size * 0.75), rng, "rock", a + rng.uniform(-0.3, 0.3),
+                                 rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), 1.6, 1)
         return flat(seed)(f, p)
     return build
 
@@ -988,6 +1011,7 @@ def main():
         argv = ["--out", DEFAULT_OUT]
     out_dir = argv[argv.index("--out") + 1]
     lb.MATERIALS.update(MATERIALS)
+    lb.MATERIALS.update(tk.MATERIALS)
     lb.SPECS.clear()
     lb.catalogue = catalogue
     lb.weather = lime_weather
