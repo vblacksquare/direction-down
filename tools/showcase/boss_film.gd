@@ -25,16 +25,15 @@ const SCRIPT := [
 	[19.0, "cast", "treant_fall"],
 	[20.2, "run", [-1.0, 0.0]],
 	[21.6, "run", [0.0, 0.0]],
-	# Its roots after one who runs away from it, then to and fro.
+	# Its roots after one who runs away from it and back: a line of them for it to fall on.
 	[27.0, "camera", 0],
 	[27.0, "near", 9.0],
 	[28.0, "cast", "treant_roots"],
 	[29.4, "run", [0.0, -1.0]],
-	[31.4, "run", [1.0, 0.0]],
-	[32.1, "run", [-1.0, 0.0]],
-	[33.4, "run", [1.0, 0.0]],
+	[31.9, "run", [0.0, 1.0]],
 	[34.0, "run", [0.0, 0.0]],
 	# What they left stands between the two: the fall the tree is lured into.
+	[34.5, "behind", 20.0],
 	[34.6, "camera", [30.0, 12.0, 6.0, 6.0]],
 	[35.2, "cast", "treant_fall"],
 	[36.2, "run", [1.0, 0.0]],
@@ -238,6 +237,8 @@ func _direct() -> void:
 		match str(step[1]):
 			"near":
 				_near(w, player, float(step[2]))
+			"behind":
+				_behind_roots(w, player, float(step[2]))
 			"activate":
 				fight.activate({"kind": "none", "id": 0})
 				_fill(w)
@@ -263,6 +264,30 @@ func _direct() -> void:
 				if fight.stage == "fight":
 					w.enemies.hp[fight.slot] = 0.0
 					w.on_killed({"kind": "player", "id": player.peer_id}, {"kind": "enemy", "id": fight.slot}, {})
+
+
+## The player is put `metres` from the boss, beyond the most of its roots that lie one way.
+func _behind_roots(w: World, player: Player, metres: float) -> void:
+	var slot := w.boss_fight.slot
+	var from: Vector3 = w.enemies.pos[slot]
+	var tree: GDScript = load("res://mods/core/boss.gd")
+	var standing: Array = tree.roots(w)
+	var shape: AttackShapeDef = Content.attack_shapes["treant_fall"]
+	var length: float = tree.LENGTH * w.enemies.scale_of(slot)
+	var best := Vector3(0.0, 0.0, 1.0)
+	var most := 0
+	for one: Dictionary in standing:
+		var way := Vector3(one.center.x - from.x, 0.0, one.center.z - from.z).normalized()
+		var lane := {"points": [from], "yaw": atan2(-way.x, -way.z), "length": length}
+		var under := standing.filter(func(s: Dictionary) -> bool:
+			return shape.touches(lane, from, s.center, tree.ROOT_SIZE.x * 0.5)).size()
+		if under > most:
+			most = under
+			best = way
+	var at := from + best * metres
+	at.y = w.level.height_at(at.x, at.z) + 0.05
+	player.teleport(at)
+	print("[film] %d roots one way of %d" % [most, standing.size()])
 
 
 ## The player is put `metres` south of the boss, or of its point.
