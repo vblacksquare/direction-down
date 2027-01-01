@@ -21,7 +21,7 @@ const RIFT := Color(0.66, 0.46, 1.0)
 const EMBER := Color(1.0, 0.7, 0.36)
 const LAMP := 2.4
 ## From how near the motes over the heap are seen, metres.
-const MOTES_SEEN := 60.0
+const MOTES_SEEN := 40.0
 const OPENING := 2.4
 ## The share of the hole's width the shadow of the black hole takes, from wherever one looks, and how far under the middle
 ## it stands.

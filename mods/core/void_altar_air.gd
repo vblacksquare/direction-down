@@ -1,16 +1,12 @@
 extends Node3D
 ## Client: the void round the hidden altar (void_altar_look.gd), where the place is worn thin: a dark haze low over the
-## ground, motes that rise out of it and the violet light they cast. It is seen only from near by, so that nobody finds
+## ground and motes that rise out of it. It is seen only from near by, so that nobody finds
 ## the altar from across the map. From outside the fog all that glows is faint; to those who come up to it
-## it shines, and the fog draws back: next to the altar there is none, and the haze of its own is gone with it.
+## it shines, the light of the whole scene turns the colour of the motes, and the fog draws back: next to the altar there
+## is none, and the haze of its own is gone with it.
 
-## The lights of the motes: so many in a ring round the altar, so far from it, over the ground, each reaching so far.
-const LIGHTS := 6
-const RING := 8.0
-const LIGHT_HIGH := 1.4
-const LIGHT_REACH := 12.0
-const LIGHT := 3.8
-const LIGHT_COLOR := Color(0.52, 0.22, 1.0)
+## What the whole picture is multiplied by for those who are there.
+const LIGHTING := Color(0.72, 0.52, 1.0)
 ## What the sprites are tinted with near by, so that they shine violet rather than white.
 const VIOLET := Color(0.78, 0.45, 1.0)
 const HAZE := 46
@@ -22,7 +18,7 @@ const SEEN := 34.0
 const COMES := 10.0
 ## How strongly all this glows for those outside the fog and for those who are there, and how many times as light as
 ## elsewhere the fog is there.
-const FAINT := 0.5
+const FAINT := 0.15
 const BRIGHT := 1.5
 const LIGHTER := 1.5
 ## It is at its faintest from as far as the border of the map is, within these limits, metres, and at its brightest from
@@ -35,7 +31,6 @@ const DUSK := Color(0.2, 0.1, 0.44)
 const RIFT := Color(0.66, 0.46, 1.0)
 const SHADE := Color(0.075, 0.042, 0.165)
 
-var _lights: Array[OmniLight3D] = []
 var _glowing: Array[StandardMaterial3D] = []
 var _lamp: OmniLight3D
 var _haze_material: StandardMaterial3D
@@ -62,13 +57,6 @@ func _ready() -> void:
 	_lamp.omni_range = WIDE
 	_lamp.omni_attenuation = 0.8
 	add_child(_lamp)
-	for i in LIGHTS:
-		var light := OmniLight3D.new()
-		light.light_color = LIGHT_COLOR
-		light.omni_range = LIGHT_REACH
-		light.position = Vector3(RING, LIGHT_HIGH, 0.0).rotated(Vector3.UP, TAU * (i + 0.5) / LIGHTS)
-		add_child(light)
-		_lights.append(light)
 	_shine(0.0)
 	_settle.call_deferred()
 
@@ -83,6 +71,7 @@ func _exit_tree() -> void:
 	if is_instance_valid(_level):
 		_level.light_fog(1.0)
 		_level.clear_fog(0.0)
+		_level.tint_picture(Color.WHITE)
 
 
 ## The sprites of `cloud` glow with the rest from now on.
@@ -98,14 +87,12 @@ func _shine(share: float) -> void:
 		# So many times the light, not the number: the renderer turns this colour into linear light.
 		var lit := Color(1.0, 1.0, 1.0) * maxf(glow, 1.0)
 		material.albedo_color = Color(lit.linear_to_srgb() * Color.WHITE.lerp(VIOLET, share), minf(glow, 1.0))
-	for light in _lights:
-		light.light_energy = LIGHT * share
-		light.visible = share > 0.0
 	_lamp.light_energy = LAMP * share
 	_lamp.visible = share > 0.0
 	if is_instance_valid(_level):
 		_level.light_fog(lerpf(1.0, LIGHTER, share))
 		_level.clear_fog(share, global_position)
+		_level.tint_picture(Color.WHITE.lerp(LIGHTING, share))
 	# Its own haze is fog too.
 	_haze_material.albedo_color.a *= 1.0 - share
 
@@ -117,15 +104,12 @@ func _settle() -> void:
 		(node as CPUParticles3D).restart()
 
 
-## Puts the lights over the ground round the altar, and learns from how far it is to shine.
+## Learns the level it is on, and from how far it is to shine.
 func hang(level: Level) -> void:
 	if level == null:
 		return
 	_level = level
 	_far = clampf(level.distance_outside(global_position), FAR.x, FAR.y)
-	for light in _lights:
-		var at := light.global_position
-		light.global_position.y = level.layout.terrain_at(at.x, at.z) + LIGHT_HIGH
 
 
 ## Dark, flat and slow, lying on the ground.

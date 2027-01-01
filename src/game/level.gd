@@ -154,6 +154,8 @@ var _fog_light := 1.0
 ## How much of the fog is cleared where the player is, 0 to 1, and round what (clear_fog).
 var _fog_clear := 0.0
 var _fog_clear_at := Vector2.ZERO
+## What the whole picture is multiplied by where the player is (tint_picture).
+var _picture_tint := Color.WHITE
 ## Settings.graphics_revision the level was last dressed for.
 var _graphics_revision := -1
 
@@ -628,6 +630,9 @@ func update_outside(outside: float, delta: float) -> void:
 	_env.fog_sky_affect = lerpf(0.5, 1.0, lost)
 	if _mist_mat:
 		_mist_mat.density = air.mist_density * left
+	var tint: Color = air.tint * _picture_tint
+	if _ramp.gradient.get_color(1) != tint:
+		_ramp.gradient.set_color(1, tint)
 	# Darkens along with the haze: the two stay one fog.
 	if _border_mat:
 		_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, lost * 0.7) * _fog_light)
@@ -649,6 +654,12 @@ func light_fog(times: float) -> void:
 func clear_fog(share: float, at: Vector3 = Vector3.ZERO) -> void:
 	_fog_clear = clampf(share, 0.0, 1.0)
 	_fog_clear_at = Vector2(at.x, at.z)
+
+
+## Client: the light of the whole scene, sky too, takes this colour: the picture is multiplied by it, on top of the
+## planet's own tint. White puts it back. For a place that changes the light round itself. It lasts until it is set again.
+func tint_picture(color: Color) -> void:
+	_picture_tint = color
 
 
 ## Client: the air and the light of the planet burning, over the planet's own (Hellfire.air). look: {"amount": 0 to
