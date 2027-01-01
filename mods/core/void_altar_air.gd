@@ -1,16 +1,18 @@
 extends Node3D
-## Client: the void round the hidden altar (void_altar_look.gd), where the place is worn thin: small tears in the air that
-## open and shut, a dark haze low over the ground and motes that rise out of it. It is seen only from near by, so that
-## nobody finds the altar from across the map. From outside the fog all that glows is faint; to those who come up to it
+## Client: the void round the hidden altar (void_altar_look.gd), where the place is worn thin: a dark haze low over the
+## ground, motes that rise out of it and the violet light they cast. It is seen only from near by, so that nobody finds
+## the altar from across the map. From outside the fog all that glows is faint; to those who come up to it
 ## it shines, and the fog draws back: next to the altar there is none, and the haze of its own is gone with it.
 
-const Tear := preload("void_altar_tear.gdshader")
-
-const TEARS := 9
-## How far from the altar they hang, and how high over the ground there, metres.
-const AWAY := Vector2(4.5, 17.0)
-const HIGH := Vector2(1.1, 2.9)
-const TRIES := 8
+## The lights of the motes: so many in a ring round the altar, so far from it, over the ground, each reaching so far.
+const LIGHTS := 6
+const RING := 8.0
+const LIGHT_HIGH := 1.4
+const LIGHT_REACH := 12.0
+const LIGHT := 3.8
+const LIGHT_COLOR := Color(0.52, 0.22, 1.0)
+## What the sprites are tinted with near by, so that they shine violet rather than white.
+const VIOLET := Color(0.78, 0.45, 1.0)
 const HAZE := 46
 const MOTES := 120
 ## How far round the altar the haze and the motes come, metres.
@@ -28,13 +30,12 @@ const LIGHTER := 1.5
 const FAR := Vector2(18.0, 30.0)
 const NEAR := 0.45
 const LAMP := 1.6
-const LAMP_COLOR := Color(0.74, 0.68, 1.0)
+const LAMP_COLOR := Color(0.6, 0.34, 1.0)
 const DUSK := Color(0.2, 0.1, 0.44)
 const RIFT := Color(0.66, 0.46, 1.0)
 const SHADE := Color(0.075, 0.042, 0.165)
 
-var _tears: Array[MeshInstance3D] = []
-var _torn: ShaderMaterial
+var _lights: Array[OmniLight3D] = []
 var _glowing: Array[StandardMaterial3D] = []
 var _lamp: OmniLight3D
 var _haze_material: StandardMaterial3D
@@ -43,10 +44,6 @@ var _far := FAR.y
 
 
 func _ready() -> void:
-	_torn = tear_material()
-	for i in TEARS:
-		_tears.append(tear_mesh(_torn))
-		add_child(_tears[i])
 	var haze := _haze()
 	_haze_material = (haze.mesh as QuadMesh).material
 	add_child(haze)
@@ -65,6 +62,13 @@ func _ready() -> void:
 	_lamp.omni_range = WIDE
 	_lamp.omni_attenuation = 0.8
 	add_child(_lamp)
+	for i in LIGHTS:
+		var light := OmniLight3D.new()
+		light.light_color = LIGHT_COLOR
+		light.omni_range = LIGHT_REACH
+		light.position = Vector3(RING, LIGHT_HIGH, 0.0).rotated(Vector3.UP, TAU * (i + 0.5) / LIGHTS)
+		add_child(light)
+		_lights.append(light)
 	_shine(0.0)
 	_settle.call_deferred()
 
@@ -93,8 +97,10 @@ func _shine(share: float) -> void:
 		# Fainter: more of what is behind shows through. A darker sprite would be a dark spot in the fog.
 		# So many times the light, not the number: the renderer turns this colour into linear light.
 		var lit := Color(1.0, 1.0, 1.0) * maxf(glow, 1.0)
-		material.albedo_color = Color(lit.linear_to_srgb(), minf(glow, 1.0))
-	_torn.set_shader_parameter("glow", glow)
+		material.albedo_color = Color(lit.linear_to_srgb() * Color.WHITE.lerp(VIOLET, share), minf(glow, 1.0))
+	for light in _lights:
+		light.light_energy = LIGHT * share
+		light.visible = share > 0.0
 	_lamp.light_energy = LAMP * share
 	_lamp.visible = share > 0.0
 	if is_instance_valid(_level):
@@ -111,39 +117,15 @@ func _settle() -> void:
 		(node as CPUParticles3D).restart()
 
 
-## Hangs the tears all round the altar, each in a part of the circle of its own, over open ground.
+## Puts the lights over the ground round the altar, and learns from how far it is to shine.
 func hang(level: Level) -> void:
-	if level:
-		_level = level
-		_far = clampf(level.distance_outside(global_position), FAR.x, FAR.y)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(global_position.round())
-	for i in TEARS:
-		var at := global_position
-		for k in TRIES:
-			var away := Vector3(rng.randf_range(AWAY.x, AWAY.y), 0.0, 0.0)
-			at = global_position + away.rotated(Vector3.UP, TAU * (i + rng.randf_range(0.1, 0.9)) / TEARS)
-			if level == null:
-				break
-			at.y = level.layout.terrain_at(at.x, at.z)
-			if level.height_at(at.x, at.z) < at.y + 0.5:
-				break
-		_tears[i].scale = Vector3(rng.randf_range(0.7, 1.1), rng.randf_range(1.1, 2.3), 1.0)
-		_tears[i].global_position = at + Vector3.UP * rng.randf_range(HIGH.x, HIGH.y)
-
-
-static func tear_material() -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = Tear
-	material.set_shader_parameter("noise_tex", VoidFog.noise())
-	return material
-
-
-static func tear_mesh(material: ShaderMaterial) -> MeshInstance3D:
-	var out := MeshInstance3D.new()
-	out.mesh = QuadMesh.new()
-	out.material_override = material
-	return out
+	if level == null:
+		return
+	_level = level
+	_far = clampf(level.distance_outside(global_position), FAR.x, FAR.y)
+	for light in _lights:
+		var at := light.global_position
+		light.global_position.y = level.layout.terrain_at(at.x, at.z) + LIGHT_HIGH
 
 
 ## Dark, flat and slow, lying on the ground.

@@ -142,7 +142,6 @@ static func warm(parent: Node3D, args: Dictionary) -> void:
 	var out := gate()
 	(out.material_override as ShaderMaterial).set_shader_parameter("torn_open", 1.0)
 	parent.add_child(out)
-	out.add_child(Air.tear_mesh(Air.tear_material()))
 	out.create_tween().tween_callback(out.queue_free).set_delay(1.0)
 
 
