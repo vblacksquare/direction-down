@@ -1,8 +1,9 @@
-"""Builds the hidden altar (mods/core/void_altar.gd). From the map it is a heap like any other of the planet; the altar
-leans against its far side, and only who walks round the heap sees it.
+"""Builds the hidden altar (mods/core/void_altar.gd). On its far side from the map, under a broken ring of stone, two
+hooded figures of the ancients bow to a bowl of blood.
 
-    void_altar_rocks   boulders of the planet with a broken standing stone among them
-    void_altar_ruin    fallen blocks of the ancients, for planets built over by them
+    void_altar_rocks   the altar against boulders of the planet
+    void_altar_ruin    the altar against fallen blocks of the ancients, for planets built over by them
+    void_altar_floor   the round floor under it, with the channels the blood runs by
 
 Run without a window (from the project root):
 
@@ -10,27 +11,39 @@ Run without a window (from the project root):
         --python tools/blender/void_altar.py -- --out mods/core/models
 
 The materials "rock" and "native_stone" are those of every level's pieces: the game draws them as the stone of the planet
-they stand on (RelicMaterials), with its ground climbing up their feet. "void_bowl" is what the blood fills. Godot space:
-Y up, the altar faces +Z, the heap is towards -Z. All of it stays inside `body_size` of the map object, but for small
-stones at its feet.
+they stand on (RelicMaterials), with its ground climbing up their feet. The blood is "void_flow", which runs once the
+altar has had its own (void_altar_blood.gdshader), and "void_weep", which always runs from the hands of the figures.
+Godot space: Y up, the altar faces +Z, the heap is towards -Z. Nothing tall reaches out of `body_size` of the map object;
+the floor does, and the game lays it along the ground.
 """
 
 import math
 import os
 import sys
 
+import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_structures as bs  # noqa: E402
 import level_blocks as lb  # noqa: E402
 import scene_blocks as sb  # noqa: E402
+import stone  # noqa: E402
 
 # Nothing hangs over a slope: the feet reach this deep.
 DEEP = -0.7
-STONE, ROCK, BOWL = "native_stone", "rock", "void_bowl"
-# The top of the slab, and the middle of the bowl on it.
-TOP = 0.98
-BOWL_AT = (0.0, 0.78)
+STONE, ROCK, FLOW, WEEP = "native_stone", "rock", "void_flow", "void_weep"
+# The middle of the bowl, its lip and how wide it is; the height of the blood in it. The game knows the same numbers.
+BOWL_AT = (0.0, 0.85)
+LIP, WIDE = 1.38, 0.66
+# The ring: its middle (x, y, z) and radius.
+RING = (0.0, 2.75, 0.22)
+RADIUS = 1.98
+# The floor: the top of its slabs and its blood.
+FLOOR, BLOOD_AT = 0.13, 0.075
+# The channels run out from under the bowl: degrees from the front, how far, how wide.
+CHANNELS = ((0.0, 5.6, 0.42), (42.0, 4.2, 0.2), (-42.0, 4.2, 0.2), (95.0, 4.2, 0.18), (-95.0, 4.2, 0.18))
+RING_CHANNEL = (4.05, 0.17)
 
 
 def boulder(m, x, z, sx, sz, top, seed, mat=ROCK):
@@ -65,56 +78,159 @@ def disc(m, x, y, z, rings, mat, sides=14, tone=1.0):
     return was
 
 
+def strip(m, points, wide, mat):
+    """A ribbon of blood through the points, `wide` across, lying flat or hanging down."""
+    was = None
+    for k, p in enumerate(points):
+        p = np.array(p, float)
+        way = np.array(points[min(k + 1, len(points) - 1)], float) - np.array(points[max(k - 1, 0)], float)
+        across = np.array((way[2], 0.0, -way[0]))
+        if np.linalg.norm(across) < 0.2 * np.linalg.norm(way):  # a fall: across is left to right
+            across = np.array((1.0, 0.0, 0.0))
+        across *= 0.5 * wide / np.linalg.norm(across)
+        now = [m.vert(tuple(p - across)), m.vert(tuple(p + across))]
+        if was:
+            m.quad(was[0], now[0], now[1], was[1], mat)
+            m.quad(was[1], now[1], now[0], was[0], mat)
+        was = now
+
+
+def line(a, b, step=0.35):
+    a, b = np.array(a, float), np.array(b, float)
+    n = max(1, int(np.linalg.norm(b - a) / step))
+    return [tuple(a + (b - a) * k / n) for k in range(n + 1)]
+
+
 def altar(m, rng):
-    """Two steps sunk in the ground, a narrow block, a broad slab with a bowl and the groove the blood runs off by."""
-    lb.box_part(m, [0.0, (0.16 + DEEP) / 2, 0.72, 2.3, 0.16 - DEEP, 1.16], STONE, 0.05, rng)
-    lb.box_part(m, [0.0, 0.45, 0.62, 1.34, 0.62, 0.74], STONE, 0.05, rng, 0.8)
-    slab = lb.prism([lb.cut_rect(-1.0, 1.0, 0.2, 1.26, 0.07, 0.74), lb.cut_rect(-1.04, 1.04, 0.16, 1.3, 0.09, 0.82),
-                     lb.cut_rect(-1.0, 1.0, 0.2, 1.26, 0.07, TOP)], 1.05)
-    lb.add_solid(m, lb.chip(slab, rng, 0.2, 2, 0.5), STONE, rng, 0.95)
+    """Steps, a thick stem, a broad bowl, and the blood that spills over its lip."""
     x, z = BOWL_AT
-    disc(m, x, TOP, z, ((0.4, -0.02), (0.38, 0.1), (0.3, 0.1), (0.26, 0.05)), STONE, tone=1.15)
-    last = disc(m, x, TOP, z, ((0.27, 0.055), (0.001, 0.055)), BOWL)
-    del last
-    # The groove: from the lip of the bowl over the edge of the slab, down its face.
-    for (x0, y0, z0), (x1, y1, z1), w in (((0.0, TOP + 0.006, z + 0.36), (0.0, TOP + 0.006, 1.262), 0.05),
-                                          ((0.0, TOP + 0.006, 1.262), (0.0, 0.83, 1.306), 0.05),
-                                          ((0.0, 0.83, 1.306), (0.0, 0.73, 1.268), 0.035)):
-        ids = [m.vert(p) for p in ((x0 - w, y0, z0), (x0 + w, y0, z0), (x1 + w, y1, z1), (x1 - w, y1, z1))]
-        m.tri(ids[0], ids[2], ids[1], BOWL)
-        m.tri(ids[0], ids[3], ids[2], BOWL)
+    lb.box_part(m, [0.0, (0.28 + DEEP) / 2, z, 2.5, 0.28 - DEEP, 1.4], STONE, 0.07, rng, 0.85)
+    lb.box_part(m, [0.0, 0.42, z, 1.6, 0.3, 1.0], STONE, 0.07, rng, 0.75)
+    disc(m, x, 0.5, z, ((0.5, 0.0), (0.34, 0.14), (0.28, 0.4), (0.4, 0.5), (WIDE * 0.75, 0.62), (WIDE, 0.8), (WIDE + 0.05, 0.9),
+                        (WIDE - 0.08, 0.92), (WIDE - 0.14, 0.82), (0.2, 0.74)), STONE, 18, 1.05)
+    disc(m, x, 0.0, z, ((WIDE - 0.1, LIP - 0.05), (0.3, LIP - 0.035), (0.001, LIP - 0.03)), FLOW, 18)
+    # Four dogteeth round the lip.
+    for a in (0.8, 2.35, -2.35, -0.8):
+        cx, cz = x + (WIDE - 0.02) * math.sin(a), z + (WIDE - 0.02) * math.cos(a)
+        disc(m, cx, LIP - 0.08, cz, ((0.09, 0.0), (0.05, 0.18), (0.001, 0.4)), STONE, 5, 0.9)
+    # Over the lip in three falls: forward, and to both sides; each ends on the step below and runs on to the floor.
+    for a, wide in ((0.0, 0.34), (1.57, 0.2), (-1.57, 0.2)):
+        sx, cz = math.sin(a), math.cos(a)
+        lip = [(x + sx * r, y, z + cz * r) for r, y in ((WIDE - 0.18, LIP - 0.045), (WIDE - 0.08, LIP + 0.04), (WIDE + 0.07, LIP + 0.01),
+                                                        (WIDE + 0.11, LIP - 0.2), (WIDE + 0.13, 0.9), (WIDE + 0.15, 0.6))]
+        far = 0.76 if a == 0.0 else 1.3
+        lip += [(x + sx * far, 0.3, z + cz * far), (x + sx * (far + 0.03), BLOOD_AT, z + cz * (far + 0.03))]
+        strip(m, lip, wide, FLOW)
 
 
-def seal(m, rng, x=0.0, y=1.62, z=0.06, r=0.46):
-    """The broken ring over the altar, cut in a slab that leans on the heap: the sign on the doors of the station."""
-    back = [[(px, py, pz - 0.1 * (py - 0.9)) for px, py, pz in ring] for ring in (
-        [(-0.82, 0.6, -0.3), (0.82, 0.6, -0.3), (0.82, 0.6, 0.06), (-0.82, 0.6, 0.06)],
-        [(-0.7, 2.2, -0.28), (0.66, 2.12, -0.28), (0.66, 2.12, 0.02), (-0.7, 2.2, 0.02)])]
-    lb.add_solid(m, lb.chip(lb.prism(back, 1.15), rng, 0.3, 2, 1.0), STONE, rng, 0.85)
-    n = 20
+def ring(m, rng):
+    """The broken ring over the altar, the sign on the doors of the station, as tall as two men: hewn stones on end."""
+    x, y, z = RING
+    n = 22
     for k in range(n):
-        if k in (3, 4, 5):
+        if k in (3, 4):
             continue
-        a, b = math.tau * k / n, math.tau * (k + 1) / n
-        faces = []
-        for w in (a + 0.02, b - 0.02):
-            c, s = math.cos(w), math.sin(w)
-            lean = -0.1 * (y + r * s - 0.9)
-            faces.append([(x + c * q, y + s * q, z + lean + d) for q, d in ((r - 0.07, -0.04), (r + 0.07, -0.04), (r + 0.05, 0.05), (r - 0.05, 0.05))])
-        lb.add_solid(m, lb.prism(faces), STONE, rng, 1.2)
+        a, b = math.tau * k / n, math.tau * (k + 1) / n - 0.012
+        inner, outer = RADIUS - 0.2 + rng.uniform(-0.02, 0.02), RADIUS + 0.22 + rng.uniform(-0.05, 0.12)
+        back, front = z - 0.28 + rng.uniform(-0.04, 0.04), z + 0.14 + rng.uniform(-0.05, 0.05)
+        faces = [[(x + r * math.cos(w), y + r * math.sin(w), d) for w, r in ((a, inner), (a, outer), (b, outer), (b, inner))] for d in (back, front)]
+        lb.add_solid(m, lb.chip(lb.prism(faces), rng, 0.09, 2, 0.5), STONE, rng, 0.9 + rng.uniform(-0.12, 0.12))
+        # A tooth of the ring's inner side, every other stone.
+        if k % 2 == 0:
+            w = (a + b) / 2
+            tip = [(x + r * math.cos(v), y + r * math.sin(v), d) for v, r, d in ((w - 0.06, inner, z - 0.1), (w + 0.06, inner, z - 0.1), (w, inner - 0.3, z - 0.02))]
+            rings = [[(px, py, pz) for px, py, pz in tip], [(px, py, pz + 0.12) for px, py, pz in tip]]
+            lb.add_solid(m, lb.prism(rings), STONE, rng, 0.75)
+    # The two stones that fell out of it.
+    block(m, 2.35, -0.25, 0.75, 0.42, DEEP, 0.55, 0.7, (0.28, 0.1), 31, 0.85)
+    block(m, 2.75, 0.75, 0.5, 0.4, DEEP, 0.22, -0.4, (0.12, -0.1), 32, 0.8)
+
+
+def figures():
+    """One of the two hooded figures, carved as the guards of the altar of challenge are (build_structures.guard):
+    points and faces in Godot space, as large as it stands here."""
+    out = []
+    for side, seed in ((1, 3), (-1, 14)):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        b = stone.Block((-3.8, -2.4, DEEP * 3 - 0.1), (3.8, 1.6, 7.7), 0.055)
+        bs.guard(b, side, seed)
+        bs.settle(b)
+        obj = stone.finish([b.carve(7000)], "figure")
+        points = [(v.co.x, v.co.y, v.co.z) for v in obj.data.vertices]
+        faces = [list(f.vertices) for f in obj.data.polygons]
+        out.append((side, points, faces))
+    return out
+
+
+# How large they stand, how far from the middle, and how far forward.
+FIGURE, APART_BY, FORWARD = 0.4, 1.28, 0.86
+
+
+def put_figures(m, carved):
+    for side, points, faces in carved:
+        # Seen from the front the first of them is on the viewer's left.
+        ids = [m.vert((-x * FIGURE - side * APART_BY, z * FIGURE, y * FIGURE + FORWARD)) for x, y, z in points]
+        for f in faces:
+            for k in range(1, len(f) - 1):
+                m.tri(ids[f[0]], ids[f[k]], ids[f[k + 1]], STONE, 1.15)
+        # What runs from its hands: down to the step and the floor.
+        hand = -side * (APART_BY + 0.13 * FIGURE)
+        inward = side * 0.05
+        for z, wide in ((FORWARD - 0.07, 0.12), (FORWARD + 0.09, 0.08)):
+            strip(m, [(hand, 5.4 * FIGURE, z), (hand + inward, 5.1 * FIGURE, z), (hand + inward * 1.5, 1.3, z), (hand + inward * 2.0, 0.34, z + 0.06),
+                      (hand + inward * 2.6, BLOOD_AT, z + 0.12)], wide, WEEP)
+
+
+def floor():
+    """Rows of wedge slabs round the altar, open where the channels run, the outermost broken and half gone."""
+    m, rng = lb.Mesh(), np.random.RandomState(73)
+    x0, z0 = BOWL_AT
+    rows = ((0.5, 1.75), (1.82, 2.85), (2.92, RING_CHANNEL[0] - RING_CHANNEL[1]), (RING_CHANNEL[0] + RING_CHANNEL[1], 5.15), (5.22, 5.9))
+    for row, (inner, outer) in enumerate(rows):
+        cuts = sorted(a % 360.0 for a, far, _ in CHANNELS if far > inner + 0.1)
+        for first, last in zip(cuts, cuts[1:] + [cuts[0] + 360.0]):
+            half = lambda at: next(math.degrees(w / 2 / max(inner, 0.9)) for a, _, w in CHANNELS if abs((a - at + 180.0) % 360.0 - 180.0) < 0.1)
+            lo, hi = first + half(first), last - half(last)
+            count = max(1, int(math.radians(hi - lo) * (inner + outer) / 2 / 1.15))
+            for k in range(count):
+                if row >= 3 and rng.uniform() < 0.12 * (row - 2):
+                    continue
+                a, b = math.radians(lo + (hi - lo) * k / count + 0.5), math.radians(lo + (hi - lo) * (k + 1) / count - 0.5)
+                top = FLOOR + rng.uniform(-0.03, 0.025)
+                far = outer + (rng.uniform(-0.35, 0.1) if row == len(rows) - 1 else 0.0)
+                arc = [a + (b - a) * t / 3 for t in range(4)]
+                ground = [(x0 + inner * math.sin(w), z0 + inner * math.cos(w)) for w in arc] + [(x0 + far * math.sin(w), z0 + far * math.cos(w)) for w in reversed(arc)]
+                faces = lb.prism([[(px, y, pz) for px, pz in ground] for y in (-0.35, top)], 1.08)
+                lb.add_solid(m, faces, STONE, rng, (0.98, 1.08, 1.02, 0.92, 0.86)[row] + rng.uniform(-0.08, 0.08), bottom=False)
+    # The blood: down every channel, round the ring of it, and in a pool before the front.
+    for degrees, far, wide in CHANNELS:
+        a = math.radians(degrees)
+        end = (x0 + far * math.sin(a), BLOOD_AT, z0 + far * math.cos(a))
+        strip(m, line((x0, BLOOD_AT, z0), end), wide * 0.92, FLOW)
+    r, wide = RING_CHANNEL
+    strip(m, [(x0 + r * math.sin(math.tau * k / 64), BLOOD_AT - 0.004, z0 + r * math.cos(math.tau * k / 64)) for k in range(65)], wide * 1.5, FLOW)
+    disc(m, x0, 0.0, z0 + 5.75, ((0.75, BLOOD_AT - 0.01), (0.4, BLOOD_AT + 0.004), (0.001, BLOOD_AT + 0.006)), FLOW, 20)
+    disc(m, x0, 0.0, z0 + 5.75, ((1.02, -0.3), (1.0, FLOOR + 0.04), (0.82, FLOOR + 0.04), (0.74, 0.0)), STONE, 20, 0.6)
+    # Stumps of stones that stood round the rim.
+    for k, degrees in enumerate((28, 66, 122, 158, -30, -70, -118, -150)):
+        a = math.radians(degrees)
+        r = 6.0 + rng.uniform(-0.2, 0.25)
+        block(m, x0 + r * math.sin(a), z0 + r * math.cos(a), 0.5, 0.34, -0.4, 0.35 + 0.45 * rng.uniform(), a + 0.3, (0.18, 0.1 * (-1) ** k), 40 + k, 0.65)
+    return m
+
+
+def seal(m, rng):
+    ring(m, rng)
 
 
 def rocks():
     m, rng = lb.Mesh(), np.random.RandomState(71)
-    for args in ((-1.25, -0.45, 2.3, 1.6, 1.95, 11), (1.2, -0.5, 2.3, 1.5, 1.6, 12), (0.05, -0.75, 1.7, 1.1, 2.35, 13), (-2.0, 0.55, 1.1, 1.2, 0.95, 14),
-                 (1.95, 0.6, 1.1, 1.1, 0.75, 15), (-2.55, -0.9, 0.9, 0.8, 0.6, 16), (2.5, -1.0, 0.9, 0.8, 0.5, 17), (-1.45, 1.35, 0.6, 0.5, 0.3, 18),
-                 (1.5, 1.45, 0.7, 0.5, 0.26, 19), (0.6, -1.5, 0.9, 0.6, 0.4, 20)):
+    for args in ((-1.35, -0.7, 2.2, 1.4, 1.9, 11), (1.25, -0.75, 2.2, 1.3, 1.55, 12), (0.05, -0.95, 1.7, 1.0, 2.3, 13), (-2.3, 0.0, 1.0, 1.1, 0.95, 14),
+                 (-2.55, -0.9, 0.9, 0.8, 0.6, 16), (2.5, -1.0, 0.9, 0.8, 0.5, 17), (0.6, -1.6, 0.9, 0.6, 0.4, 20)):
         boulder(m, *args)
-    p = lb.Props(5)
-    sb.stele(p, 1.05, -0.35, 0.72, 0.5, 2.3, lean=(0.42, -0.1), yaw=0.35, taper=0.8, seed=6, slant=(0.35, 0.1), band=False)
     altar(m, rng)
     seal(m, rng)
-    return lb.merged(m, p.solid)
+    return m
 
 
 def ruin():
@@ -122,28 +238,29 @@ def ruin():
     block(m, -1.3, -0.55, 2.1, 1.3, DEEP, 1.5, 0.12, (0.35, -0.1), 21)
     block(m, 1.25, -0.6, 1.9, 1.3, DEEP, 1.15, -0.2, (-0.3, 0.15), 22)
     block(m, 0.0, -0.7, 1.5, 0.9, DEEP, 2.1, 0.05, (0.25, 0.0), 23, 0.8)
-    block(m, -1.05, -0.6, 1.5, 0.8, 1.5, 2.15, 0.45, (-0.25, 0.2), 24, 1.0)
-    block(m, -2.05, 0.55, 0.9, 1.1, DEEP, 0.7, 0.3, (0.2, 0.2), 25)
-    block(m, 2.0, 0.55, 1.0, 0.9, DEEP, 0.55, -0.5, (-0.2, 0.1), 26, 0.8)
-    block(m, 1.6, 1.4, 0.7, 0.5, DEEP, 0.22, 0.7, (0.1, 0.1), 27)
+    block(m, -1.05, -0.75, 1.5, 0.7, 1.5, 2.15, 0.45, (-0.25, 0.2), 24, 1.0)
+    block(m, -2.3, 0.0, 0.8, 0.9, DEEP, 0.7, 0.3, (0.2, 0.2), 25)
     block(m, -2.5, -1.0, 0.8, 0.7, DEEP, 0.4, 0.9, (0.1, 0.1), 28)
-    p = lb.Props(8)
-    sb.stele(p, 1.1, -0.45, 0.8, 0.6, 2.25, lean=(0.3, -0.05), yaw=0.2, taper=0.85, seed=9, slant=(0.4, 0.1), band=False)
     altar(m, rng)
     seal(m, rng)
-    return lb.merged(m, p.solid)
+    return m
 
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     out = args[args.index("--out") + 1]
-    lb.MATERIALS[BOWL] = ((0.02, 0.018, 0.022), 0.0, False)
+    carved = figures()
+    blood = (FLOW, WEEP)
+    for mat in blood:
+        lb.MATERIALS[mat] = ((0.1, 0.004, 0.006), 0.0, False)
     lb._clear_scene()
     materials = lb.make_materials()
-    for name, make in (("void_altar_rocks", rocks), ("void_altar_ruin", ruin)):
+    for name, make in (("void_altar_rocks", rocks), ("void_altar_ruin", ruin), ("void_altar_floor", floor)):
         m = make()
+        if make != floor:
+            put_figures(m, carved)
         lb.weather(m, lambda x, z: 0.0, 77, 0.5)
-        for i in {v for f, mat in zip(m.f, m.mat) if mat == BOWL for v in f}:
+        for i in {v for f, mat in zip(m.f, m.mat) if mat in blood for v in f}:
             m.col[i] = (1.0, 1.0, 1.0)
         lb._clear_scene()
         obj = lb.mesh_object(name, m, materials)
