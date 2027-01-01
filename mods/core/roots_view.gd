@@ -7,6 +7,7 @@ extends RefCounted
 const RootsPlan := preload("res://mods/core/roots_plan.gd")
 const RootsFloor := preload("res://mods/core/roots_floor.gd")
 const TreeView := preload("res://mods/core/tree_view.gd")
+const TreeGround := preload("res://mods/core/tree_ground.gd")
 ## A root's skin is drawn a little inside of what is walked on (RootsPlan.SOLID), so feet stand on it, not in it.
 const SKIN := 0.93
 ## Side of the squares the roots are gathered into, one mesh each, metres.
@@ -26,6 +27,8 @@ var _crown: ShaderMaterial
 var _sprig: ShaderMaterial
 ## The materials of the tree kit's models, and the leaves of the crowns grown here.
 var _kit: Dictionary = {}
+## [spine, radii] of the thin roots drawn last.
+var _runners: Array = []
 
 
 static func register(api: ModApi, planet_id: String) -> void:
@@ -61,6 +64,7 @@ func take(ctx: Dictionary) -> void:
 	_light_hollow(root, level.layout, plan)
 	RootsFloor.draw(root, level.layout, plan)
 	_draw_runners(root, level.layout, plan)
+	_cover_feet(level, plan)
 
 
 ## Where the ground under a root stands higher than its skin reaches down (under the belly, where an arch lifts off),
@@ -178,11 +182,29 @@ func _bark_pieces(level: Level) -> void:
 	TreeView.dress(level, drawn)
 
 
+## Grass and moss where the grown roots go into the ground (tree_ground.gd).
+func _cover_feet(level: Level, plan: Dictionary) -> void:
+	var ground: Node3D = TreeGround.of(level)
+	for root: Dictionary in plan.roots:
+		var pts: PackedVector2Array = root.pts
+		var spine := PackedVector3Array()
+		var radii := PackedFloat32Array()
+		for i in pts.size():
+			var p := pts[0] if root.pillar else pts[i]
+			spine.append(Vector3(pts[i].x, RootsPlan.floor_at(plan, p.x, p.y) + float(root.y[i]), pts[i].y))
+			radii.append(float(root.r[i]) * SKIN)
+		if pts.size() > 1:
+			ground.cover_tube(spine, radii)
+	for runner: Array in _runners:
+		ground.cover_tube(runner[0], runner[1])
+
+
 ## Thin roots that surface and dive again round the landing and here and there beside the ways.
 func _draw_runners(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(plan.seed) ^ 0x52554E52
 	var into := _Skins.new()
+	_runners.clear()
 	var spots: Array = []
 	for i in 11:
 		var a := TAU * i / 11.0 + rng.randf_range(-0.25, 0.25)
@@ -212,6 +234,7 @@ func _draw_runners(root: Node3D, layout: LevelGenerator.Layout, plan: Dictionary
 			heading += rng.randf_range(-0.34, 0.34)
 			p += Vector2.from_angle(heading) * 0.85
 		_tube(into, spine, radii, 7, n * 37 + 11, 0.0, low, 0.0)
+		_runners.append([spine, radii])
 	into.commit(root, _bark, false)
 
 

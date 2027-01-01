@@ -20,9 +20,13 @@ uniform float glow_energy = 1.1;
 uniform float soften = 0.0;
 uniform bool triplanar = false;
 uniform bool of_roots = false;
+// How high the ground climbs up the foot of the wood, metres, and how much it is darkened near it.
+uniform float ground_climb = 0.4;
+uniform float ground_grime = 0.55;
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
+#include "res://src/client/ground_blend.gdshaderinc"
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
@@ -111,6 +115,10 @@ void fragment() {
 		bumped = normalize(t * most * m.x * depth - b * most * m.y * depth + NORMAL * up);
 		relief = 1.0;
 	}
+
+	// The foot goes over into the ground in the ground's own colour (tree_ground.gd hides the rest of the line). Moss
+	// lies on top of that.
+	col = meet_ground(col, world_pos, ground_climb, ground_grime);
 
 	// Moss: cushions on the backs and in the joints, in patches up from the ground.
 	vec2 round_it = world_pos.xz + world_pos.y * vec2(0.83, -0.71);

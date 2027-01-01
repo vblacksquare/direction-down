@@ -392,6 +392,12 @@ the boxes alone (`Level.hover_at`). Outside the generated square `height_at` rea
 
 ### Visuals (clients)
 
+Where wood meets the ground, three things hide the line, all of them only drawn: the bark fades into the colour of the
+ground under it (`tree_bark.gdshader`), tufts grow along the foot, and a low heap of earth, moss or drifted snow lies
+against it (`mods/core/tree_ground.gd`). It finds the line in the model of every piece with wood materials
+(`tree_bark`, `tree_dead`, `tree_end`, `bark`, `deadwood`, or the bark shader) at the height of the real ground, and
+along the great roots. A planet's look is `TreeGround.styles[id]`.
+
 `TerrainView` makes one indexed mesh per 20 m chunk (shared vertices, smooth normals) from the same height field.
 Per sample it computes a colour from noise at unrelated scales (three grass tones, meadow, dry patches), rock on
 steep slopes, mud and sand 2.5 m round water, scorch in craters (nothing follows the block grid), and the

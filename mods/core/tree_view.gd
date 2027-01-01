@@ -32,6 +32,7 @@ static func bark_material(look: Dictionary = {}) -> ShaderMaterial:
 	made.set_shader_parameter("moss_albedo", load(MOSS))
 	for key: String in look:
 		made.set_shader_parameter(key, look[key])
+	GroundBlend.register(made)
 	return made
 
 
