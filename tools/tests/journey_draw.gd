@@ -25,11 +25,9 @@ func _ready() -> void:
 	add_child(_world)
 	_world.setup_server(1)
 	_world.set_physics_process(false)
-	# The game's end is taken out: rounds are what the draw does without one.
-	var ends := Journey.ends()
-	_check("the game has an end to take out", ends.is_empty(), false)
-	for id in ends:
-		Content.planets.erase(id)
+	# The game's own end is hidden: no ship flies to it, and round follows round.
+	var ends := Content.planets.values().filter(func(def: PlanetDef) -> bool: return def.journey_end)
+	_check("the game has an end, and the draw never comes to it", [ends.is_empty(), Journey.ends()], [false, []])
 	var real: Dictionary = Content.planets.duplicate()
 	_check_seeds("the game's own planets", Journey.route(), GREEN)
 	_check_order_of_registration()

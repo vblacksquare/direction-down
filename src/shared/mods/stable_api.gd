@@ -56,6 +56,7 @@ const LIST := {
 		"flight": "Server: ShipFlight, the time aboard the ship between two planets (since 1.19)",
 		"in_flight": "Whether the players are aboard the ship between two planets (since 1.19)",
 		"stages": "Server: Stages",
+		"journey": "Server: Journey, the way from planet to planet (since API 1.37)",
 		"level_info": "Since 1.21: the level being played, on both sides: `{\"planet\", \"stage\", \"cleared\", \"seed\", \"time\", \"mode\", ...}`, `time` being the second of the run at which it began",
 		"hud": "Client: the HUD, or null",
 		"set_dial": "Server: turns a dial (Dials) for one source until the run ends; 1 takes it back",
@@ -338,6 +339,11 @@ const LIST := {
 	}],
 	"Stages": ["res://src/server/stages.gd", "`world.stages`", {
 		"info": "The level being played: `seed`, `stage`, `planet`, `data`, `mode`, `options`",
+	}],
+	"Journey": ["res://src/server/journey.gd", "`world.journey`, since API 1.37", {
+		"can_cross": "Whether the party is still on the planet and may leave it by a way of its own",
+		"cross": "Takes everybody to `planet` as the next stage at once, without the ship: the planet left does not burn and does not count as cleared",
+		"expect": "Begins to work out the planet of a `cross` that is soon to come, which then takes less time",
 	}],
 	"Combat": ["res://src/server/combat.gd", "static, on the server", {
 		"deal": "Damage with everything that belongs to it", "roll": "Whether a chance comes true, with the body's luck",

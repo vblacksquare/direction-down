@@ -3371,6 +3371,7 @@ player now, `{currency, price}`: a price is set for the planet and rises with wh
 | `body_size` | The solid box players and shots run into, `Vector3` in metres before `scale` (default 1.2 x 0.7 x 0.8); `Vector3.ZERO` to walk through it |
 | `obstacle` | Since API 1.18. `true`: the body is part of the ground too, so enemies go round it (or over it, up to 0.7 m high) and projectiles stop on it. Without it they pass through |
 | `upright` | Since API 1.19. `true` for a structure: it stands straight on a slope (let the model reach a metre below y = 0) and is placed on fairly level open ground with room for its whole body, apart from the others |
+| `turn` | Since API 1.37. `func(level, position) -> float`: which way it stands, radians round the vertical, the same for the model and the body; asked on the server and on every client, so it may depend on nothing else. Without it every one faces +Z |
 | `reach` | Since API 1.19. How far from its middle a player can use it, metres. By default 2.5, or 1.2 past the corner of a wider body |
 | `remove_on_use` | Gone once used; otherwise it stays, open and with its glow off |
 | `model`, `scale`, `color`, `rarity`, `glow` | A .glb with `body` and `neon` surfaces; `color` paints the body, the neon takes the colour of `rarity`, or `glow` without one. Without a model: a box |
@@ -4635,6 +4636,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `picture` | A picture of it (`.png`, `.jpg`, `.webp`, best 1280x576) for the lobby's cards of the modes that begin here |
 | `journey_order` | 0 or more (100): [the journey](#the-journey) comes here; negative: it does not. The order of a run is drawn; only a mode with a planet of its own goes by this number |
 | `journey_end` | `true` (since API 1.35): a drawn journey ends here: it comes after the planets of a round, always, and nowhere from here ([the journey](#the-journey)) |
+| `journey_hidden` | `true` (since API 1.37), with `journey_end`: no ship flies to this end and round follows round; the party has to find a way of its own there (`world.journey.cross`) |
 | `green` | `true`: living green land, a run may begin here (since API 1.31) |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
@@ -4775,15 +4777,25 @@ api.journey(["ice", "", "ashen_coast"])                   # or the whole route; 
 **The end of the journey** (since API 1.35). A planet with `"journey_end": true` is where a drawn journey is over. It
 follows the four planets of the first round, always (fewer planets: all of them), and nothing is flown to from it: no
 next planet, no second round, no vote to fly home in its evacuation. It is out of the draw whatever its
-`journey_order`. The game has one of its own. With several such planets the run's seed draws one, so
-a mod may bring an end of its own beside the game's, or take the game's out (`api.remove("planet", id)`) and
-round follows round without end, as before. Stages are then counted on ("Stage 5", no "Loop 2"). A run saved further on,
-under the old rounds, flies to the end after the planet it stands on. A mod's fixed route (`api.journey`) and a mode with
-a `planet` of its own are not touched.
+`journey_order`. With several such planets the run's seed draws one. Stages are then counted on ("Stage 5", no
+"Loop 2"). A run saved further on, under the old rounds, flies to the end after the planet it stands on. A mod's fixed
+route (`api.journey`) and a mode with a `planet` of its own are not touched.
 
 ```gdscript
 api.planet({"id": "last_door", "journey_end": true, "boss": "keeper_of_the_door", ...})
 ```
+
+With `"journey_hidden": true` as well (since API 1.37) the ship never flies there: round follows round without end, and
+the journey is over only for a party that gets there by a way of its own. The game's own end is such a one. On the server:
+
+```gdscript
+if world.journey.can_cross():            # not aboard the ship, not burning, the run not over
+	world.journey.expect("last_door")    # begins to work it out, if the crossing comes only in some seconds
+	world.journey.cross("last_door")     # everybody alive or fallen, at once, as the next stage
+```
+
+`cross` takes the party to any planet, not only to an end: there is no flight between, the fallen come back as they do
+aboard, what gold is left becomes experience, and the planet left does not burn and does not count as cleared.
 
 A mode with a `planet` of its own begins its journey there and goes on in a fixed order: by `journey_order`, equal ones in
 the order of registration. `level.choose` may still change any stage, and the hook `evacuation.end` (`home`, mutable) may
