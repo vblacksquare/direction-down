@@ -380,7 +380,14 @@ coordinates, craters, river, and `target_rect` / `spawn_rect` (x, z in metres), 
 The terrain is cut into 20 m chunks, each one trimesh (`ConcavePolygonShape3D`, not a `HeightMapShape3D`: Jolt
 wants square height maps and the diagonal of its triangles is not ours), built from the final height field.
 Props are `StaticBody3D`s on layer 1: the mesh of the piece's model as it is seen, to its very top (`PieceSolid`;
-`*_decor` and `*_leaves` nodes are not solid), or its `boxes` when it has no model. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
+`*_decor` and `*_leaves` nodes are not solid), or its `boxes` when it has no model. A file `<model>.solid.res` next
+to the model (an `ArrayMesh` in the piece's own space) is solid instead of the model, which is then only drawn: the
+trees of the game were remade over the solid they had before. `tools/old_solids.sh` writes those files, and
+`tools/blender/solids/<model>.npz` with the same faces, from the commit before the trees were remade. A Blender builder
+that finds the `.npz` of a piece fits the drawn wood to it at every height (`tree_kit.conform`): wood that stands far
+outside it is cut away, and what of it the new model leaves bare is drawn in bark, so that nothing is walked on, climbed,
+shot or hidden behind that cannot be seen (`tools/tests/tree_solid.gd`). Rebuilding a model does not rewrite these
+files; delete both to make the model itself solid again. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
 centre read on the same triangles, and the top of any prop over it: of the mesh within the boxes and of what goes on up
 from there without a break (a spire, a tower, the tip of a rock), so climbers follow a player to its top. What only hangs
 over the boxes (an arch, a lintel, the slab of a tier over open air) is not in it, and enemies pass under. Flyers go by
@@ -388,6 +395,14 @@ the boxes alone (`Level.hover_at`). Outside the generated square `height_at` rea
 `Level.is_water` keeps chests and enemy spawns out of it.
 
 ### Visuals (clients)
+
+Where wood meets the ground the line is hidden, all of it drawn only: the bark fades into the colour of the ground
+under it (`tree_bark.gdshader`), and along the line lies a skirt, a low ragged bank of earth, moss or drifted snow
+with grass, reeds or straw growing out of it (`mods/core/tree_ground.gd`, one instance per 1.5 m of line, thinned by
+the setting `grass_density`, at most `MOST` on a level). It finds the line in the model of every piece with wood
+materials (`tree_bark`, `tree_dead`, `tree_end`, `bark`, `deadwood`, or the bark shader) at the height of the real
+ground, and along the great roots. Where the foot of a model hangs over its ground or the bed of the water, roots of
+its own bark reach down to it. A planet's look is `TreeGround.styles[id]`.
 
 `TerrainView` makes one indexed mesh per 20 m chunk (shared vertices, smooth normals) from the same height field.
 Per sample it computes a colour from noise at unrelated scales (three grass tones, meadow, dry patches), rock on

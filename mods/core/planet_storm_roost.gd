@@ -1,6 +1,11 @@
 extends RefCounted
 ## A planet of the base game, the Storm Roost: nesting cliffs over a storm, shelves of rock joined by narrow ways.
 
+const TreeDress := preload("tree_dress.gd")
+## The wood and leaves of its trees (tree_dress.gd): warm brown bark, wet olive leaves.
+const TREES := {"bark": {"tint": Vector3(1.5, 1.18, 0.9), "colour_kept": 0.95, "moss_amount": 0.35, "normal_depth": 1.4},
+	"leaf": {"leaf_dark": Color(0.085, 0.105, 0.06), "leaf_mid": Color(0.2, 0.215, 0.105),
+		"leaf_lit": Color(0.36, 0.34, 0.17)}}
 const Plan := preload("storm_roost_plan.gd")
 const RoostSky := preload("storm_roost_sky.gd")
 const Clutches := preload("storm_clutches.gd")
@@ -98,6 +103,7 @@ static func register(api: ModApi) -> void:
 	_moods(api)
 	_surroundings(api)
 	RoostSky.register(api, ID)
+	TreeDress.register(api, ID, TREES)
 	Clutches.register(api, ID)
 
 

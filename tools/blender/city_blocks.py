@@ -33,6 +33,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import level_blocks as lb  # noqa: E402
 import city_life as life  # noqa: E402
 import city_marks as marks  # noqa: E402
+import dead_trees as wood  # noqa: E402
+import root_blocks  # noqa: E402
+import tree_kit as tk  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/native_city"
 WINDOW = "nc_window"
@@ -50,6 +53,10 @@ TREAD = 0.7
 
 lb.MATERIALS[WINDOW] = ((0.95, 0.6, 0.24), 1.1, False)
 lb.MATERIALS[GLOW] = ((0.95, 0.6, 0.24), 0.2, True)
+lb.MATERIALS.update(tk.MATERIALS)  # the courtyard trees
+
+# The pieces with a tree in them.
+TREES = {"nc_yard_tree_1x1", "nc_court_2x2_a"}
 
 # Pieces that stand on an edge of their block: the check that their border can be walked does not hold for them.
 EDGE = {"nc_wall_t1_a", "nc_wall_t1_b", "nc_wall_t2_a", "nc_stair_t1_a", "nc_stair_t2_a", "nc_aqueduct_1x1",
@@ -73,7 +80,7 @@ def city_weather(m, ground, seed, moss=0.5):
     broad = lb.value_noise(seed, xs, zs, 4.0) * 0.5 + lb.value_noise(seed + 1, xs + ys * 0.7, zs - ys, 1.5) * 0.5
     fine = lb.value_noise(seed + 2, xs * 1.3 + ys, zs * 1.3, 0.5)
     for i, (x, y, z) in enumerate(m.v):
-        if i in keep:
+        if i in keep or i in m.raw:
             continue
         k = 0.8 + 0.15 * float(broad[i]) + 0.07 * float(fine[i])
         r, g, b = (c * k for c in m.col[i])
@@ -301,19 +308,74 @@ def lamp_post(p, x, z, base=0.0, height=3.4, at=0.05):
     lantern_glass(p, x, z, base + height + 0.1, 0.24, 0.42, at, floor=base, pool=3.4)
 
 
-def dead_tree(p, x, z, seed, height=4.6):
-    """A tree somebody watered until last week."""
+def old_tree(p, x, z, seed, height=4.6):
+    """A tree somebody has tended for generations and watered until last week: a thick knotted trunk that grips the
+    ground, boughs spread level, a crown like an umbrella. Worn dark stones are laid round it."""
     rng = np.random.RandomState(seed)
     m = p.aerial
-    p.solid_box(x, z, 0.44, 0.44, -0.05, 1.6, "native_metal")
-    trunk = [(x, 1.4, z), (x + 0.12, height * 0.55, z - 0.08), (x - 0.05, height * 0.72, z + 0.05)]
-    lb.sweep(m, trunk, [0.2, 0.15, 0.11], 6, "native_metal", rng=rng)
-    for k in range(5):
-        a = k * 1.35 + rng.uniform(0, 0.6)
-        start = trunk[1] if k < 2 else trunk[2]
-        mid = (start[0] + 0.75 * math.cos(a), start[1] + rng.uniform(0.3, 0.9), start[2] + 0.75 * math.sin(a))
-        end = (start[0] + 1.6 * math.cos(a), mid[1] + rng.uniform(0.2, 0.9), start[2] + 1.6 * math.sin(a))
-        lb.sweep(m, [start, mid, end], [0.1, 0.06, 0.015], 4, "native_metal", rng=rng)
+    # The box of its trunk, and the numbers the box took from the piece's stream when it was drawn.
+    p.boxes.append([round(v, 3) for v in (x, 0.775, z, 0.44, 1.65, 0.44)])
+    lb.spend(p.rng, 5)
+    girth = 0.62 if height > 5.0 else 0.46
+    top = height * 0.62
+
+    def at(dx, y, dz):
+        return (x + dx, y, z + dz)
+
+    trunk = [at(0.0, -0.05, 0.0), at(0.14, top * 0.2, -0.08), at(-0.18, top * 0.48, 0.12), at(0.12, top * 0.76, 0.06),
+             at(0.0, top, 0.0)]
+    wood.trunk(m, trunk, [girth, girth * 0.72, girth * 0.66, girth * 0.72, girth * 0.46], seed * 7, tk.BARK, sides=8,
+               strands=4, turn=2.8, foot=1.95, strand=0.55, depth=0.3)
+    for k in range(3):  # the knots of old wounds
+        a = k * 2.3 + rng.uniform(0, 1.0)
+        y = top * (0.24 + 0.22 * k)
+        r = girth * 0.62
+        tk.tube(m, [at(math.cos(a) * r * 0.5, y - 0.1, math.sin(a) * r * 0.5), at(math.cos(a) * r, y, math.sin(a) * r),
+                    at(math.cos(a) * r * 1.25, y + 0.12, math.sin(a) * r * 1.25)], [girth * 0.3, girth * 0.32, 0.03],
+                seed + 50 + k, 6, tk.BARK, 0.25, step=wood.PLAIN)
+    spread = height * 0.64  # wide and full, as drawn: the crown far outreaches the trunk
+    ring = 8 if height > 5.0 else 6
+    turn = rng.uniform(0, 6.28)
+    masses = [(at(rng.uniform(-0.3, 0.3), height * 1.04, rng.uniform(-0.3, 0.3)), spread * 0.62)]
+    for k in range(ring):
+        a = turn + 2 * math.pi * k / ring + rng.uniform(-0.2, 0.2)
+        far = spread * rng.uniform(0.78, 1.0)
+        high = height * (0.83 + 0.09 * (k % 2)) + rng.uniform(-0.15, 0.15)
+        masses.append((at(math.cos(a) * far, high, math.sin(a) * far), spread * rng.uniform(0.42, 0.5)))
+    for k in range(ring // 2):  # the top of the umbrella, over the gaps of the ring
+        a = turn + 2 * math.pi * (k + 0.25) / (ring // 2)
+        masses.append((at(math.cos(a) * spread * 0.48, height * 1.1, math.sin(a) * spread * 0.48), spread * 0.38))
+    for n, (centre, rx) in enumerate(masses):
+        if 0 < n <= ring:
+            # A bough out to every cloud of leaves, nearly level at its end.
+            start = at((centre[0] - x) * 0.05, top * (0.72 + 0.06 * (n % 4)), (centre[2] - z) * 0.05)
+            end = (centre[0], centre[1] - rx * 0.16, centre[2])
+            spine, rad = tk.bough(m, start, end, girth * 0.34, girth * 0.08, seed + n * 5, rise=0.14, kink=0.07,
+                                  points=4, sides=6, twist=0.5)
+            fork, d = tk.along(spine, 0.5)
+            side = np.cross(d, (0.0, 1.0, 0.0))
+            side *= (1.0 if n % 2 else -1.0) / max(float(np.linalg.norm(side)), 1e-9)
+            tip = fork + side * rx * 0.8 + d * rx * 0.4 + np.array((0.0, rx * 0.38, 0.0))
+            tk.tube(m, [fork, (fork + tip) / 2 + np.array((0.0, -0.06, 0.0)), tip], [girth * 0.14, girth * 0.09, 0.02],
+                    seed + 30 + n, 4, tk.BARK, 0.1, cap0=None, step=wood.PLAIN)
+        tk.pad(m, centre, rx, rx * 0.46, seed + n * 11, light=1.0 if centre[1] > height * 0.95 else 0.86,
+               cards=int(10 + rx * 7), size=rx * 0.98)
+    # Worn dark stones laid in a ring, set a little unevenly.
+    far = 2.55 if height > 5.0 else 1.45
+    count = 13 if height > 5.0 else 9
+    for k in range(count):
+        a0 = 2 * math.pi * (k + 0.05) / count + rng.uniform(-0.03, 0.03)
+        a1 = 2 * math.pi * (k + 0.94) / count + rng.uniform(-0.03, 0.03)
+        inner, outer = far + rng.uniform(-0.08, 0.08), far + 0.55 + rng.uniform(-0.1, 0.14)
+        high = 0.075 + rng.uniform(0.0, 0.035)
+        ids = [p.decor.vert((x + r * math.cos(b), y, z + r * math.sin(b)))
+               for y in (-0.03, high) for r, b in ((inner, a0), (outer, a0), (outer, a1), (inner, a1))]
+        tint = rng.uniform(2.1, 2.7)  # pale: at night a darker ring is lost in the paving
+        centre = (x + (far + 0.28) * math.cos((a0 + a1) / 2), -0.2, z + (far + 0.28) * math.sin((a0 + a1) / 2))
+        p.decor.quad(ids[4], ids[5], ids[6], ids[7], "native_stone", tint * 1.2, centre)
+        for i in range(4):
+            j = (i + 1) % 4
+            p.decor.quad(ids[i], ids[j], ids[4 + j], ids[4 + i], "native_stone", tint * 0.7, centre)
 
 
 def flight_up(p, x0, x1, z_low, direction, top, base=0.0):
@@ -490,7 +552,7 @@ def house_court(seed):
         lantern_glass(p, 0.0, 6.6, top - 1.0, 0.22, 0.4, 0.02, floor=0.0, pool=3.2)
         flight_up(p, -4.4, -2.8, 2.4, -1, top)
         flight_up(p, 2.8, 4.4, -2.0, 1, top)
-        dead_tree(p, 1.0, -0.6, seed)
+        old_tree(p, 1.0, -0.6, seed)
         rng = np.random.RandomState(seed)
         life.washing_line(p.decor, (-4.3, 3.05, 2.9), (4.3, 3.15, 1.2), rng)
         life.washing_line(p.decor, (-4.3, 3.0, -1.6), (-1.0, 3.2, -4.3), rng)
@@ -641,7 +703,11 @@ def yard_tree(seed):
     def make(p):
         for x, z, sx, sz in ((0.0, -1.6, 3.8, 0.6), (0.0, 1.6, 3.8, 0.6), (-1.6, 0.0, 0.6, 2.6), (1.6, 0.0, 0.6, 2.6)):
             low_wall(p, x, z, sx, sz, 0.55)
-        dead_tree(p, 0.0, 0.0, seed, 5.4)
+            # Pale coping on the bed's wall (drawn only), or the bed cannot be made out after dark.
+            ids = [p.decor.vert((x + a * (sx / 2 - 0.06), 0.565, z + b * (sz / 2 - 0.06)), (2.3, 2.3, 2.3))
+                   for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            p.decor.quad(*ids, "native_stone", 1.0, (x, -1.0, z))
+        old_tree(p, 0.0, 0.0, seed, 5.4)
         low_wall(p, -3.2, 3.3, 1.6, 0.7, 0.6)  # a bench
         low_wall(p, 3.2, -3.3, 1.6, 0.7, 0.6)
         lamp_post(p, -3.5, -3.5, at=0.55)
@@ -1170,6 +1236,10 @@ def main():
         return out
 
     lb.piece_json = piece_json
+    # The trees are wood of the tree kit, their roots and boughs beyond the box of the trunk; leaves are not solid.
+    plain_verify = lb.verify_roundtrip
+    lb.verify_roundtrip = lambda pid, *rest: (-1e9, 0.0, -1e9) if pid in TREES else plain_verify(pid, *rest)
+    root_blocks.part_leaves((tk.LEAF,))
     lb.main()
 
 

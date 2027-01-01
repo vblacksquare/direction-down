@@ -18,11 +18,14 @@ import math
 import os
 import sys
 
+import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import coast_blocks as coast  # noqa: E402
+import dead_trees as dead  # noqa: E402
 import level_blocks as lb  # noqa: E402
+import tree_kit as tk  # noqa: E402
 
 PLANET1_OUT = "mods/core/level/planet1/scenes"
 COAST_OUT = "mods/core/level/ashen_coast/scenes"
@@ -164,38 +167,46 @@ def stalks(p, x, z, count, radius, tall, seed, stem=(0.07, 0.065, 0.05), head=(0
     p.late.append(late)
 
 
-def dead_tree(p, x, z, height, seed, mat="rock_brown", tint=0.75):
-    """A dead tree: a crooked trunk (solid as high as a hero) and bare crooked branches above it."""
+def dead_tree(p, x, z, height, seed, mat=tk.BARK):
+    """A dead tree: a twisted trunk that grips the ground (solid as high as a hero) and crooked forked boughs above."""
     rng = np.random.RandomState(seed)
     r = height * 0.075
     lean = (rng.uniform(-0.09, 0.09) * height, rng.uniform(-0.09, 0.09) * height)
 
-    def at(t, k):
+    def ring(t, k):
         y = -0.05 + height * t
         cx, cz = x + lean[0] * t * t, z + lean[1] * t * t
         return [(cx + r * k * math.cos(i * math.pi / 3 + t), y, cz + r * k * math.sin(i * math.pi / 3 + t)) for i in range(6)]
 
     for a, b, ka, kb in ((0.0, 0.07, 2.0, 1.15), (0.07, 0.26, 1.15, 0.92), (0.26, 0.45, 0.92, 0.75)):
-        rings = [at(a, ka), at(b, kb)]
-        _storey(p, rings[0], rings[1], mat, rng, tint)
-        _box_round(p, rings)
-    top = (x + lean[0] * 0.2, height * 0.45, z + lean[1] * 0.2)
-    lb.sweep(p.aerial, [top, (x + lean[0] * 0.55, height * 0.75, z + lean[1] * 0.55),
-                        (x + lean[0] + rng.uniform(-0.3, 0.3), height, z + lean[1] + rng.uniform(-0.3, 0.3))],
-             [r * 0.75, r * 0.45, r * 0.08], 6, mat, rng=rng)
-    for i in range(7):
-        t = rng.uniform(0.4, 0.82)
-        a = i * 2.4 + rng.uniform(-0.4, 0.4)
-        reach = height * rng.uniform(0.2, 0.42) * (1.15 - t)* 1.5
-        base = (x + lean[0] * t * t, height * t, z + lean[1] * t * t)
-        elbow = (base[0] + math.cos(a) * reach * 0.55, base[1] + reach * rng.uniform(0.15, 0.4),
-                 base[2] + math.sin(a) * reach * 0.55)
-        tip = (base[0] + math.cos(a + 0.35) * reach, elbow[1] + reach * rng.uniform(-0.05, 0.5),
-               base[2] + math.sin(a + 0.35) * reach)
-        wide = r * 0.42 * (1.2 - t)
-        lb.sweep(p.aerial, [base, elbow, tip], [wide, wide * 0.6, wide * 0.12], 5, mat, rng=rng)
-        twig = (elbow[0] + math.cos(a - 0.9) * reach * 0.35, elbow[1] + reach * 0.3, elbow[2] + math.sin(a - 0.9) * reach * 0.35)
-        lb.sweep(p.aerial, [elbow, twig], [wide * 0.4, wide * 0.06], 4, mat, rng=rng)
+        _box_round(p, [ring(a, ka), ring(b, kb)])
+
+    big = height > 5.0
+    wobble = r * 0.9
+    pts = []
+    for t, w in ((0.0, 0.0), (0.12, 0.3), (0.29, -0.4), (0.45, 0.35), (0.65, -1.0), (0.83, 0.75), (0.93, -0.2), (1.03, 0.15)):
+        pts.append((x + lean[0] * t * t + wobble * w * math.cos(seed * 1.7), -0.05 + height * t,
+                    z + lean[1] * t * t + wobble * w * math.sin(seed * 1.7)))
+    radii = [r * k for k in (1.2, 1.02, 0.88, 0.76, 0.58, 0.44, 0.34, 0.2)]
+    spine, rad = dead.trunk(p.aerial, pts, radii, seed, mat, sides=6 if big else 5, strands=3, turn=2.4, foot=2.1,
+                            strand=0.56, depth=0.26)
+    count = 7 if height > 9.0 else (6 if big else 4)
+    for i in range(count):
+        t = 0.41 + 0.4 * (i + rng.uniform(0.15, 0.85)) / count
+        a = i * 2.4 + seed + rng.uniform(-0.4, 0.4)
+        reach = height * rng.uniform(0.25, 0.37) * (1.3 - t)
+        at, _d = tk.along(spine, t)
+        tip = at + np.array((math.cos(a) * reach, reach * rng.uniform(0.3, 0.85), math.sin(a) * reach))
+        tip[1] = min(tip[1], height * 0.9)  # the dead stem stands over its boughs
+        dead.limb(p.aerial, at, tip, tk.radius_at(rad, t) * 0.78, seed + 11 + i, mat, sides=5 if big else 4,
+                  points=4, twigs=1 + (i % 2 if big else 0), reach=0.45, up=0.5, kink=0.13, rise=0.05,
+                  broken=i % 4 == 3, stubs=1 if i % 3 == 0 else 0)
+    # A crown that died back: two thin leaders under the spike of the stem.
+    top, _d = tk.along(spine, 0.84)
+    for i in range(2):
+        a = seed * 0.9 + i * 3.4
+        dead.limb(p.aerial, top, top + np.array((math.cos(a), 0.8 - 0.4 * i, math.sin(a))) * height * 0.08,
+                  r * (0.3 - 0.08 * i), seed + 31 + i, mat, sides=4, points=3, twigs=1, reach=0.5)
 
 
 def mound(f, seed, cx=0.0, cz=0.0, r=3.6, height=0.28):
@@ -364,7 +375,7 @@ def basalt_cluster(seed):
 
 def driftwood_tree(seed):
     def build(f, p):
-        dead_tree(p, -0.6, 0.0, 5.6, seed, mat="bone", tint=0.62)
+        dead_tree(p, -0.6, 0.0, 5.6, seed, mat=tk.DEAD)
         fallen(p, 1.4, 1.8, 0.7, [2.4, 1.2], 0.6, seed=seed + 1, mat="bone")
         p.rock(1.9, -1.6, 2.2, 1.8, 1.0)
         p.rock(-2.6, -1.8, 1.2, 1.1, 0.6)
@@ -393,7 +404,7 @@ def vista_grove(seed):
         trees = ((-1.0, -1.5, 13.0), (2.8, 0.6, 9.5), (-4.6, 1.2, 8.0), (0.6, 4.2, 6.0), (5.6, -3.4, 7.2),
                  (-6.2, -4.0, 5.0), (6.4, 4.6, 4.4), (-3.0, 6.0, 3.8))
         for i, (x, z, h) in enumerate(trees):
-            dead_tree(p, x, z, h, seed + i, tint=0.95)
+            dead_tree(p, x, z, h, seed + i)
         fallen(p, 1.6, -5.6, 0.2, [3.6, 1.8], 0.9, seed=seed + 20, mat="rock_brown")
         p.rock(-6.6, 4.6, 2.2, 2.0, 1.1)
         p.rock(3.0, 6.8, 1.6, 1.4, 0.7)
@@ -472,11 +483,18 @@ COAST = (("ac_scene_posts_a", mooring_posts(3201)), ("ac_scene_boat_a", boat_bon
          ("ac_scene_gate_a", gate_posts(3209)))
 
 
+# The pieces with a tree in them.
+TREES = {"scene_outcrop_b", "scene_trees_a", "vista_grove", "ac_scene_drift_a"}
+
+
 def dim_salt(m, ground, seed, moss=0.5):
     """The coast's stain, held down: on broad flat stone the salt crust would read as snow."""
+    wood = {i: m.col[i] for i in m.raw}  # the tree kit's own colours: shade, height, tone
     coast.salt_weather(m, ground, seed, moss)
     if "reed" not in m.mat:
         m.col = [(r * 0.56, g * 0.57, b * 0.6) for r, g, b in m.col]
+    for i, colour in wood.items():
+        m.col[i] = colour
 
 
 def build_set(out, scenes, weather, vistas=()):
@@ -490,6 +508,9 @@ def build_set(out, scenes, weather, vistas=()):
 
     lb.catalogue = catalogue
     lb.weather = weather
+    # The game knows the tree kit's materials by their exact names: a second set built in one run would get ".001".
+    for material in [m for m in bpy.data.materials if m.name.startswith("tree_")]:
+        bpy.data.materials.remove(material)
     sys.argv = sys.argv[:1] + ["--", "--out", out, "--no-scatter", "--no-vista"]
     lb.main()
 
@@ -497,6 +518,10 @@ def build_set(out, scenes, weather, vistas=()):
 def main():
     global LIGHTER
     plain = lb.weather
+    lb.MATERIALS.update(tk.MATERIALS)
+    # The trees are wood of the tree kit, their roots and boughs beyond the boxes of the trunk.
+    verify = lb.verify_roundtrip
+    lb.verify_roundtrip = lambda pid, *rest: (-1e9, 0.0, -1e9) if pid in TREES else verify(pid, *rest)
     build_set(PLANET1_OUT, PLANET1, plain, VISTAS)
     LIGHTER = 1.22  # the coast's pale ground needs no lifting
     build_set(COAST_OUT, COAST, dim_salt)

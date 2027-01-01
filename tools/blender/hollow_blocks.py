@@ -26,9 +26,11 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hollow_giants as giants  # noqa: E402
+import dead_trees as dead  # noqa: E402
 import grid_boxes  # noqa: E402
 import level_blocks as lb  # noqa: E402
 import stone  # noqa: E402
+import tree_kit as tk  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/hollow"
 
@@ -58,6 +60,8 @@ def stain(m, ground, seed, moss=0.0):
     broad = lb.value_noise(seed, xs + ys * 0.4, zs - ys * 0.3, 2.6)
     fine = lb.value_noise(seed + 1, xs * 1.4 + ys, zs * 1.4, 0.6)
     for i, (x, y, z) in enumerate(m.v):
+        if i in m.raw:
+            continue
         k = 0.82 + 0.2 * float(broad[i]) + 0.1 * float(fine[i])
         wet = math.exp(-max(abs(y), 0.0) / 1.4)
         r, g, b = (c * k for c in m.col[i])
@@ -839,18 +843,31 @@ def leaves(m, rng, at, count, size):
                  (0.8, 0.9, 0.75), (1.4, 1.5, 1.0))
 
 
+def sapling(m, rng):
+    """The one tree of the cave: a thin crooked stem that went up to the light, three boughs, small clouds of leaves."""
+    trunk = [(0.9, -0.1, -1.6), (1.1, 1.2, -1.5), (0.85, 2.3, -1.2), (1.2, 3.3, -1.1)]
+    ends = (((1.05, 1.5, -1.45), (1.9, 2.3, -1.6)), ((0.9, 2.2, -1.25), (0.1, 2.9, -0.8)), ((1.0, 2.8, -1.15), (1.8, 3.5, -0.7)))
+    # The former sapling, built and thrown away: what is strewn round it after is drawn from the same numbers.
+    spent = lb.Mesh()
+    lb.sweep(spent, trunk, [0.11, 0.085, 0.06, 0.025], 6, "root", rng=rng)
+    for a, b in ends:
+        lb.sweep(spent, [a, b], [0.045, 0.012], 4, "root", rng=rng)
+        leaves(spent, rng, b, 14, 0.34)
+    leaves(spent, rng, (1.2, 3.4, -1.1), 22, 0.4)
+    tk.tube(m, trunk, [0.12, 0.09, 0.066, 0.03], 331, 6, tk.BARK, 0.24, twist=0.8, cap0=None, step=dead.PLAIN)
+    for k, (a, b) in enumerate(ends):
+        dead.limb(m, a, b, 0.05, 332 + k, tk.BARK, sides=4, points=3, twigs=1, reach=0.4, kink=0.1)
+        tk.pad(m, (b[0], b[1] + 0.06, b[2]), 0.46, 0.27, 340 + k, light=0.9, cards=13, size=0.4)
+    tk.pad(m, (1.2, 3.46, -1.1), 0.6, 0.36, 344, light=1.0, cards=18, size=0.46)
+
+
 def sc_fallroof(f, p):
     """A piece of the roof in three parts, and the sapling that grew where the light now falls."""
     rng = np.random.RandomState(301)
     for box, seed in (([-1.6, 0.75, -0.8, 3.2, 1.6, 2.4], 302), ([1.5, 0.4, 0.4, 2.2, 0.9, 2.0], 303), ([-0.2, 0.25, 2.1, 1.4, 0.6, 1.2], 304)):
         p.boxes.append(box)
         lb.rock_part(p.solid, box, seed, "cave")
-    trunk = [(0.9, -0.1, -1.6), (1.1, 1.2, -1.5), (0.85, 2.3, -1.2), (1.2, 3.3, -1.1)]
-    lb.sweep(p.decor, trunk, [0.11, 0.085, 0.06, 0.025], 6, "root", rng=rng)
-    for a, b in (((1.05, 1.5, -1.45), (1.9, 2.3, -1.6)), ((0.9, 2.2, -1.25), (0.1, 2.9, -0.8)), ((1.0, 2.8, -1.15), (1.8, 3.5, -0.7))):
-        lb.sweep(p.decor, [a, b], [0.045, 0.012], 4, "root", rng=rng)
-        leaves(p.decor, rng, b, 14, 0.34)
-    leaves(p.decor, rng, (1.2, 3.4, -1.1), 22, 0.4)
+    sapling(p.decor, rng)
     for x, z, h in ((2.9, -0.9, 0.55), (-3.3, 0.9, 0.45), (0.6, 1.1, 0.4), (2.3, 2.0, 0.5)):
         for _ in range(12):
             lb.blade(p.decor, (x + rng.normal(0, 0.15), -0.02, z + rng.normal(0, 0.15)), h * rng.uniform(0.5, 1.0), 0.05,
@@ -1205,6 +1222,7 @@ def main():
     lb.SPECS.clear()
     lb.catalogue = catalogue
     lb.weather = stain
+    lb.MATERIALS.update(tk.MATERIALS)  # the sapling under the fallen roof
     # The base planet's scatter and vista are not this cave's: it has far things of its own.
     sys.argv += ["--no-scatter", "--no-vista"]
     feet = {}

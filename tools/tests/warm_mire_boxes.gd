@@ -1,6 +1,7 @@
 extends Node
 ## The boxes of the Warm Mire's giants, vista pieces and new scenes against their models, and the chest points of many
-## seeds against the real meshes. Collision is the model, but the enemies' height grid and the chest places know only
+## seeds against the real meshes. Collision is the model (or the solid it keeps, <model>.solid.res; what is drawn
+## against that is tree_solid.gd's), but the enemies' height grid and the chest places know only
 ## what stands on the boxes: a part that sticks out of them is walked into, and a chest can land inside it.
 ## Exits with code 1 if a check fails.
 ##
@@ -137,7 +138,7 @@ func _span(piece: LevelPieceDef) -> float:
 func _grid(piece: LevelPieceDef, level: Level) -> Array:
 	if not _grids.has(piece.id):
 		var scene: PackedScene = level._scene_of(piece)
-		var faces := PackedVector3Array() if scene == null else PieceSolid._faces(scene)
+		var faces := PackedVector3Array() if scene == null else PieceSolid.faces_of(piece.glb, scene)
 		var cells := {}
 		for f in range(0, faces.size(), 3):
 			var a := faces[f]

@@ -11,6 +11,21 @@ uniform vec3 ground_soil : source_color = vec3(0.2, 0.19, 0.175);
 uniform vec3 ground_sand : source_color = vec3(0.36, 0.34, 0.29);
 uniform vec3 ground_ash : source_color = vec3(0.13, 0.13, 0.135);
 
+// The colour of the ground at `pos` with these texture weights (the two maps of TerrainView).
+vec3 ground_colour_of(vec3 pos, vec4 a, vec4 b) {
+	vec3 ground = mix(meadow_relief(meadow_color(pos.xz, a.g, a.b), b.a * 2.0 - 1.0), ground_soil, clamp(a.a + b.b * 0.6, 0.0, 1.0));
+	return mix(mix(ground, ground_sand, b.r), ground_ash, b.g);
+}
+
+// The colour of the ground under `pos`; the meadow's where no terrain is known.
+vec3 ground_colour(vec3 pos) {
+	if (ground_size <= 0.0) {
+		return meadow_color(pos.xz, 0.0, 0.0);
+	}
+	vec2 uv = (pos.xz + vec2(ground_origin)) / ground_size;
+	return ground_colour_of(pos, textureLod(ground_a, uv, 0.0), textureLod(ground_b, uv, 0.0));
+}
+
 // `col` standing at `pos`: overgrown by the ground up to about `climb` metres above it, and darkened near it by `grime` (0..1).
 vec3 meet_ground(vec3 col, vec3 pos, float climb, float grime) {
 	if (ground_size <= 0.0) {
@@ -24,8 +39,7 @@ vec3 meet_ground(vec3 col, vec3 pos, float climb, float grime) {
 	vec4 a = texture(ground_a, uv);
 	vec4 b = texture(ground_b, uv);
 	climb *= 1.0 - 0.65 * b.b;  // little earth gathers on slabs
-	vec3 ground = mix(meadow_relief(meadow_color(pos.xz, a.g, a.b), b.a * 2.0 - 1.0), ground_soil, clamp(a.a + b.b * 0.6, 0.0, 1.0));
-	ground = mix(mix(ground, ground_sand, b.r), ground_ash, b.g);
+	vec3 ground = ground_colour_of(pos, a, b);
 	float run = pos.x + pos.z * 1.31;
 	float ragged = vnoise(vec2(run * 1.1, pos.y * 0.7 + 5.0)) * 0.5 + vnoise(vec2(run * 4.3, pos.y * 3.0)) * 0.3
 			+ vnoise(vec2(run * 13.0, pos.y * 9.0)) * 0.2;

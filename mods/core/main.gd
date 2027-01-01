@@ -93,6 +93,8 @@ const Toll := preload("toll.gd")
 const Ruda := preload("ruda.gd")
 const DeadStar := preload("dead_star.gd")
 const Weather := preload("weather.gd")
+const TreeDress := preload("tree_dress.gd")
+const TreeGround := preload("tree_ground.gd")
 const Ambience := preload("ambience.gd")
 const Life := preload("life.gd")
 const Altars := preload("altars.gd")
@@ -385,6 +387,9 @@ func _register_level() -> void:
 			Content.register_level_piece(def)
 		return
 	api.level_blocks(LEVEL_DIR + "/scenes")
+	# The dead trees of the common pieces: old grey wood with moss in its folds.
+	TreeGround.register(api)
+	TreeDress.register(api, "", {"bark": {"tint": Vector3(1.04, 1.06, 1.04), "colour_kept": 0.55, "moss_amount": 0.55}})
 	var has := {"water": false, "structure": false, "mega": false}
 	for def in Content.level_piece_list():
 		has.water = has.water or def.has_water() or def.has_tag(LevelPieceDef.TAG_WATER)

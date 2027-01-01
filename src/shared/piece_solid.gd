@@ -8,8 +8,15 @@ extends RefCounted
 ## that goes on up from there, so that a climber can follow a player to the top of it. What only hangs over them
 ## (an arch, a lintel) is left out, and enemies walk under it. Nodes called `*_decor` (reeds), `*_leaves` (crowns of
 ## trees) and `terrain` are not solid.
+##
+## A model may be drawn one way and be solid another: `<model>.solid.res` next to it, an ArrayMesh in the piece's own
+## space, is then what is solid, and the model is only drawn. It keeps how a piece plays (collision, the enemies'
+## grid, the places of chests) when its looks are remade. The drawn model has to agree with it where a player meets
+## it (tools/tests/tree_solid.gd).
 
 const NO_TOP := -INF
+## What a model's solid of its own is called, after the model's name without its extension.
+const OWN := ".solid.res"
 ## The mesh may stick out of its boxes by this much (level_blocks.py, TRIM_REACH), with a margin.
 const TRIM := 0.06
 ## Open air of this height over what the boxes hold, or more, ends it: what is above that hangs over it.
@@ -31,7 +38,7 @@ static func of(piece: LevelPieceDef, scene: PackedScene) -> PieceSolid:
 	if scene == null or piece.boxes.is_empty():
 		return null
 	if not _made.has(piece.glb):
-		var faces := _faces(scene)
+		var faces := faces_of(piece.glb, scene)
 		_made[piece.glb] = null if faces.is_empty() else PieceSolid.new(piece, faces)
 	return _made[piece.glb]
 
@@ -55,6 +62,18 @@ func cell_middle(i: int, j: int) -> Vector2:
 	return Vector2((i + 0.5 - columns * 0.5) * Level.HCELL, (j + 0.5 - rows * 0.5) * Level.HCELL)
 
 
+## The faces that are solid of the model at `glb`: its own solid if it has one (OWN), else the model's.
+static func faces_of(glb: String, scene: PackedScene) -> PackedVector3Array:
+	var own := glb.get_basename() + OWN
+	if ResourceLoader.exists(own):
+		var mesh := load(own) as Mesh
+		if mesh:
+			return mesh.get_faces()
+		push_warning("[level] not a mesh: %s" % own)
+	return _faces(scene)
+
+
+## The faces of the model as it is drawn, without what is never solid.
 static func _faces(scene: PackedScene) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var root := scene.instantiate()
