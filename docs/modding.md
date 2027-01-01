@@ -4786,7 +4786,7 @@ api.planet({"id": "last_door", "journey_end": true, "boss": "keeper_of_the_door"
 ```
 
 With `"journey_hidden": true` as well (since API 1.37) the ship never flies there: round follows round without end, and
-the journey is over only for a party that gets there by a way of its own. The game's own end is such a one. On the server:
+the journey is over only for a party that gets there by a way of its own. On the server:
 
 ```gdscript
 if world.journey.can_cross():            # not aboard the ship, not burning, the run not over
