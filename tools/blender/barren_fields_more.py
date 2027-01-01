@@ -457,6 +457,9 @@ def great_tree(p, seed):
         spine, rad = boughs[bough]
         at, _d = tk.along(spine, t)
         ribbon(m, at, tk.radius_at(rad, t), drop, seed + 500 + k, colour, shade)
+    # It stands over everything for many kilometres round: all of it above a man's reach drawn out upwards, or its
+    # crown is lost among the far things seen from the landing.
+    m.v = [(x, y if y <= 4.0 else 4.0 + (y - 4.0) * 1.3, z) for x, y, z in m.v]
     bf.bench(p, 3.6, 4.6, 2.6)
     bf.stool(p.decor, 1.4, 5.2, fallen=True)
     bf.jug(p.decor, 5.3, 4.9, 0.0, 1.4)

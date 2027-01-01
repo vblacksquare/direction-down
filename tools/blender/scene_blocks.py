@@ -184,28 +184,29 @@ def dead_tree(p, x, z, height, seed, mat=tk.BARK):
     big = height > 5.0
     wobble = r * 0.9
     pts = []
-    for t, w in ((0.0, 0.0), (0.12, 0.3), (0.29, -0.4), (0.45, 0.35), (0.65, -1.0), (0.83, 0.7), (1.0, -0.5)):
-        pts.append((x + lean[0] * t * t + wobble * w * math.cos(seed * 1.7), -0.05 + height * t * (1.0 if t < 0.9 else 0.97),
+    for t, w in ((0.0, 0.0), (0.12, 0.3), (0.29, -0.4), (0.45, 0.35), (0.65, -1.0), (0.83, 0.75), (0.93, -0.2), (1.03, 0.15)):
+        pts.append((x + lean[0] * t * t + wobble * w * math.cos(seed * 1.7), -0.05 + height * t,
                     z + lean[1] * t * t + wobble * w * math.sin(seed * 1.7)))
-    radii = [r * k for k in (1.2, 1.02, 0.88, 0.76, 0.58, 0.4, 0.24)]
+    radii = [r * k for k in (1.2, 1.02, 0.88, 0.76, 0.58, 0.44, 0.34, 0.2)]
     spine, rad = dead.trunk(p.aerial, pts, radii, seed, mat, sides=6 if big else 5, strands=3, turn=2.4, foot=2.1,
-                            strand=0.56, depth=0.26, cap1="broken")
+                            strand=0.56, depth=0.26)
     count = 7 if height > 9.0 else (6 if big else 4)
     for i in range(count):
-        t = 0.44 + 0.46 * (i + rng.uniform(0.15, 0.85)) / count
+        t = 0.41 + 0.4 * (i + rng.uniform(0.15, 0.85)) / count
         a = i * 2.4 + seed + rng.uniform(-0.4, 0.4)
         reach = height * rng.uniform(0.25, 0.37) * (1.3 - t)
         at, _d = tk.along(spine, t)
         tip = at + np.array((math.cos(a) * reach, reach * rng.uniform(0.3, 0.85), math.sin(a) * reach))
+        tip[1] = min(tip[1], height * 0.9)  # the dead stem stands over its boughs
         dead.limb(p.aerial, at, tip, tk.radius_at(rad, t) * 0.78, seed + 11 + i, mat, sides=5 if big else 4,
                   points=4, twigs=1 + (i % 2 if big else 0), reach=0.45, up=0.5, kink=0.13, rise=0.05,
                   broken=i % 4 == 3, stubs=1 if i % 3 == 0 else 0)
-    # A crown that died back: two thin leaders out of the broken top.
-    top, _d = tk.along(spine, 0.96)
+    # A crown that died back: two thin leaders under the spike of the stem.
+    top, _d = tk.along(spine, 0.84)
     for i in range(2):
         a = seed * 0.9 + i * 3.4
-        dead.limb(p.aerial, top, top + np.array((math.cos(a), 1.5 - 0.6 * i, math.sin(a))) * height * 0.08,
-                  radii[-1] * (0.75 - 0.2 * i), seed + 31 + i, mat, sides=4, points=3, twigs=1, reach=0.5)
+        dead.limb(p.aerial, top, top + np.array((math.cos(a), 0.8 - 0.4 * i, math.sin(a))) * height * 0.08,
+                  r * (0.3 - 0.08 * i), seed + 31 + i, mat, sides=4, points=3, twigs=1, reach=0.5)
 
 
 def mound(f, seed, cx=0.0, cz=0.0, r=3.6, height=0.28):
