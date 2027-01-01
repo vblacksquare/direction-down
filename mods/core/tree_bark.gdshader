@@ -1,5 +1,5 @@
 shader_type spatial;
-// The wood of the trees and roots: the bark of tools/blender/tree_textures.py laid along each limb (UV.x round it,
+// The wood of the trees and roots: the bark of tools/textures/trees.py laid along each limb (UV.x round it,
 // UV.y along it, in tiles), moss on what faces up and creeping from the ground, shade in the furrows. Three users:
 // the pieces built with the tree kit (COLOR.r: shade, COLOR.g: how near the ground, COLOR.b: a tone of its own), the
 // roots the game grows itself (`of_roots`: COLOR.r near the ground, COLOR.g how much light its cracks carry,

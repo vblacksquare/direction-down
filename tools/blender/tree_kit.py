@@ -42,7 +42,7 @@ MATERIALS = {
     END: ((0.38, 0.3, 0.2), 0.0, False),
     LEAF: ((0.13, 0.2, 0.11), 0.0, True),
 }
-# Metres the bark tile covers round a part and along it, on a part thick enough to hold it (tree_textures.py).
+# Metres the bark tile covers round a part and along it, on a part thick enough to hold it (tools/textures/trees.py).
 TILE = (2.0, 4.0)
 # The parts of the leaf atlas: (u from, u to).
 CLUSTER, MOSS = (0.0, 2 / 3), (2 / 3, 1.0)

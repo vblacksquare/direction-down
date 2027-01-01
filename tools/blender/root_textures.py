@@ -17,7 +17,7 @@ layers the terrain shader knows:
 - rock   old stone taken over by moss;
 - moss   deep moss.
 
-The bark of the roots and the trees is the tree kit's (tree_textures.py).
+The bark of the roots and the trees is the tree kit's (tools/textures/trees.py).
 """
 
 import json
