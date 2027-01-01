@@ -11,6 +11,8 @@ uniform sampler2D moss_albedo : source_color, filter_linear_mipmap_anisotropic, 
 uniform vec3 tint = vec3(1.28, 1.2, 1.08);
 // How much of the bark's own colour is left: 0 bleached wood.
 uniform float colour_kept = 1.0;
+// The colour of moss before its tint.
+const vec3 MOSS = vec3(0.0165, 0.034, 0.0115);
 uniform vec3 moss_tint = vec3(1.55, 1.5, 1.05);
 uniform float moss_amount = 1.0;
 uniform float normal_depth = 1.0;
@@ -129,8 +131,10 @@ void fragment() {
 			+ (of_roots ? 0.16 : 0.0));
 	float climbing = smoothstep(0.72, 1.05, near + ragged * 0.9 - height * 0.4 + (patchy - 0.5) * 0.7);
 	float mossy = clamp(max(lie, climbing), 0.0, 1.0) * moss_amount;
-	vec3 moss = texture(moss_albedo, world_pos.xz / 2.2 + world_pos.y * vec2(0.31, -0.27)).rgb * moss_tint
-			* mix(0.75, 1.15, height) * mix(0.75, 1.0, shade);
+	// Only the drawing is the picture's: its mean is taken out, so that the moss of a planet's ground can be given here.
+	vec2 moss_at = world_pos.xz / 2.2 + world_pos.y * vec2(0.31, -0.27);
+	vec3 moss = texture(moss_albedo, moss_at).rgb / max(textureLod(moss_albedo, moss_at, 16.0).rgb, vec3(0.001));
+	moss *= MOSS * moss_tint * mix(0.75, 1.15, height) * mix(0.75, 1.0, shade);
 	col = mix(col, moss, mossy * 0.94);
 	col *= 1.0 - 0.3 * smoothstep(0.65, 1.0, near);
 
