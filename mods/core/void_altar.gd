@@ -1,10 +1,10 @@
 extends RefCounted
-## The hidden altar, the only way to the Threshold (planet_threshold.gd). It stands on the very edge of the map, where the
-## fog begins: from inside one more heap of the planet's own stones, the altar leaning against its far side. Two things
-## give it away to those who walk along the edge: near it the words of the fog are other ones, and the void comes
-## through the air (void_altar_look.gd). It is on the last planet of every round, and now and then on the one before.
-## Called upon, it takes blood of everybody alive, and a hole opens over it; whoever steps in then draws the whole party
-## after them.
+## The hidden altar, the only way to the Threshold (planet_threshold.gd). It stands out in the fog, well past the border
+## of the map: one more heap of the planet's own stones, the altar leaning against its far side. Two things give it away
+## to those who walk along the edge: near it the words of the fog are other ones, and farther in the void comes through
+## the air (void_altar_look.gd). It is on the last planet of every round, and now and then on the one before.
+## Called upon, it takes a share of everybody's health for good, and a hole opens over it; whoever steps in then draws
+## the whole party after them.
 ##
 ## It is on no map, has no voice and is in no journal: it is a secret the players find by themselves.
 
@@ -12,8 +12,13 @@ const Site := preload("threshold_site.gd")
 const Look := preload("void_altar_look.gd")
 
 const ID := "void_altar"
-## The share of their full health it takes from everybody alive. It never kills by itself.
+## The share of their full health it takes from everybody, until the end of the run: no healing and no card brings it
+## back. Called upon again on a later planet, it takes the same share of what is left. It never kills.
 const BLOOD := 0.3
+## The stat that holds what it took, percent, and the source of it (World.set_modifier).
+const TAKEN := "void_blood"
+## After everything else that changes the health.
+const LAST := 200
 ## The chance that it stands on the last planet but one of a round as well.
 const EARLY := 0.3
 ## Seconds the hole takes to open, before anybody can step in.
@@ -25,11 +30,13 @@ const READY := 3.0
 const GATHERED := 9.0
 const WATCH_EVERY := 0.25
 
-## How near its words are heard, metres.
-const WORDS_REACH := 30.0
+## How near its words are heard, metres: just as far as the border, for those who walk along it.
+const WORDS_REACH := 46.0
 
-## Where it stands: metres past the border of the map, where the fog begins, and from the corners.
-const OUT := Vector2(0.0, 7.0)
+## Where it stands: metres past the border of the map, in the fog, and from the corners.
+const OUT := Vector2(30.0, 42.0)
+## As much of a shallower fog as it may take, and how much of its depth the place may differ by, metres.
+const DEEPEST := 0.7
 const CORNER := 24.0
 ## Where no such place is found: metres inside the border.
 const INSIDE := Vector2(4.0, 14.0)
@@ -41,9 +48,10 @@ const SEEN_FROM := 10.0
 const SEEN_ASIDE: Array[float] = [-44.0, -28.0, -14.0, 0.0, 14.0, 28.0, 44.0]
 const FAR_TRIES := 24
 ## The way to it is looked at from so far, metres, at least from so far inside the border, and may climb or drop so much
-## a metre.
+## a metre. It is a straight one, but may come from aside, by one of these angles.
 const WAY := 14.0
 const WAY_INSIDE := 6.0
+const WAY_ASIDE: Array[float] = [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]
 ## ... and so far past it, where the altar faces and who uses it stands.
 const BEYOND := 6.0
 const STEP := 0.55
@@ -53,8 +61,17 @@ const ROOM := 3.4
 ## Clear of the boss point and of where the party comes down, metres.
 const APART := 30.0
 
+## Server: what it has taken in this run, {player name: percent of their full health}.
+static var _taken: Dictionary = {}
+
 
 static func register(api: ModApi) -> void:
+	api.stat({"id": TAKEN, "group": "body", "percent": true, "default": 0.0, "min": 0.0, "max": 100.0})
+	api.on("stats.compute", _on_stats, LAST)
+	api.on("run.save", func(ctx: Dictionary) -> void: _save(ctx, api.mod.id))
+	api.on("run.load", func(ctx: Dictionary) -> void: _load(ctx, api.mod.id))
+	api.on("run.started", func(_ctx: Dictionary) -> void: _taken.clear())
+	api.on("player.joined", _on_joined)
 	api.sound({"id": "void_altar_open", "files": ["level/threshold/sounds/groan_01.ogg",
 		"level/threshold/sounds/groan_02.ogg", "level/threshold/sounds/groan_03.ogg"], "volume_db": 2.0,
 		"max_distance": 160.0, "priority": 1})
@@ -98,11 +115,17 @@ static func _place(level: Level, _rng: RandomNumberGenerator) -> Variant:
 	return spot(level, rng, taken)
 
 
-## On the edge of the map, where one can walk up to it; without such a place, right inside the border; and as a last
-## resort the farthest open ground from the landing: it is always somewhere.
+## Out in the fog, where one can walk up to it; without such a place nearer and nearer to the map, then right inside the
+## border; and as a last resort the farthest open ground from the landing: it is always somewhere.
 static func spot(level: Level, rng: RandomNumberGenerator, taken: Array) -> Vector3:
-	var deepest := minf(OUT.y, level.fog_depth() * 0.6)
-	for reach: Vector2 in [Vector2(minf(OUT.x, deepest), deepest), Vector2(-INSIDE.y, -INSIDE.x)]:
+	var wide := OUT.y - OUT.x
+	var deepest := minf(OUT.y, level.fog_depth() * DEEPEST)
+	var reaches: Array[Vector2] = []
+	while deepest > wide * 0.5:
+		reaches.append(Vector2(maxf(deepest - wide, 0.0), deepest))
+		deepest -= wide
+	reaches.append(Vector2(-INSIDE.y, -INSIDE.x))
+	for reach in reaches:
 		var best := Vector3.ZERO
 		var hidden := -1
 		var found := 0
@@ -164,12 +187,17 @@ static func _fits(level: Level, p: Vector3, taken: Array) -> bool:
 			var at := p + Vector3(ROOM * far, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 12.0)
 			if not _dry(level, at.x, at.z) or absf(level.layout.terrain_at(at.x, at.z) - p.y) > LEVEL:
 				return false
-	# The way to it from well inside the map, and the ground before its front.
+	# The ground before its front, and the way to it from well inside the map.
 	var front := _front(level, p)
-	var way := maxf(WAY, level.distance_outside(p) + WAY_INSIDE)
-	var from := p - front * way
-	return _leads(level, p, -front, way) and _leads(level, p, front, BEYOND) \
-		and level.distance_outside(from) <= 0.0 and level.is_open(from.x, from.z)
+	if not _leads(level, p, front, BEYOND):
+		return false
+	for aside in WAY_ASIDE:
+		var along := -front.rotated(Vector3.UP, aside)
+		var way := maxf(WAY, (level.distance_outside(p) + WAY_INSIDE) / cos(aside))
+		var from := p + along * way
+		if level.distance_outside(from) <= 0.0 and level.is_open(from.x, from.z) and _leads(level, p, along, way):
+			return true
+	return false
 
 
 static func _leads(level: Level, p: Vector3, along: Vector3, metres: float) -> bool:
@@ -220,7 +248,7 @@ static func _can_use(world: World, p: Player, object: Dictionary) -> String:
 	return ""
 
 
-## The first time blood, the second time the way in.
+## The first time it takes, the second time it lets in.
 static func _on_use(world: World, p: Player, object: Dictionary) -> void:
 	if not object.state.get("open", false):
 		_bleed(world)
@@ -234,10 +262,60 @@ static func _on_use(world: World, p: Player, object: Dictionary) -> void:
 	_watch(world, object)
 
 
+## From the fallen as well: they get up again on the next planet.
 static func _bleed(world: World) -> void:
 	for p: Player in world.players.values():
-		if p.alive and not p.waiting:
-			p.hp = maxf(p.hp - float(p.stats["max_health"]) * BLOOD, minf(p.hp, 1.0))
+		if not p.waiting:
+			var taken := taken_from(p.modifiers)
+			_taken[p.player_name] = taken + (100.0 - taken) * BLOOD
+			world.set_modifier({"kind": "player", "id": p.peer_id}, ID, {TAKEN: _taken[p.player_name]})
+
+
+## What it has taken from whoever has these Player.modifiers, percent of their full health.
+static func taken_from(modifiers: Dictionary) -> float:
+	return float((modifiers.get(ID, {}) as Dictionary).get(TAKEN, 0.0))
+
+
+static func _on_stats(ctx: Dictionary) -> void:
+	var taken := float(ctx.stats.get(TAKEN, 0.0))
+	if taken > 0.0:
+		ctx.stats.max_health = float(ctx.stats.max_health) * (1.0 - minf(taken, 100.0) / 100.0)
+
+
+## What it has taken in this run goes into a saved one, which keeps no modifiers, and back: to those who are here at
+## once, to those who come back later as they enter.
+static func _save(ctx: Dictionary, mod: String) -> void:
+	if not _taken.is_empty():
+		ctx.data.get_or_add(mod, {})[TAKEN] = _taken.duplicate()
+
+
+static func _load(ctx: Dictionary, mod: String) -> void:
+	_taken.clear()
+	var kept: Variant = ctx.data.get(mod)
+	var from: Variant = (kept as Dictionary).get(TAKEN) if kept is Dictionary else null
+	if not from is Dictionary:
+		return
+	for pname: Variant in from:
+		if from[pname] is float or from[pname] is int:
+			_taken[str(pname)] = clampf(float(from[pname]), 0.0, 100.0)
+	for p: Player in ctx.world.players.values():
+		_take_again(ctx.world, p)
+
+
+static func _on_joined(ctx: Dictionary) -> void:
+	var p: Player = ctx.world.players.get(ctx.player.id)
+	if p and ctx.returning:
+		_take_again(ctx.world, p)
+
+
+## The health they came back with is already without it.
+static func _take_again(world: World, p: Player) -> void:
+	var taken := float(_taken.get(p.player_name, 0.0))
+	if taken <= 0.0 or taken_from(p.modifiers) > 0.0:
+		return
+	var hp := p.hp
+	world.set_modifier({"kind": "player", "id": p.peer_id}, ID, {TAKEN: taken})
+	p.hp = minf(hp, float(p.stats["max_health"]))
 
 
 ## World.after waits out pauses and is dropped with the run or the level.

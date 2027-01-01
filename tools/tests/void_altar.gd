@@ -36,6 +36,7 @@ func _physics_process(_delta: float) -> void:
 	_check_place()
 	_check_secret()
 	_check_blood()
+	_check_kept()
 	_check_ship_first()
 	await _check_way()
 	await _check_everybody_there()
@@ -75,8 +76,11 @@ func _check_place() -> void:
 	var altar := _altar()
 	_check("one on the fourth planet", altar.is_empty(), false)
 	var level := _world.level
-	_check("on the edge of the map, where the fog begins", [level.distance_outside(altar.pos) >= Altar.OUT.x,
-		level.distance_outside(altar.pos) <= Altar.OUT.y], [true, true])
+	var outside := level.distance_outside(altar.pos)
+	_check("out in the fog, well past the border of the map", [outside >= Altar.OUT.x, outside <= Altar.OUT.y], [true, true])
+	_check("... and short of where the fog lets nobody on", outside + Altar.BEYOND < level.fog_depth(), true)
+	_check("its words reach the border, and not far into the map", [Altar.WORDS_REACH > Altar.OUT.y,
+		Altar.WORDS_REACH - Altar.OUT.x < 20.0], [true, true])
 	var def := MapObjects.def_of(altar)
 	var front: Vector3 = _world.objects._seat(altar.pos, def).basis.z
 	_check("the heap to the map, the altar away from it", [
@@ -121,8 +125,15 @@ func _check_blood() -> void:
 	a.position = altar.pos + front * 2.5
 	_check("the hint tells the price", InteractHint.text(_world, a).contains("30%"), true)
 	_world.objects.use(a, altar)
-	_check("it takes 30% of their health from everybody, wherever they are", [a.hp, b.hp], [full * 0.7, full * 0.7])
-	_check("... and never the last of it", [weak.hp, weak.alive, dead.hp], [1.0, true, 0.0])
+	_check("it takes 30% of their health from everybody, wherever they are", [_health(a), _health(b)],
+		[[full * 0.7, full * 0.7], [full * 0.7, full * 0.7]])
+	_check("... from the weak their share of it, and from the fallen", [_health(weak), weak.alive, _health(dead)],
+		[[3.5, full * 0.7], true, [0.0, full * 0.7]])
+	_world.ref_heal({"kind": "player", "id": 1}, 1000.0)
+	_check("no healing brings it back", a.hp, full * 0.7)
+	_world.set_modifier({"kind": "player", "id": 1}, "test", {"max_health": 100.0})
+	_check("... and of what comes later it keeps its share too", a.stats["max_health"], (full + 100.0) * 0.7)
+	_world.set_modifier({"kind": "player", "id": 1}, "test", {})
 	_check("the hole is open, and everybody is told", [altar.state.get("open"), altar.used, _world.objects.last_note[1]],
 		[true, false, "VOID_ALTAR_OPEN"])
 	_check("the words are gone: the hole speaks for itself", def.words.call(_world, altar), "")
@@ -133,6 +144,36 @@ func _check_blood() -> void:
 	_check("then the hint is another one", [hint != "", hint.contains("30%")], [true, false])
 	a.position = altar.pos - front * 2.5
 	_check("... and the hole is there for everybody, from wherever they come", InteractHint.text(_world, a), hint)
+
+
+## A saved run gives nothing of it back: neither to those who are here already nor to those who come back later.
+func _check_kept() -> void:
+	var here: Player = _world.players[1]
+	var full := float(here.stats["max_health"])
+	var save := _world.keeper.gather()
+	_check("the save holds what was taken from everybody", save.mod_data.get("core", {}).get(Altar.TAKEN, {}),
+		{"T1": 30.0, "T2": 30.0, "T3": 30.0, "T4": 30.0})
+	here.modifiers.clear()
+	here.restat()
+	here.hp = 50.0
+	Hooks.emit("run.started", {"world": _world, "seed": 1, "resumed": true})
+	_check("a new run knows nothing of it", _world.keeper.gather().mod_data.get("core", {}), {})
+	var data: Dictionary = JSON.parse_string(JSON.stringify(save.mod_data))
+	data.core[Altar.TAKEN]["T5"] = 30.0
+	Hooks.emit("run.load", {"world": _world, "data": data})
+	_check("those who are here have it taken again, and keep their health", _health(here), [50.0, full])
+	var later := _player(5, Vector3.ZERO)
+	later.hp = 50.0
+	var joined := {"world": _world, "player": {"kind": "player", "id": 5}, "name": "T5", "returning": true}
+	Hooks.emit("player.joined", joined)
+	_check("... and so do those who come back later", _health(later), [50.0, full])
+	Hooks.emit("player.joined", joined)
+	_check("... once", _health(later), [50.0, full])
+	_world.players.erase(5)
+	later.queue_free()
+	here.hp = full
+	Hooks.emit("run.load", {"world": _world, "data": {"core": {Altar.TAKEN: {"T1": "much", "nobody": 30.0}}}})
+	_check("a broken save does no harm", _health(here), [full, full])
 
 
 ## With the ship already taking them the hole leads nowhere.
@@ -160,7 +201,10 @@ func _check_way() -> void:
 	_check("to the Threshold, as the fifth stage", [info.planet, info.stage], [END, 4])
 	_check("the planet left behind was not burned", [_world.journey.cleared, _world.journey.burned.has(END)],
 		[cleared, false])
-	_check("the fallen are back", (_world.players[4] as Player).alive, true)
+	var fallen: Player = _world.players[4]
+	_check("the fallen are back, and it is taken from them too", [fallen.alive, fallen.stats["max_health"]],
+		[true, (_world.players[1] as Player).stats["max_health"]])
+	_check("... from everybody on the next planet as well", Altar.taken_from(fallen.modifiers), 30.0)
 	_check("the journey is over there, and has no altar", [Journey.over_at(info), _altar()], [true, {}])
 
 
@@ -173,11 +217,16 @@ func _check_everybody_there() -> void:
 	for p: Player in _world.players.values():
 		p.position = altar.pos + front * 3.0
 	_world.objects.use(_world.players[1], altar)
+	_check("a second altar takes its share of what is left", snappedf(Altar.taken_from(_world.players[1].modifiers), 0.01), 51.0)
 	_world.run_time += Altar.OPENING
 	_world.objects.use(_world.players[1], altar)
 	_wait(Altar.READY + 1.0)
 	_check("everybody at the altar: a few seconds", _world.stages._asked.get("wanted", {}), {"stage": 8, "planet": END})
 	_world.stages.forget_request()
+
+
+func _health(p: Player) -> Array:
+	return [snappedf(p.hp, 0.001), snappedf(float(p.stats["max_health"]), 0.001)]
 
 
 func _altar() -> Dictionary:
