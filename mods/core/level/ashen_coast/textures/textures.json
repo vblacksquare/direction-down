@@ -10,28 +10,28 @@
       "albedo": "grass_albedo.png",
       "normal": "grass_normal.png",
       "orm": "grass_orm.png",
-      "tile_m": 3.2,
-      "note": "the dead sea bed: rippled silt with shell grit"
+      "tile_m": 4.8,
+      "note": "the dead sea bed: rippled silt, shell grit, dry weed, driftwood chips"
     },
     "straw": {
       "albedo": "straw_albedo.png",
       "normal": "straw_normal.png",
       "orm": "straw_orm.png",
-      "tile_m": 3.0,
-      "note": "salt crust, cracked into plates"
+      "tile_m": 5.2,
+      "note": "a thin crust of salt and the lines the water left"
     },
     "mud": {
       "albedo": "mud_albedo.png",
       "normal": "mud_normal.png",
       "orm": "mud_orm.png",
-      "tile_m": 3.4,
-      "note": "black silt, films of water"
+      "tile_m": 4.6,
+      "note": "wet silt, films of water"
     },
     "sand": {
       "albedo": "sand_albedo.png",
       "normal": "sand_normal.png",
       "orm": "sand_orm.png",
-      "tile_m": 2.4,
+      "tile_m": 3.0,
       "note": "black shingle"
     },
     "rock": {
@@ -39,21 +39,28 @@
       "normal": "rock_normal.png",
       "orm": "rock_orm.png",
       "tile_m": 6.0,
-      "note": "wet slate in beds"
+      "note": "wet slate"
     },
     "moss": {
-      "albedo": "mud_albedo.png",
-      "normal": "mud_normal.png",
-      "orm": "mud_orm.png",
-      "tile_m": 3.4,
-      "note": "black silt, films of water"
+      "albedo": "moss_albedo.png",
+      "normal": "moss_normal.png",
+      "orm": "moss_orm.png",
+      "tile_m": 4.4,
+      "note": "the wrack: mats of dry weed"
     },
     "ash": {
       "albedo": "mud_albedo.png",
       "normal": "mud_normal.png",
       "orm": "mud_orm.png",
-      "tile_m": 4.2,
-      "note": "black silt, films of water"
+      "tile_m": 4.6,
+      "note": "wet silt, films of water"
+    },
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 6.4,
+      "note": "the coursed stone of the ancients, ash and salt in the joints"
     }
   }
 }

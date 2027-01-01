@@ -8,6 +8,8 @@ Run without a window (from the project root):
 
 Optional: `--preview-dir DIR` also writes a shaded, tiled preview of every set.
 
+The planet's sets now come from tools/textures/ashen_coast.py: running this writes over them.
+
 Only the sets that make this shore are made here; textures.json names them for the layers the terrain shader
 knows, and what a planet does not bring (the ancients' slabs and plates, bone, the water) stays planet 1's.
 The tools are level_textures.py's: everything is procedural, periodic and tiles exactly.
