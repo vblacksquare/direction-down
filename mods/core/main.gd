@@ -111,6 +111,7 @@ const GreatRoots := preload("planet_great_roots.gd")
 const WarmMire := preload("planet_warm_mire.gd")
 const BarrenFields := preload("planet_barren_fields.gd")
 const Threshold := preload("planet_threshold.gd")
+const PlanetFirst := preload("planet_first.gd")
 const PlanetMoods := preload("planet_moods.gd")
 const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
@@ -379,6 +380,7 @@ func _register_level() -> void:
 	api.level_scatter(LEVEL_DIR + "/scatter")
 	api.level_vista(LEVEL_DIR + "/vista")
 	api.level_textures(LEVEL_DIR + "/textures")
+	PlanetFirst.register(api, LEVEL_DIR + "/surfaces")
 	if api.level_blocks(LEVEL_DIR) == 0:
 		api.log("no pieces in %s, using the built-in ones" % LEVEL_DIR)
 		for def in LevelBuiltinPieces.all():
