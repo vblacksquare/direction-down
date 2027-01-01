@@ -77,7 +77,7 @@ static func material(from: Material, height: float) -> ShaderMaterial:
 				values[name] = source.get_shader_parameter(name)
 			values.use_color = source.get_shader_parameter("use_vertex_color")
 			values.charged = source.get_shader_parameter("charged")
-		for name: String in ["use_vat", "vat_texture", "vat_ids_per_row", "vat_rows_per_frame", "rim_light",
+		for name: String in ["use_vat", "vat_texture", "vat_ids_per_row", "vat_rows_per_frame", "vat_grounded", "rim_light",
 				"rim_strength", "half_band"]:
 			values[name] = source.get_shader_parameter(name)
 		if values.vat_texture:

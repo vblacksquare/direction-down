@@ -137,7 +137,7 @@ func _check_lying() -> void:
 	_cast("treant_fall")
 	_until_struck()
 	var e := _world.enemies
-	var laid: EnemyBody.Laid = e.laid[_boss]
+	var laid: LaidBody = e.laid[_boss]
 	var crown := laid.to
 	_check("it lies the way it fell", [crown.x - _at.x > 15.0, absf(crown.z - _at.z) < 1.0], [true, true])
 	var side := Vector3(crown.x - 3.0, crown.y, crown.z + 20.0)

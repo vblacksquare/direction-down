@@ -566,9 +566,9 @@ class Aura extends Node3D:
 			_worse(at, size)
 		_bearing = bearing
 		var chest := at + (Me._way(yaw) * 1.8 + Vector3(0.0, 5.0, 0.0)) * size
-		var body: EnemyBody.Laid = world.enemy_view.lying(int(world.boss_state(fight).get("slot", -1))) if world.enemy_view else null
-		if body:
-			chest = body.middle()
+		var drawn := world.drawn_enemy(int(world.boss_state(fight).get("slot", -1)))
+		if drawn.has("lying"):
+			chest = drawn.lying
 		_light.global_position = chest
 		_light.light_energy = (bearing - 1) * 1.8 * (1.0 + 0.35 * sin(_time * (3.0 + bearing))) * Access.flash()
 		_fall -= delta

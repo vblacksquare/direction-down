@@ -162,7 +162,7 @@ What `api.after` returns.
 | `func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int` | Client: a blow and what it hits |
 | `func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void` | Client: throws a projectile's model |
 | `func fx_root() -> Node3D` | Client: the node effects hang on, for `Fx.play` |
-| `func drawn_enemy(slot: int) -> Dictionary` | Client, since 1.19: an enemy as it is drawn now: `{"def_id", "position", "yaw", "size", "health"}`, or {} |
+| `func drawn_enemy(slot: int) -> Dictionary` | Client, since 1.19: an enemy as it is drawn now: `{"def_id", "position", "yaw", "size", "health"}`, or {}. Since 1.38, while it lies stretched out, `lying` is the middle of its body |
 | `func boss_state(fight: int = 0) -> Dictionary` | Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {} |
 | `func lay_body(def_id: String, clip: String, at: Vector3, yaw: float, since: float = 0.0, size: float = 0.0) -> EnemyCasts.Figure` | Client, since 1.35: the model of an enemy type laid in the world as a body of no enemy (what stays where something fell): it plays `clip` once, from `since` seconds into it, and holds its end until the level or the fight's state is gone. Move it by its `at` and `yaw`. `size`: times its model, 0 for the definition's own (a death view's `scale` keeps the size it died at). Null while the model is not loaded: ask again on a later frame |
 | `func body_lies(body: EnemyCasts.Figure) -> bool` | Client, since 1.35: whether a body of `lay_body` is still there |

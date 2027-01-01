@@ -511,9 +511,9 @@ def _idle(n):
         w = math.tau * t / seconds
         breath = (1.0 - math.cos(w * breaths)) / 2
         p = dict(base)
-        p["roll"] = base["roll"] + 0.035 * math.sin(w)
-        p["lean"] = base["lean"] + 0.045 * math.sin(w - 0.5)
-        p["bend"] = base["bend"] - 0.05 * breath
+        p["roll"] = base["roll"] + 0.065 * math.sin(w)
+        p["lean"] = base["lean"] + 0.085 * math.sin(w - 0.5)
+        p["bend"] = base["bend"] - 0.13 * breath
         p["head"] = base["head"] - 0.1 * breath
         p["jaw"] = base["jaw"] + 0.3 * breath * (0.5 + 0.3 * n)
         p["gape"] = base["gape"] + 0.16 * breath * n
@@ -521,9 +521,10 @@ def _idle(n):
         p["nod"] = base["nod"] + 0.03 * math.sin(2 * w)
         p["heart"] = base["heart"] * (1.0 + 0.14 * breath)
         for side, s in SIDES.items():
-            p["to_" + side] = base["to_" + side] + Vector((0.42 * math.sin(w - 0.7), 0.18 * math.sin(w * 2 + s),
-                                                           -s * 0.3 * math.sin(w - 0.7) - 0.16 * breath))
-            p["fist_" + side] = base["fist_" + side] + 0.12 * math.sin(w + s)
+            p["to_" + side] = base["to_" + side] + Vector((0.8 * math.sin(w - 0.9) + s * 0.5 * breath,
+                                                           0.9 * math.sin(w + s * 1.2),
+                                                           -s * 0.65 * math.sin(w - 0.9) - 0.45 * breath))
+            p["fist_" + side] = base["fist_" + side] + 0.35 * math.sin(w * 2 + s)
         if n == 1:
             look = _window(t, 2.2, 3.2, 4.4) - _window(t, 4.0, 4.7, 5.6) * 0.6
             p["look"] += 0.5 * look
@@ -544,31 +545,32 @@ def _idle(n):
 
 
 def _lying(**changes):
-    """Felled: on its face at full length, the arms thrown out ahead of its head, its torn foot out of the ground behind."""
-    return _pose(_pose(lift=STOOD, high=HIGH, pitch=0.0, bend=0.16, head=-0.5, jaw=1.1, to_r=(2.7, 1.3, 9.0), to_l=(-2.6, 1.2, 8.7),
-                       elbows=0.5, curl=0.2, fist=-0.3, heart=1.8, eyes=1.7, gape=0.9, fell=1.5, fell_up=1.6), **changes)
+    """Felled: on its face at full length, as a felled tree lies: the trunk straight, both boughs still spread so that it
+    reads as one from any side."""
+    return _pose(_stand(bend=0.08, head=-0.35, jaw=0.9, to_r=(8.4, -0.2, 5.6), to_l=(-8.0, -0.1, 5.2), elbows=0.5,
+                        curl=0.2, fist=-0.3, heart=1.8, eyes=1.7, gape=0.9, fell=1.52, fell_up=0.9), **changes)
 
 
 def _fall():
-    """It leans back, and back, creaking, both arms drawn up over its head, hangs there, and comes down at full length."""
-    brace = _stand(bend=-0.08, pitch=-0.04, head=0.2, jaw=0.2, to_r=(3.6, 2.4, 7.4), to_l=(-3.4, 2.4, 6.9), fist=0.3, heart=1.2,
-                   fell=0.06)
-    draw = _stand(bend=0.34, head=-0.35, jaw=0.9, to_r=(2.6, -0.9, 10.3), to_l=(-2.5, -0.8, 9.9), elbows=0.8, fist=0.5,
-                  heart=1.8, gape=0.7, fell=-0.2)
-    back = _stand(bend=0.44, head=-0.45, jaw=1.4, to_r=(2.2, -1.5, 10.5), to_l=(-2.1, -1.4, 10.1), elbows=0.9, fist=0.7,
-                  heart=2.3, eyes=1.8, gape=1.0, fell=-0.36)
-    over = _stand(bend=0.3, head=-0.4, jaw=1.6, to_r=(2.4, -0.7, 10.2), to_l=(-2.3, -0.6, 9.8), elbows=0.6, fist=0.1,
-                  heart=2.2, eyes=1.8, gape=1.0, fell=0.12, fell_up=0.1)
-    down = _lying(head=-0.35, jaw=1.5, bend=0.05)
-    keys = _keys([(0.0, _stand(), None), (0.4, brace, "smooth"), (1.1, draw, "smooth"), (1.55, back, "out"),
+    """It leans back, and back, creaking, its boughs drawn up high and wide, hangs there, and comes down whole, like a
+    felled tree: hits, bounces, and settles."""
+    brace = _stand(bend=-0.12, head=0.25, jaw=0.2, to_r=(4.6, 1.8, 7.8), to_l=(-4.3, 1.8, 7.2), fist=0.3, heart=1.2, fell=0.08)
+    draw = _stand(bend=0.22, head=-0.35, jaw=0.9, to_r=(7.6, -1.8, 8.4), to_l=(-7.2, -1.7, 7.9), elbows=0.35, fist=-0.4,
+                  heart=1.8, gape=0.7, fell=-0.3)
+    back = _stand(bend=0.3, head=-0.5, jaw=1.5, to_r=(7.8, -3.6, 8.6), to_l=(-7.4, -3.5, 8.1), elbows=0.3, fist=-0.5,
+                  heart=2.4, eyes=1.9, gape=1.1, fell=-0.52)
+    over = _stand(bend=0.28, head=-0.45, jaw=1.6, to_r=(7.6, -3.8, 8.0), to_l=(-7.2, -3.7, 7.6), elbows=0.35, fist=-0.5,
+                  heart=2.3, eyes=1.8, gape=1.1, fell=0.12, fell_up=0.1)
+    down = _lying(head=-0.15, jaw=1.6, bend=0.22, to_r=(8.0, -2.2, 6.4), to_l=(-7.6, -2.1, 6.0))
+    keys = _keys([(0.0, _stand(), None), (0.4, brace, "smooth"), (1.1, draw, "smooth"), (1.5, back, "out"),
                   (TOPPLE, back, "smooth"), (TOPPLE + 0.22, over, "in"), (FALL, down, "tip")])
 
     def pose(t):
         p = keys(t)
-        strain = _window(t, 0.7, 1.45, TOPPLE + 0.1)
-        p["lean"] += 0.02 * math.sin(t * 41.0) * strain
-        p["nod"] += 0.05 * math.sin(t * 35.0) * strain
-        p["jaw"] += 0.15 * math.sin(t * 27.0) * strain
+        strain = _window(t, 0.7, 1.45, TOPPLE + 0.15)
+        p["lean"] += 0.035 * math.sin(t * 33.0) * strain
+        p["nod"] += 0.09 * math.sin(t * 29.0) * strain
+        p["jaw"] += 0.2 * math.sin(t * 27.0) * strain
         p["collar"] = 1.0
         return p
 
@@ -576,34 +578,36 @@ def _fall():
 
 
 def _lie(t):
-    """It lies there and strains: the jaw works, the claws rake, it heaves itself up a little and drops again."""
+    """It lies there and strains: the boughs claw at the earth, it heaves its trunk a little up and drops again."""
     w = math.tau * t / LIE
-    drop = _ring(t, 0.0, 5.0, 19.0)
-    heave = _window(t, LIE * 0.56, LIE * 0.78, LIE)
-    chew = math.sin(w * 4.0)
+    drop = _ring(t, 0.0, 6.0, 20.0)  # the bounce as it lands
+    heave = _window(t, LIE * 0.4, LIE * 0.72, LIE * 0.95)
     p = _lying()
-    p["fell"] -= 0.05 * abs(drop) + 0.07 * heave ** 1.5
-    p["fell_up"] += 0.35 * abs(drop) + 0.1 * heave
-    p["bend"] += 0.1 * heave + 0.05 * drop
-    p["head"] += -0.14 * heave + 0.1 * chew * (1.0 - heave)
-    p["look"] = 0.22 * math.sin(w * 2.0)
-    p["jaw"] += 0.35 * chew
-    p["heart"] += 0.3 * math.sin(w * 3.0)
-    p["nod"] = 0.12 * drop
+    p["fell"] -= 0.1 * abs(drop) + 0.16 * heave ** 1.5
+    p["fell_up"] += 0.5 * abs(drop) + 0.2 * heave
+    p["bend"] += 0.16 * heave + 0.1 * drop
+    p["head"] += -0.2 * heave
+    p["look"] = 0.35 * math.sin(w * 2.0)
+    p["jaw"] += 0.4 * math.sin(w * 4.0)
+    p["heart"] += 0.35 * math.sin(w * 3.0)
+    p["nod"] = 0.2 * drop
+    p["sway"] = 0.12 * drop
     for side, s in SIDES.items():
         rake = math.sin(w * 2.0 + (0.0 if s > 0 else 2.2))
-        p["to_" + side] = p["to_" + side] + Vector((0.25 * s * rake, -0.35 * max(rake, 0.0), -0.7 * max(-rake, 0.0) - 0.5 * heave))
-        p["fist_" + side] += 0.5 * rake
+        p["to_" + side] = p["to_" + side] + Vector((-0.5 * s * max(rake, 0.0), 1.9 * max(rake, 0.0), -0.9 * max(-rake, 0.0)))
+        p["fist_" + side] += 0.7 * rake
     return p
 
 
 def _rise():
-    """It gets its arms under it and heaves the whole trunk up again, its foot dropping back into the hole."""
-    under = _lying(head=-0.2, jaw=0.5, to_r=(3.9, 2.2, 6.6), to_l=(-3.7, 2.2, 6.3), elbows=1.0, fell=1.44, fell_up=2.0, gape=0.5)
-    push = _lying(head=-0.5, jaw=1.2, to_r=(3.9, 4.2, 5.2), to_l=(-3.7, 4.1, 5.0), elbows=0.7, fell=1.0, fell_up=1.2, bend=0.3)
-    sway = _stand(bend=0.4, pitch=0.08, head=-0.3, jaw=0.7, fell=-0.1, gape=0.5, to_r=(5.9, 0.6, 7.2), to_l=(-5.4, 0.8, 6.6))
-    return _keys([(0.0, _lying(), None), (0.4, under, "smooth"), (0.8, push, "in"), (1.35, sway, "smooth"),
-                  (RISE, _stand(), "smooth")])
+    """It plants both boughs in the earth and heaves the whole trunk up with a groan, sways past upright and settles."""
+    plant = _lying(head=-0.3, jaw=0.6, to_r=(5.6, 4.2, 6.6), to_l=(-5.3, 4.2, 6.2), elbows=0.8, fist=0.6, fell=1.48, gape=0.6)
+    push = _lying(head=-0.55, jaw=1.4, bend=0.35, to_r=(5.2, 5.6, 5.4), to_l=(-4.9, 5.6, 5.0), elbows=0.6, fist=0.6, fell=1.05,
+                  fell_up=1.1)
+    lift = _stand(bend=0.42, head=-0.4, jaw=1.2, fell=0.5, fell_up=0.4, to_r=(5.9, 2.0, 7.4), to_l=(-5.6, 2.0, 7.0))
+    sway = _stand(bend=-0.05, head=0.2, jaw=0.5, fell=-0.16, to_r=(6.0, -0.8, 8.2), to_l=(-5.6, -0.7, 7.8))
+    return _keys([(0.0, _lying(), None), (0.35, plant, "smooth"), (0.75, push, "in"), (1.05, lift, "linear"),
+                  (1.4, sway, "out"), (RISE, _stand(), "smooth")])
 
 
 def _driven():
@@ -849,8 +853,20 @@ def animate(obj, out_dir):
         if strike is not None:
             sockets.append(vat.Socket(name, name, strike, hand("l", "r")))
     vat.bake_bones(obj, rig.bones_of(), clips, out_dir, sockets=sockets)
-    _alias(os.path.join(out_dir, obj.name + ".anim.json"), "attack", "roots")
+    meta = os.path.join(out_dir, obj.name + ".anim.json")
+    _alias(meta, "attack", "roots")
+    _ground(meta, g.BONES.index("base"))
     rig.write(rig.rest)
+
+
+def _ground(path, bone):
+    """The roots round its foot do not turn with the tree (EnemyAnim.grounded)."""
+    with open(path) as fh:
+        meta = json.load(fh)
+    meta["grounded"] = bone
+    with open(path, "w") as fh:
+        json.dump(meta, fh, indent="\t")
+        fh.write("\n")
 
 
 def _alias(path, name, of):

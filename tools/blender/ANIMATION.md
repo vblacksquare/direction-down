@@ -93,6 +93,9 @@ moved by what it trails and sways, so that a vertex's share of the second says h
 clip's `fps` below its own 30: the data is so small that nothing has to be saved. A clip whose blend of two neighbouring
 frames strays more than `quick[0]` metres from the pose half way between them (a quick blow) is baked at `quick[1]`.
 
+`"grounded": <bone index>` in `<model>.anim.json` (written after baking) names a bone that does not turn with its
+enemy: what is all on it stays as if the enemy had no turn about its upright (the Rotten Tree's roots in the earth).
+
 It checks itself and prints, per clip and at worst: the greatest distance between a vertex as Blender has it and as the
 baked bones give it, on every frame (more than 1 cm is an error: something besides the bones moves the model), and half
 way between two frames. A number of the second kind that does not fall with a higher rate is a jump in the animation

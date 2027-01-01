@@ -4,18 +4,18 @@
 	"bones": 74,
 	"ids_per_row": 74,
 	"table_rows": 117,
-	"frames": 2249,
+	"frames": 2339,
 	"data": "treant.vat",
 	"bounds": {
 		"position": [
-			-8.8674,
+			-9.9316,
 			-18.4164,
-			-14.5727
+			-13.6038
 		],
 		"size": [
-			19.5239,
+			20.7223,
 			34.9836,
-			23.7051
+			24.4309
 		]
 	},
 	"height": 10.5892,
@@ -57,90 +57,90 @@
 		},
 		"fall_loop": {
 			"start": 854,
-			"frames": 90,
-			"fps": 30.0,
+			"frames": 180,
+			"fps": 60.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"fall_end": {
-			"start": 944,
+			"start": 1034,
 			"frames": 103,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"roots": {
-			"start": 1047,
+			"start": 1137,
 			"frames": 85,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"roots_loop": {
-			"start": 1132,
+			"start": 1222,
 			"frames": 42,
 			"fps": 30.000000000000004,
 			"loop": true,
 			"speed": 0.0
 		},
 		"roots_end": {
-			"start": 1174,
+			"start": 1264,
 			"frames": 55,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"sink": {
-			"start": 1229,
+			"start": 1319,
 			"frames": 91,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"sink_loop": {
-			"start": 1320,
+			"start": 1410,
 			"frames": 30,
 			"fps": 30.0,
 			"loop": true,
 			"speed": 0.0
 		},
 		"burst": {
-			"start": 1350,
+			"start": 1440,
 			"frames": 169,
 			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		},
 		"roar": {
-			"start": 1519,
+			"start": 1609,
 			"frames": 133,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"stagger": {
-			"start": 1652,
+			"start": 1742,
 			"frames": 67,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 1719,
+			"start": 1809,
 			"frames": 313,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death_down": {
-			"start": 2032,
+			"start": 2122,
 			"frames": 217,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
 		"attack": {
-			"start": 1047,
+			"start": 1137,
 			"frames": 85,
 			"fps": 60.00000000000001,
 			"loop": false,
@@ -161,9 +161,9 @@
 			"clip": "fall",
 			"time": 2.4,
 			"position": [
-				0.0184,
-				1.0491,
-				-12.6555
+				-0.9384,
+				3.6079,
+				-9.2183
 			]
 		},
 		"roots": {
@@ -202,5 +202,6 @@
 				-6.8411
 			]
 		}
-	}
+	},
+	"grounded": 0
 }

@@ -5,6 +5,7 @@
 uniform sampler2D vat_texture : filter_nearest, repeat_disable;
 uniform int vat_ids_per_row = 1;
 uniform int vat_rows_per_frame = 1;  // of bones: minus the rows of the table of the vertices, above the frames
+uniform int vat_grounded = -1;  // of bones: the one that does not turn with its enemy (roots in the earth), -1 for none
 
 vec3 vat_decode_normal(vec2 e) {
 	vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
@@ -32,6 +33,13 @@ mat4 vat_bone(int bone, int a, int b, float blend) {
 			mix(texelFetch(vat_texture, at + ivec2(1, 0), 0), texelFetch(vat_texture, to + ivec2(1, 0), 0), blend),
 			mix(texelFetch(vat_texture, at + ivec2(2, 0), 0), texelFetch(vat_texture, to + ivec2(2, 0), 0), blend),
 			vec4(0.0, 0.0, 0.0, 1.0));
+}
+
+// A direction or point of the model taken back by `yaw`: it lies as it would with no turn.
+vec3 vat_unturn(vec3 v, float yaw) {
+	float s = sin(yaw);
+	float c = cos(yaw);
+	return vec3(c * v.x - s * v.z, v.y, s * v.x + c * v.z);
 }
 
 // The table: (rest position, first bone), (second bone, its share, how far below what it hangs from, 1 if it hangs or minus
@@ -66,6 +74,15 @@ void vat_sample(float id_uv, vec4 frames, out vec3 position, out vec3 normal, ou
 	int id = int(id_uv + 0.5);
 	if (vat_rows_per_frame < 0) {
 		vat_sample_bones(id, frames, position, normal, outline_normal);
+		// `frames.x` is a whole frame. For a model with a grounded bone what it has over a whole number says how the
+		// instance is turned about its upright (EnemyView.grounded_data): inside a shader MODEL_MATRIX has not that turn.
+		ivec2 entry = ivec2((id % vat_ids_per_row) * 3, id / vat_ids_per_row);
+		if (vat_grounded >= 0 && int(texelFetch(vat_texture, entry, 0).w + 0.5) == vat_grounded) {
+			float yaw = (frames.x - floor(frames.x + 0.5)) / 0.98 * 6.28318531;
+			position = vat_unturn(position, yaw);
+			normal = vat_unturn(normal, yaw);
+			outline_normal = vat_unturn(outline_normal, yaw);
+		}
 		return;
 	}
 	ivec2 a = vat_texel(id, frames.x);

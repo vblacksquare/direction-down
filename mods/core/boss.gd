@@ -9,6 +9,8 @@ const TreantFx := preload("treant_fx.gd")
 const RootsFx := preload("treant_roots_fx.gd")
 
 const ID := "rotten_treant"
+## How fast it turns as it stands, radians a second. An attack turns it to its prey at once.
+const TURNS := 0.5
 ## The mark of its roots among the solids (World.solids), in their "data".
 const KEY := "treant_root"
 
@@ -119,7 +121,7 @@ func _sounds() -> void:
 	api.sound({"id": "treant_vines", "subtitle": "CAPTION_VINES", "files": ["sounds/boss/treant_vines_01.wav", "sounds/boss/treant_vines_02.wav"],
 		"volume_db": 0.0, "pitch_random": 0.04, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 90.0})
 	# The Rotten Tree itself (tools/sounds/recorded.py): [id, files, subtitle, volume, voices, how far it carries].
-	for own: Array in [["step", 3, "", -1.0, 3, 90.0], ["creak", 3, "", 1.0, 2, 90.0],
+	for own: Array in [["creak", 3, "", 1.0, 2, 90.0],
 			["rumble", 2, "CAPTION_TREANT_RUMBLE", 1.0, 2, 320.0], ["erupt", 3, "", 1.5, 4, 220.0],
 			["ridge", 2, "", 0.5, 2, 110.0], ["roar", 3, "CAPTION_BOSS_ROAR", 0.5, 2, 320.0],
 			["roar_wounded", 2, "CAPTION_BOSS_ROAR", 1.0, 2, 320.0]]:
@@ -234,9 +236,11 @@ func _treant() -> void:
 	})
 
 
-## It stands in the ground and only turns to its target.
+## It stands in the ground and only turns to its target, slowly, as something that heavy does.
 static func _stand(turn: EnemyTurn) -> bool:
-	turn.facing = turn.to_target()
+	var now := PlayerMotor.aim_dir(turn.yaw, 0.0)
+	var left := now.signed_angle_to(turn.to_target(), Vector3.UP)
+	turn.facing = now.rotated(Vector3.UP, clampf(left, -TURNS * turn.delta, TURNS * turn.delta))
 	return true
 
 
@@ -314,9 +318,9 @@ static func tree_outline(size: float) -> Array:
 static func tipped(time: float) -> float:
 	var t := time - TOPPLE
 	if t < 0.0:
-		return -0.36 * clampf((time - 0.4) / 1.15, 0.0, 1.0)
+		return -0.52 * clampf((time - 0.4) / 1.15, 0.0, 1.0)
 	if t < 0.22:
-		return lerpf(-0.36, 0.12, pow(t / 0.22, 2.0))
+		return lerpf(-0.52, 0.12, pow(t / 0.22, 2.0))
 	return lerpf(0.12, 1.5, pow(minf((t - 0.22) / (FALL - TOPPLE - 0.22), 1.0), 2.2))
 
 

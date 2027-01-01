@@ -109,7 +109,7 @@ class Pose:
 ## newest position over the time between its last two updates.
 var cur: Dictionary = {}
 ## Those that lie stretched out (lay), and bosses on their way to another size: slot -> [generation, size].
-var _laid: Dictionary[int, EnemyBody.Laid] = {}
+var _laid: Dictionary[int, LaidBody] = {}
 var _grown: Dictionary = {}
 ## The newest server tick an enemy packet came from, and when it came.
 var _newest_tick := 0
@@ -575,11 +575,11 @@ func lay(told: Array) -> void:
 		if _laid.has(told[1]) and _laid[told[1]].gen == int(told[2]):
 			_laid.erase(told[1])
 		return
-	_laid[told[1]] = EnemyBody.Laid.new(told[2], told[3], told[4], told[5])
+	_laid[told[1]] = LaidBody.new(told[2], told[3], told[4], told[5])
 
 
 ## The body of the enemy in a slot while it lies stretched out, null while it stands.
-func lying(slot: int) -> EnemyBody.Laid:
+func lying(slot: int) -> LaidBody:
 	if _laid.is_empty() or not _laid.has(slot):
 		return null
 	var c: Variant = cur.get(slot)
@@ -1126,13 +1126,27 @@ func centre_of(slot: int) -> Variant:
 
 ## The enemy in a slot as it is drawn now: {"def_id", "position" (its feet), "yaw", "size" (beside an ordinary one of its
 ## type), "health" (0 to 1)}; {} if there is none.
+func anim_grounded(type: int) -> bool:
+	return _anims[type] != null and (_anims[type] as EnemyAnim).grounded >= 0
+
+
+## The custom data of an instance of a model with a grounded bone, placed with `basis`: the turn about the upright goes
+## with its first frame, which is a whole number (vat_sample takes that bone back by it).
+static func grounded_data(data: Color, basis: Basis) -> Color:
+	data.r += atan2(basis.z.x, basis.z.z) / TAU * 0.98
+	return data
+
+
 func drawn(slot: int) -> Dictionary:
 	var c: Variant = cur.get(slot)
 	if c == null or c[1] >= _defs.size() or _dead.get(slot, -1) == c[0]:
 		return {}
 	var a := _progress(c, Time.get_ticks_msec() / 1000.0)
-	return {"def_id": _defs[c[1]].id, "position": _along(c, a), "yaw": lerp_angle(c[6], c[3], a),
+	var out := {"def_id": _defs[c[1]].id, "position": _along(c, a), "yaw": lerp_angle(c[6], c[3], a),
 		"size": _size(c), "health": float(c[4])}
+	if lying(slot):
+		out.lying = lying(slot).middle()
+	return out
 
 
 ## What GroundTracks needs of the enemy in a slot, as it is drawn now; {} if there is none.
@@ -1407,6 +1421,8 @@ func _process(delta: float) -> void:
 			burnt_counts[t] = n + 1
 		else:
 			counts[t] = n + 1
+		if anim_grounded(t):
+			data = grounded_data(data, placed.basis)
 		mm.set_instance_custom_data(n, data)
 		if look:
 			if not (born and born.forming()) and shown > 0.5:
@@ -1791,6 +1807,8 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		if burns:
 			color.a = EnemyVeil.alpha(shown, color.a)
 		mm.set_instance_color(n, color)
+		if anim_grounded(t):
+			data = grounded_data(data, placed.basis)
 		mm.set_instance_custom_data(n, data)
 		if look and not burns:
 			_worn.glow(t, look, _layers[t], placed, data)

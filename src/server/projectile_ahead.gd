@@ -161,7 +161,7 @@ func _look(from: int, to: int) -> Array:
 	# Those that lie stretched out, two ends each: a shot near one is left to ProjectileWorld.
 	var lying := PackedVector3Array()
 	var thick := PackedFloat32Array()
-	for laid: EnemyBody.Laid in enemies.laid.values():
+	for laid: LaidBody in enemies.laid.values():
 		lying.append(laid.from)
 		lying.append(laid.to)
 		thick.append(laid.thick)

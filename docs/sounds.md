@@ -189,7 +189,7 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `tide_horn` | the sea is coming back (the coast) | two long low horn calls, very far off | 1 |
 | `boss_roar`, `boss_slam`, `boss_death` | arrival and phases; a blow lands; its death | a throat of stone; a huge impact; a long collapse | 3, 3, 1 |
 | `treant_swing`, `treant_vines` | an arm sweeps past (the Salt Colossus, the Hermit); a root breaks out of the ground | creaking wood and a wide rush of air; soil tearing, a wet stretch, wood straining | 3, 2 |
-| `treant_step` | the Tree's footfall, while it walked | a deep thud of the ground, grit, a short creak of wood | 3 |
+| `treant_step` | files only: the Tree walked until January 2027 | a deep thud of the ground, grit, a short creak of wood | 3 |
 | `treant_creak` | it draws back to strike | old wood groaning in slow jerks over a low swell that rises to the end, 1 s | 3 |
 | `treant_rumble` | the ground before it comes up | a rumble that grows for 3.6 s, stones cracking, roots tearing; ends at full strength | 2 |
 | `treant_erupt` | the earth bursts open | a heavy blow, splintering wood, clods and stones raining down | 3 |

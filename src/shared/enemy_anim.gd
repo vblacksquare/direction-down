@@ -28,6 +28,8 @@ var ids_per_row := 1
 var rows_per_frame := 1  # of a texture of bones: minus the rows of the table above the frames, as the shader takes it
 ## Bones of a texture of bones, 0 for one of vertices.
 var bones := 0
+## The bone of a texture of bones that does not turn with its enemy (roots in the earth), -1 for none.
+var grounded := -1
 var frames := 0
 var data_path := ""
 ## Holds every vertex at every frame.
@@ -74,6 +76,7 @@ static func _parse(path: String) -> EnemyAnim:
 		anim.rows_per_frame = -int(d.table_rows)
 		if anim.bones < 1 or anim.bones > anim.ids_per_row or anim.rows_per_frame >= 0:
 			return null
+	anim.grounded = int(d.get("grounded", -1))
 	anim.frames = int(d.frames)
 	anim.data_path = path.get_base_dir().path_join(str(d.data))
 	anim.bounds = AABB(_vector(d.bounds.position), _vector(d.bounds.size))

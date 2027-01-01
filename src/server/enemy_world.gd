@@ -251,7 +251,7 @@ var hold_time := PackedFloat32Array()
 var hold_at := PackedVector3Array()
 var hold_pull := PackedFloat32Array()
 ## Those that lie stretched out on the ground (lay): where their bodies are then.
-var laid: Dictionary[int, EnemyBody.Laid] = {}
+var laid: Dictionary[int, LaidBody] = {}
 ## An enemy flung through the air (toss(), throw_at(), a blow): 0 for none, or TOSSED, THROWN, BLOWN. Of one thrown hold_at is where its
 ## feet come down and hold_pull the seconds until then.
 var tossed := PackedByteArray()
@@ -1625,7 +1625,7 @@ func center_of(i: int) -> Vector3:
 ## Enemy i has fallen and lies at full length from one point to another, `thick` metres in radius: shots, rays and blows
 ## meet it there until it stands up again. The clients are told.
 func lay(i: int, from: Vector3, to: Vector3, thick: float) -> void:
-	laid[i] = EnemyBody.Laid.new(gen[i], from, to, thick)
+	laid[i] = LaidBody.new(gen[i], from, to, thick)
 	world.push_event(["laid", i, gen[i], from, to, thick])
 
 
