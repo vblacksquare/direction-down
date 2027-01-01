@@ -7,7 +7,12 @@ extends RefCounted
 const CAVE := "res://mods/core/hollow_cave.gdshader"
 const WATER := "res://mods/core/hollow_water.gdshader"
 const Shapes := preload("hollow_shapes.gd")
+const PlanetLook := preload("planet_look.gd")
 const TEXTURES := "level/hollow/cave/"
+## The floor's picture and the ancients' courses (tools/textures/hollow.py).
+const DRAWN := "level/hollow/textures/"
+const STONES := {"native_stone": {"tint": Color(0.9, 0.9, 0.92), "detail": 0.75, "normal_strength": 0.45,
+	"colourful": 1.0}}
 ## Beats a second of the root's light, at its calmest and at its worst.
 const PACE := Vector2(0.07, 0.3)
 ## The run's difficulty at which the root is at its worst.
@@ -161,6 +166,9 @@ static func register(api: ModApi, planet: String) -> void:
 	var look := _Look.new()
 	look.planet = planet
 	look.dir = api.mod.dir
+	api.level_textures(DRAWN, planet)
+	# Before the look's own handler, which makes dry copies of these materials.
+	PlanetLook.register(api, planet, {}, STONES)
 	# Lambdas, not the methods themselves: a method's callable would not keep the object alive.
 	api.on("level.atmosphere", func(ctx: Dictionary) -> void: look.mood = str(ctx.mood))
 	api.on("level.dressed", func(ctx: Dictionary) -> void: look.take(ctx))
@@ -192,6 +200,9 @@ class _Look:
 		stone.set_shader_parameter("rock", wear[0])
 		stone.set_shader_parameter("vein_energy", wear[1])
 		stone.set_shader_parameter("wet", wear[2])
+		stone.set_shader_parameter("floor_tex", ModFiles.texture(dir.path_join(Look.DRAWN + "floor_albedo.png")))
+		stone.set_shader_parameter("floor_normal", ModFiles.texture(dir.path_join(Look.DRAWN + "floor_normal.png")))
+		stone.set_shader_parameter("strewn", 1.0)
 		ctx.materials.terrain = stone
 		_trail(level, stone)
 		var water := ShaderMaterial.new()

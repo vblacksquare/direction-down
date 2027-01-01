@@ -1,12 +1,16 @@
 shader_type spatial;
 // The stone of the Hollow: its floor, its walls and the vault overhead are one rock, laid on it from three sides so
 // that a steep wall is not stretched, and the root that grows through it shows as veins of cold light that swell and
-// fade together. Its textures are made by tools/hollow_textures.py.
+// fade together. Its textures are made by tools/textures/hollow.py and tools/hollow_textures.py.
 render_mode cull_disabled;
 
 uniform sampler2D stone_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D stone_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D vein_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+// What lies on the floor: stone dust, drifts of broken stone, thin pale growth. Only the ground has it (`strewn`).
+uniform sampler2D floor_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D floor_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float strewn = 0.0;
 
 uniform vec3 rock : source_color = vec3(0.28, 0.275, 0.285);
 uniform vec3 rock_warm : source_color = vec3(0.33, 0.28, 0.25);
@@ -70,11 +74,17 @@ void fragment() {
 	vec3 color = mix(rock, rock_warm, smoothstep(0.35, 0.75, wide));
 	color *= 0.62 + 0.55 * s.r + 0.3 * s.g;
 	color *= 1.0 - wall * 0.22 * smoothstep(0.45, 0.95, bed);
-	color *= 1.0 - 0.45 * s.b * (1.0 - 0.75 * floored);
+	color *= 1.0 - 0.45 * s.b * (1.0 - floored);
 	color *= 1.0 - 0.22 * overhead;
 	// Grit and dust lie where they can, and water stands where it cannot run off.
 	float grit = floored * smoothstep(0.34, 0.66, texture(stone_tex, uy * 0.09).a + (s.g - 0.5) * 0.4);
 	color = mix(color, dust * (0.7 + 0.6 * s.g), grit * 0.75);
+	// Laid out a little crooked, so that the tile does not stand in rows.
+	vec2 strew = uy / 6.0 + vec2(wide - 0.5, 0.5 - wide) * 0.6;
+	// Only where the ground is near level by its own face: laid from above it would be drawn out in streaks.
+	float cover = floored * smoothstep(0.8, 0.95, abs(flat_face.y)) * strewn;
+	vec3 lying = texture(floor_tex, strew).rgb / max(textureLod(floor_tex, vec2(0.5), 12.0).rgb, vec3(0.001));
+	color *= mix(vec3(1.0), clamp(lying, 0.5, 1.8), cover * 0.75);
 	// The floor is a step paler than the walls: who stands on it stands out.
 	color *= 1.0 + 0.2 * floored;
 	float pool = floored * smoothstep(0.66, 0.73, texture(stone_tex, uy * 0.031 + 0.37).r + (s.a - 0.5) * 0.12);
@@ -84,11 +94,14 @@ void fragment() {
 	vec3 nx = texture(stone_normal, ux * TILE).xyz * 2.0 - 1.0;
 	vec3 ny = texture(stone_normal, uy * TILE).xyz * 2.0 - 1.0;
 	vec3 nz = texture(stone_normal, uz * TILE).xyz * 2.0 - 1.0;
-	float bump = mix(1.0, 0.45, grit) * (1.0 - pool) * (1.0 - 0.45 * floored);
+	// Underfoot the beds of the rock would lie in stripes: the floor has its own bumps.
+	float bump = mix(1.0, 0.45, grit) * (1.0 - pool) * (1.0 - 0.45 * floored) * (1.0 - 0.75 * floored * strewn);
 	vec3 bent = n
 		+ vec3(0.0, nx.y, nx.x) * share.x * bump
 		+ vec3(ny.x, 0.0, -ny.y) * share.y * bump
 		+ vec3(nz.x, nz.y, 0.0) * share.z * bump;
+	vec2 nf = texture(floor_normal, strew).xy * 2.0 - 1.0;
+	bent += vec3(nf.x, 0.0, -nf.y) * cover * (1.0 - pool) * 0.5;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(bent), 0.0)).xyz);
 
 	// The root: a dark body through the stone with a thread of light in it, thick on the walls and the vault and
@@ -116,6 +129,8 @@ void fragment() {
 	vec3 side = mix(side_cold, side_warm, smoothstep(-0.6, 0.6, turned)) * (wall + overhead * 0.55) * side_light;
 	EMISSION = light * (thread + body * patchy * 0.035) * life * vein_energy + ALBEDO * side * abs(turned);
 	ROUGHNESS = clamp(0.86 - 0.34 * smoothstep(0.55, 0.85, wide) - 0.2 * body - 0.45 * wet * (1.0 - grit), 0.22, 1.0);
+	// Dust is matte.
+	ROUGHNESS = mix(ROUGHNESS, 0.92, cover * (1.0 - wet));
 	ROUGHNESS = mix(ROUGHNESS, 0.1, pool);
 	SPECULAR = 0.32 + 0.18 * wet + 0.25 * pool;
 }
