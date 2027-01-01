@@ -180,6 +180,23 @@ static func is_picture(tex: Texture2D) -> bool:
 	return _pictures.has(tex)
 
 
+## The portrait of a hero, `side` pixels square: icons/hero_<id> of the mod it comes from. Null when that has none.
+static func portrait(def: CharacterDef, side: float) -> TextureRect:
+	var tex := icon(def.mod_id, "hero_" + def.id) if def else null
+	if tex == null:
+		return null
+	var rect := TextureRect.new()
+	rect.name = "Portrait"
+	rect.texture = tex
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.custom_minimum_size = Vector2(side, side)
+	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
 ## The bare shape of a picture in white, without its glow, to be tinted like a sign.
 static func shape_of(tex: Texture2D) -> Texture2D:
 	if not _shapes.has(tex):

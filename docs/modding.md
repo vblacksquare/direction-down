@@ -244,7 +244,8 @@ my_mod/
   mod.json
   main.gd
   lang/ru.json, lang/en.json
-  icons/          optional: <item or ability id>.svg (or .png), pack_<pack id>.svg (or .png)
+  icons/          optional: <item or ability id>.svg (or .png), pack_<pack id>.svg (or .png),
+                  hero_<character id>.png
 ```
 
 An icon is one of two kinds:
@@ -2943,7 +2944,8 @@ the bow: its arrow is a projectile, use `projectile.hit`).
 Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
 (hidden ones only if they grant an ability: the weapons). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
-`"throw"`, `"cast"` or `""` (no button).
+`"throw"`, `"cast"` or `""` (no button). Its portrait is `icons/hero_<id>.png`, 256×256, with a background of its own, shown in
+the selection, the lobby, the statistics and the results of a run, down to 24 pixels; without one only the name stands there.
 
 **A model of its own.** `"model": "models/knight.glb"` on a character replaces the hero in the match, for every player,
 and in the character selection. It is drawn in metres as it was exported, standing on its origin and facing -Z, times the
