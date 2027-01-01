@@ -8,13 +8,12 @@ leaves), `straw`, the litter of fallen leaves, and `moss`, deep cushions. From t
 import math
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import ImageDraw
 
-from barren_fields import heal
-from kit import OVER, SIZE, blade, canvas, clouds, drawn_tones, fit_tones, leaf, painted, relief, save, shrink, soft
+from kit import OVER, SIZE, blade, canvas, clouds, drawn_tones, leaf, painted, relief, save, shrink, soft, stone
 
-SOURCE = "tools/textures/barren_fields"
 TEXTURES = "mods/core/level/great_roots/textures"
+MOSS = (0.5, 0.86, 0.34)  # linear
 LOAM = np.array((0.34, 0.29, 0.22))  # sRGB, all of these
 DEEP = np.array((0.2, 0.27, 0.15))
 GREENS = [(0.38, 0.45, 0.27), (0.41, 0.47, 0.27), (0.37, 0.44, 0.28), (0.45, 0.47, 0.29)]
@@ -90,38 +89,18 @@ def draw(name):
     return shrink(color), shrink(height)
 
 
-def stone(name, seams, strength, mean, hue, mossy, depth):
-    """A picture of stone in this planet's colour, with moss in what lies deep."""
-    rng = np.random.default_rng(7210)
-    drawn = np.asarray(Image.open(f"{SOURCE}/{name}.png").convert("RGB"), float) / 255.0
-    for row in seams:
-        drawn = heal(drawn, row)
-    middle = drawn.mean(axis=(0, 1))
-    drawn = np.clip(middle + (drawn - middle) * strength, 0.01, 1.0) ** 2.2
-    light = drawn.mean(axis=2) ** (1.0 / 2.2)
-    height = soft(light, 1.3) - soft(light, 50.0)
-    low, high = np.percentile(height, (1, 99))
-    height = np.clip((height - low) / (high - low), 0.0, 1.0)
-    drawn = drawn / drawn.mean(axis=(0, 1)) * np.array(hue)
-    grown = np.clip((clouds(rng, 60.0) * 0.7 + clouds(rng, 9.0) * 0.3 - 0.5) * 3.0 + (0.45 - soft(height, 2.5)) * 3.0, 0.0, 1.0) * mossy
-    green = np.array((0.5, 0.86, 0.34)) * (0.45 + 0.9 * clouds(rng, 2.0))[..., None]
-    drawn = drawn * (1.0 - grown[..., None]) + green * 0.8 * grown[..., None]
-    drawn = np.clip(drawn / drawn.mean() * mean, 0.0, 1.0) ** (1.0 / 2.2)
-    return drawn, height, relief(height, depth / 2.0)
-
-
 def main():
     for name, fine in (("grass", 2.8), ("straw", 2.3), ("moss", 2.6)):
         color, height = draw(name)
         light = color.mean(axis=2) * (0.75 + 0.45 * np.clip(soft(height, 5.0), 0.0, 1.0))
-        tone = drawn_tones(light, 0.95, fine)
+        tone = drawn_tones(light, 1.15, fine)
         save(f"{TEXTURES}/{name}", painted(np.clip(color, 0.08, 1.0) ** 2.2, tone, 0.14), height, relief(soft(height, 0.9), 1.5),
              0.5 + 0.5 * np.clip(height * 1.5, 0.0, 1.0), 0.95)
         print(f"{name}: spread {tone.std():.3f}")
-    drawn, height, normal = stone("ancient", (), 2.3, 0.076, (1.0, 1.0, 0.9), 0.95, 8.0)
+    drawn, height, normal = stone("ancient", 2.3, 0.076, (1.0, 1.0, 0.9), 0.95, MOSS, 8.0)
     # The alpha of the ancients' stone is the glow of an engraving, and there is none.
     save(f"{TEXTURES}/hull", drawn, np.zeros_like(height), normal, 0.55 + 0.45 * np.clip(height * 1.6, 0.0, 1.0), 0.92)
-    drawn, height, normal = stone("fieldstone", (0, 512), 2.3, 0.08, (1.0, 1.0, 0.91), 0.95, 7.0)
+    drawn, height, normal = stone("fieldstone", 2.3, 0.08, (1.0, 1.0, 0.91), 0.95, MOSS, 7.0)
     save(f"{TEXTURES}/rock", drawn, height, normal, 0.55 + 0.45 * np.clip(height * 1.6, 0.0, 1.0), 0.92)
 
 

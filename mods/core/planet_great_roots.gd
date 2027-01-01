@@ -70,7 +70,7 @@ const AIR := {
 }
 
 ## The drawn floor of the forest and the ancients' courses under their moss (tools/textures/great_roots.py).
-const GROUND := {"detail": 0.8, "colourful": 0.4}
+const GROUND := {"detail": 1.0, "colourful": 0.55}
 const STONES := {
 	"native_stone": {"tint": Color(1.08, 1.09, 1.08), "detail": 0.85, "normal_strength": 0.5, "colourful": 1.0},
 	"rock": {"detail": 0.8, "normal_strength": 0.3, "colourful": 1.0},

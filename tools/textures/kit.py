@@ -1,5 +1,6 @@
 """What the drawn surfaces of the planets share (tools/textures/<planet>.py): tileable noise, painted blades, leaves and
-cushions, the tones the shaders can show, and the files of a set.
+cushions, the tones the shaders can show, the two pictures of stone made
+on fal.ai in any planet's colours, and the files of a set.
 
 The shaders (terrain.gdshader and relic.gdshader) take light and shade from a picture, from 0.3 to 1.8 of its mean,
 and with `colourful` its hues; the mean colour of grass, moss and straw is the meadow's.
@@ -12,6 +13,8 @@ from PIL import Image, ImageDraw
 
 SIZE = 1024
 OVER = 2  # drawn this many times larger, for smooth edges
+SOURCE = "tools/textures/barren_fields"
+STONES = {"fieldstone": (0, 512), "ancient": ()}  # the picture -> rows at which its generator left a seam
 
 
 def soft(a, radius):
@@ -133,3 +136,44 @@ def save(out, color, alpha, normal, occlusion, roughness):
     orm = np.dstack([occlusion, np.full_like(alpha, roughness), np.zeros_like(alpha)])
     for kind, data in (("albedo", np.dstack([color, np.clip(alpha, 0.0, 1.0)])), ("normal", normal), ("orm", orm)):
         Image.fromarray((data * 255.0).round().astype(np.uint8)).save(f"{out}_{kind}.png", optimize=True)
+
+
+def heal(drawn, row, reach=150):
+    """Spreads the step between the two sides of a seam over `reach` rows of each, and paints the line itself over."""
+    for channel in range(3):
+        a = np.roll(drawn[:, :, channel], SIZE // 2 - row, 0)
+        mid = SIZE // 2
+        step = a[mid + 4:mid + 12].mean(0) - a[mid - 12:mid - 4].mean(0)
+        f = np.fft.fftfreq(SIZE)
+        step = np.real(np.fft.ifft(np.fft.fft(step) * np.exp(-2.0 * (np.pi * 5.0 * f) ** 2)))
+        for k in range(reach):
+            fade = 0.5 * (1.0 - k / reach) ** 2
+            a[mid + k] -= step * fade
+            a[mid - 1 - k] += step * fade
+        above, below = a[mid - 5].copy(), a[mid + 5].copy()
+        for k in range(-4, 5):
+            a[mid + k] = above + (below - above) * (k + 5) / 10.0
+        drawn[:, :, channel] = np.roll(a, row - SIZE // 2, 0)
+    return drawn
+
+
+def stone(name, strength, mean, hue, grown_share, grown_color, depth, seed=7210):
+    """One of the two pictures of stone (`STONES`) in a planet's colour: how much stronger the drawing becomes, its mean
+    (linear), its hue, and what has settled in what lies deep and in patches (moss, snow, salt...): how much of it, 0..1,
+    and its colour (linear). Returns the sRGB colour, the height and the normal."""
+    rng = np.random.default_rng(seed)
+    drawn = np.asarray(Image.open(f"{SOURCE}/{name}.png").convert("RGB"), float) / 255.0
+    for row in STONES[name]:
+        drawn = heal(drawn, row)
+    middle = drawn.mean(axis=(0, 1))
+    drawn = np.clip(middle + (drawn - middle) * strength, 0.01, 1.0) ** 2.2
+    light = drawn.mean(axis=2) ** (1.0 / 2.2)
+    height = soft(light, 1.3) - soft(light, 50.0)
+    low, high = np.percentile(height, (1, 99))
+    height = np.clip((height - low) / (high - low), 0.0, 1.0)
+    drawn = drawn / drawn.mean(axis=(0, 1)) * np.array(hue)
+    grown = np.clip((clouds(rng, 60.0) * 0.7 + clouds(rng, 9.0) * 0.3 - 0.5) * 3.0 + (0.45 - soft(height, 2.5)) * 3.0, 0.0, 1.0) * grown_share
+    settled = np.array(grown_color) * (0.45 + 0.9 * clouds(rng, 2.0))[..., None]
+    drawn = drawn * (1.0 - grown[..., None]) + settled * 0.8 * grown[..., None]
+    drawn = np.clip(drawn / drawn.mean() * mean, 0.0, 1.0) ** (1.0 / 2.2)
+    return drawn, height, relief(height, depth / 2.0)

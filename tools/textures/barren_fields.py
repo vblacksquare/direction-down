@@ -12,7 +12,7 @@ import os
 import numpy as np
 from PIL import Image
 
-from kit import SIZE, soft
+from kit import heal, soft
 
 SOURCE = "tools/textures/barren_fields"
 TEXTURES = "mods/core/level/barren_fields/textures"
@@ -24,25 +24,6 @@ SETS = {
     "ancient": [TEXTURES + "/hull", (0.112, 0.105, 0.093), 2.1, 8.0, ()],
     "planks": [THINGS + "/wood", (0.24, 0.213, 0.185), 2.0, 6.0, ()],
 }
-
-
-def heal(drawn, row, reach=150):
-    """Spreads the step between the two sides of a seam over `reach` rows of each, and paints the line itself over."""
-    for channel in range(3):
-        a = np.roll(drawn[:, :, channel], SIZE // 2 - row, 0)
-        mid = SIZE // 2
-        step = a[mid + 4:mid + 12].mean(0) - a[mid - 12:mid - 4].mean(0)
-        f = np.fft.fftfreq(SIZE)
-        step = np.real(np.fft.ifft(np.fft.fft(step) * np.exp(-2.0 * (np.pi * 5.0 * f) ** 2)))
-        for k in range(reach):
-            fade = 0.5 * (1.0 - k / reach) ** 2
-            a[mid + k] -= step * fade
-            a[mid - 1 - k] += step * fade
-        above, below = a[mid - 5].copy(), a[mid + 5].copy()
-        for k in range(-4, 5):
-            a[mid + k] = above + (below - above) * (k + 5) / 10.0
-        drawn[:, :, channel] = np.roll(a, row - SIZE // 2, 0)
-    return drawn
 
 
 def main():
