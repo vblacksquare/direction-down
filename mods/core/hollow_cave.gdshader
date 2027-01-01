@@ -11,8 +11,9 @@ uniform sampler2D vein_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D floor_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float strewn = 0.0;
-// What stands on the floor goes into it: up to a hand's breadth or two its foot is drawn and lit as the floor, and
-// over that the floor's dust fades out. The height of the ground is given by GroundBlend (ground_blend.gdshaderinc has
+// What stands on the floor goes into it: a finger or two of its foot is drawn as the floor, unevenly, and over that it
+// is darker for a hand's breadth or two, as where little light gets in. (A foot lit as the floor all round, or higher,
+// makes a stone look transparent.) The height of the ground is given by GroundBlend (ground_blend.gdshaderinc has
 // the same for other planets); `stands` 1: this is such a thing, with the colours of the floor beside its own.
 uniform sampler2D ground_height : filter_linear, repeat_disable;
 uniform float ground_origin = 0.5;
@@ -65,25 +66,29 @@ void fragment() {
 	share /= share.x + share.y + share.z;
 	float lain = 0.0;
 	float near_floor = 0.0;
+	float shut = 0.0;
 	if (stands > 0.0 && ground_size > 0.0) {
 		vec2 under = (at.xz + vec2(ground_origin)) / ground_size;
 		float h = texture(ground_height, under).r;
 		float run = at.x + at.z * 1.31;
 		float mounds = texture(stone_tex, vec2(run * 0.05, 0.37)).r;
-		float flecks = texture(stone_tex, vec2(run * 0.37, at.y * 0.41)).g - 0.5;
-		float high = mix(0.02, 0.12, smoothstep(0.25, 0.75, mounds)) * (1.0 - 0.7 * smoothstep(0.75, 0.95, n.y));
+		float flecks = texture(stone_tex, vec2(run * 0.37, at.y * 0.41 + (at.x - at.z) * 0.29)).g - 0.5;
+		// A thin crust that lies flat goes under more of it than a side does, or its rim is seen as cut out.
+		float high = mix(mix(0.01, 0.05, smoothstep(0.25, 0.75, mounds)), mix(0.02, 0.04, smoothstep(0.25, 0.75, mounds)),
+				smoothstep(0.75, 0.95, n.y));
 		float above = at.y - h;
 		lain = (1.0 - smoothstep(0.4, 1.1, above / high + flecks * 0.7)) * stands;
 		near_floor = (1.0 - smoothstep(0.0, 0.5, above)) * stands;
 		float one = 1.0 / ground_size;
 		vec3 lies = normalize(vec3(h - texture(ground_height, under + vec2(one, 0.0)).r, 1.0,
 				h - texture(ground_height, under + vec2(0.0, one)).r));
-		n = normalize(mix(n, lies + vec3(n.x, 0.0, n.z) * 0.35, lain));
+		n = normalize(mix(n, lies + vec3(n.x, 0.0, n.z) * 0.8, lain * 0.7));
+		shut = (1.0 - smoothstep(0.0, 0.3, above)) * (1.0 - smoothstep(0.35, 0.9, n.y)) * stands;
 		share = mix(share, vec3(0.0, 1.0, 0.0), lain);
 	}
 	vec3 own_rock = mix(rock, floor_rock, lain);
 	vec3 own_warm = mix(rock_warm, floor_warm, lain);
-	vec3 own_dust = mix(dust, floor_dust, max(lain, near_floor * 0.5));
+	vec3 own_dust = mix(dust, floor_dust, max(lain, near_floor * 0.25));
 	vec2 ux = vec2(at.z, -at.y);
 	// Aslant on what goes up from the floor, or its side is drawn out in streaks.
 	vec2 uy = at.xz + at.y * vec2(0.83, -0.71) * stands;
@@ -121,6 +126,7 @@ void fragment() {
 	color *= 1.0 + 0.2 * floored;
 	float pool = floored * (1.0 - stands) * smoothstep(0.66, 0.73, texture(stone_tex, uy * 0.031 + 0.37).r + (s.a - 0.5) * 0.12);
 	color *= 1.0 - 0.42 * pool;
+	color *= 1.0 - 0.5 * shut;
 
 	// The bumps, blended as they lie on each side (whiteout).
 	vec3 nx = texture(stone_normal, ux * TILE).xyz * 2.0 - 1.0;
