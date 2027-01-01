@@ -188,10 +188,29 @@ def random_relief(f, seed, count, rmin, rmax, hmin, hmax, margin=1.5, negative=0
 
 class Mesh:
     """Triangles with a material name per face, a tint per face and an optional colour per vertex. Faces are
-    flat shaded. The winding is fixed when a convex part is added (outwards from its centre)."""
+    flat shaded. The winding is fixed when a convex part is added (outwards from its centre).
+
+    A textured part (tree_kit.py) also gives: `uv`, face -> three (u, v) with v down the image; `smooth`, the faces
+    shaded smooth; `nrm`, vertex -> its own normal; `raw`, vertices whose colour weather() leaves as it is."""
 
     def __init__(self):
         self.v, self.col, self.f, self.mat, self.tint = [], [], [], [], []
+        self.uv, self.smooth, self.nrm, self.raw = {}, set(), {}, set()
+
+    def take(self, other, i, moved):
+        """Adds face `i` of `other`; `moved` maps its vertices to the ones already added here."""
+        for v in other.f[i]:
+            if v not in moved:
+                moved[v] = self.vert(other.v[v], other.col[v])
+                if v in other.nrm:
+                    self.nrm[moved[v]] = other.nrm[v]
+                if v in other.raw:
+                    self.raw.add(moved[v])
+        if i in other.uv:
+            self.uv[len(self.f)] = other.uv[i]
+        if i in other.smooth:
+            self.smooth.add(len(self.f))
+        self.tri(*(moved[v] for v in other.f[i]), other.mat[i], other.tint[i])
 
     def vert(self, p, col=(1.0, 1.0, 1.0)):
         self.v.append((float(p[0]), float(p[1]), float(p[2])))
@@ -1036,6 +1055,8 @@ def weather(m, ground, seed, moss=0.5):
     broad = value_noise(seed, xs, zs, 5.0) * 0.5 + value_noise(seed + 1, xs + ys * 0.7, zs - ys, 1.7) * 0.5
     fine = value_noise(seed + 2, xs * 1.3 + ys, zs * 1.3, 0.55)
     for i, (x, y, z) in enumerate(m.v):
+        if i in m.raw:
+            continue
         rel = max(y - ground(x, z), 0.0)
         near = math.exp(-rel / 1.4)
         k = 0.74 + 0.2 * float(broad[i]) + 0.08 * float(fine[i])
@@ -2112,12 +2133,9 @@ def split_near(m):
         return m, Mesh()
     parts = (Mesh(), Mesh())
     moved = ({}, {})
-    for i, face in enumerate(m.f):
+    for i in range(len(m.f)):
         k = 1 if i in small else 0
-        for v in face:
-            if v not in moved[k]:
-                moved[k][v] = parts[k].vert(m.v[v], m.col[v])
-        parts[k].tri(moved[k][face[0]], moved[k][face[1]], moved[k][face[2]], m.mat[i], m.tint[i])
+        parts[k].take(m, i, moved[k])
     return parts
 
 
@@ -2302,6 +2320,11 @@ def merged(*meshes):
     out = Mesh()
     for m in meshes:
         off = len(out.v)
+        first = len(out.f)
+        out.uv.update({i + first: q for i, q in m.uv.items()})
+        out.smooth.update(i + first for i in m.smooth)
+        out.nrm.update({i + off: q for i, q in m.nrm.items()})
+        out.raw.update(i + off for i in m.raw)
         out.v += m.v
         out.col += m.col
         out.f += [(a + off, b + off, c + off) for a, b, c in m.f]
@@ -2318,7 +2341,8 @@ def mesh_object(name, m, materials):
     for n in names:
         mesh.materials.append(materials[n])
     mesh.polygons.foreach_set("material_index", [names.index(x) for x in m.mat])
-    mesh.polygons.foreach_set("use_smooth", [False] * len(m.f))
+    smooth = [i in m.smooth or all(v in m.nrm for v in face) for i, face in enumerate(m.f)]
+    mesh.polygons.foreach_set("use_smooth", smooth)
     layer = mesh.color_attributes.new(COLOR_LAYER, "FLOAT_COLOR", "CORNER")
     colors = []
     for tri, tint in zip(m.f, m.tint):
@@ -2328,7 +2352,18 @@ def mesh_object(name, m, materials):
     layer.data.foreach_set("color", colors)
     mesh.color_attributes.active_color = layer
     mesh.color_attributes.render_color_index = mesh.color_attributes.active_color_index
+    if m.uv:
+        flat_uv = []
+        for i in range(len(m.f)):
+            for u, v in m.uv.get(i, ((0.0, 0.0),) * 3):
+                flat_uv.extend((u, 1.0 - v))  # the exporter turns v over again
+        mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", flat_uv)
     mesh.update()
+    if m.nrm:
+        own = [(0.0, 0.0, 0.0)] * len(m.v)  # (0, 0, 0): the vertex keeps the normal of its faces
+        for i, (x, y, z) in m.nrm.items():
+            own[i] = (x, -z, y)
+        mesh.normals_split_custom_set_from_vertices(own)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     return obj
@@ -2351,7 +2386,7 @@ def export_objects(path, objects):
         use_selection=True,
         export_apply=True,
         export_normals=True,
-        export_texcoords=False,
+        export_texcoords=True,  # only the textured parts have any
         export_animations=False,
         **_vertex_color_args(),
     )

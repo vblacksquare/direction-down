@@ -6,27 +6,26 @@ extends RefCounted
 
 const RootsPlan := preload("res://mods/core/roots_plan.gd")
 const RootsFloor := preload("res://mods/core/roots_floor.gd")
-
-const DIR := "res://mods/core/level/great_roots/bark/"
+const TreeView := preload("res://mods/core/tree_view.gd")
 ## A root's skin is drawn a little inside of what is walked on (RootsPlan.SOLID), so feet stand on it, not in it.
 const SKIN := 0.93
 ## Side of the squares the roots are gathered into, one mesh each, metres.
 const CHUNK := 64.0
 ## Metres of bark a tile covers, round a root and along it.
-const TILE := Vector2(5.5, 9.0)
+const TILE := Vector2(4.6, 9.2)
 
 var planet := ""
 ## The height of what is solid at (x, z), for the skin of the roots.
 var _solid := Callable()
-var _ball: Array = []
 var _bark: ShaderMaterial
 var _vein: ShaderMaterial
 var _shaft: ShaderMaterial
-var _leaf: ShaderMaterial
 var _wood: ShaderMaterial
 var _dead: ShaderMaterial
 var _crown: ShaderMaterial
 var _sprig: ShaderMaterial
+## The materials of the tree kit's models, and the leaves of the crowns grown here.
+var _kit: Dictionary = {}
 
 
 static func register(api: ModApi, planet_id: String) -> void:
@@ -54,9 +53,7 @@ func take(ctx: Dictionary) -> void:
 	_clear_hollow(wood, plan)
 	wood.commit(root, _bark, true)
 	_draw_cliffs(root, level.layout, plan)
-	(leaves.hanging as _Skins).commit(root, _leaf, true)
-	(leaves.crown as _Skins).commit(root, _crown, true)
-	(leaves.sprig as _Skins).commit(root, _sprig, false)
+	(leaves.crown as _Skins).commit(root, _kit[TreeView.LEAF], true)
 	var veins := _Skins.new()
 	_draw_veins(veins, level.layout, plan)
 	veins.commit(root, _vein, false)
@@ -135,14 +132,11 @@ func _clear_hollow(wood: _Skins, plan: Dictionary) -> void:
 
 
 ## Every root's meshes, worked out on all the cores (a root shares nothing with another), then put together:
-## [the wood, {"hanging", "crown", "sprig"}].
+## [the wood, {"crown"}].
 func _grow_roots(plan: Dictionary) -> Array:
-	# Made here: the threads only read it.
-	if _ball.is_empty():
-		_ball = _icosphere()
 	var parts: Array = []
 	for k in clampi(OS.get_processor_count() - 2, 1, 8):
-		parts.append([_Skins.new(), {"hanging": _Skins.new(), "crown": _Skins.new(), "sprig": _Skins.new()}])
+		parts.append([_Skins.new(), {"crown": _Skins.new()}])
 	var roots: Array = plan.roots
 	var job := func(k: int) -> void:
 		for i in range(k, roots.size(), parts.size()):
@@ -159,48 +153,29 @@ func _grow_roots(plan: Dictionary) -> Array:
 func _materials() -> void:
 	if _bark:
 		return
-	_bark = ShaderMaterial.new()
-	_bark.shader = load("res://mods/core/root_bark.gdshader")
-	_bark.set_shader_parameter("bark_albedo", load(DIR + "bark_albedo.png"))
-	_bark.set_shader_parameter("bark_normal", load(DIR + "bark_normal.png"))
+	_kit = TreeView.materials()
+	_bark = TreeView.bark_material({"of_roots": true})
 	_vein = ShaderMaterial.new()
 	_vein.shader = load("res://mods/core/root_vein.gdshader")
-	_vein.set_shader_parameter("bark_albedo", load(DIR + "bark_albedo.png"))
+	_vein.set_shader_parameter("bark_albedo", load(TreeView.DIR + "bark_albedo.png"))
 	_shaft = ShaderMaterial.new()
 	_shaft.shader = load("res://mods/core/root_shaft.gdshader")
-	_leaf = ShaderMaterial.new()
-	_leaf.shader = load("res://mods/core/root_leaves.gdshader")
-	_wood = _bark.duplicate()
-	_wood.set_shader_parameter("triplanar", true)
+	# What has no UVs: the cliffs of the roots' ground, and the "bark" of the models of mods.
+	_wood = TreeView.bark_material({"triplanar": true})
 	# The dead: the same bark gone pale, and no moss on it.
-	_dead = _wood.duplicate()
-	_dead.set_shader_parameter("moss_amount", 0.0)
-	_dead.set_shader_parameter("bark_warm", Vector3(2.1, 2.02, 1.86))
+	_dead = TreeView.bark_material(TreeView.DEAD_LOOK.merged({"triplanar": true}))
 	_crown = ShaderMaterial.new()
 	_crown.shader = load("res://mods/core/root_crown.gdshader")
 	_sprig = _crown.duplicate()
 	_sprig.set_shader_parameter("sprigs", true)
 
 
-## The wood and leaves of the pieces (the materials "bark", "deadwood", "crown" and "sprig" of their models) are drawn
-## with the bark and the leaves of the roots.
+## The wood and leaves of the pieces are drawn with the bark and the leaves of the trees: the tree kit's materials, and
+## "bark", "deadwood", "crown" and "sprig" of models built without it.
 func _bark_pieces(level: Level) -> void:
 	var drawn := {"bark": _wood, "deadwood": _dead, "crown": _crown, "sprig": _sprig}
-	var done := {}
-	for node: Node in level.find_children("*", "GeometryInstance3D", true, false):
-		var mesh: Mesh = null
-		if node is MeshInstance3D:
-			mesh = (node as MeshInstance3D).mesh
-		elif node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh:
-			mesh = (node as MultiMeshInstance3D).multimesh.mesh
-		# Not the far scenery: its trunks are the size of hills, and seen through haze.
-		if mesh == null or done.has(mesh) or mesh.get_aabb().get_longest_axis_size() > 150.0:
-			continue
-		done[mesh] = true
-		for i in mesh.get_surface_count():
-			var material := mesh.surface_get_material(i)
-			if material and drawn.has(material.resource_name):
-				mesh.surface_set_material(i, drawn[material.resource_name])
+	drawn.merge(_kit)
+	TreeView.dress(level, drawn)
 
 
 ## Thin roots that surface and dive again round the landing and here and there beside the ways.
@@ -329,7 +304,7 @@ func knot() -> Node3D:
 	glow.emission_enabled = true
 	glow.emission = Color(0.3, 0.68, 1.0)
 	# The grain of the bark in the light, or it is a lamp and not something alive.
-	glow.emission_texture = load(DIR + "bark_albedo.png")
+	glow.emission_texture = load(TreeView.DIR + "bark_albedo.png")
 	glow.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	glow.uv1_scale = Vector3(2.0, 1.0, 1.0)
 	glow.emission_energy_multiplier = 1.6
@@ -458,73 +433,63 @@ func _draw_root(into: _Skins, leaves: Dictionary, plan: Dictionary, root: Dictio
 		_draw_crown(leaves, spine[spine.size() - 1], radii[0], salt)
 
 
-## The head at the very top of a pillar: masses of leaves round one another.
+## The head at the very top of a pillar: clouds of leaves round one another.
 func _draw_crown(leaves: Dictionary, top: Vector3, thick: float, salt: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = salt ^ 0x43524F57
 	var spread := thick * 2.6
-	for c in rng.randi_range(13, 18):
+	for c in rng.randi_range(12, 16):
 		var up := rng.randf_range(-0.45, 0.4)
 		var where := top + Vector3(rng.randf_range(-spread, spread), up * spread, rng.randf_range(-spread, spread))
-		_lump(leaves, where, rng.randf_range(3.4, 6.6), rng.randi(), 0.66 + (up + 0.45) * 0.36)
+		_pad(leaves, where, rng.randf_range(5.4, 9.0), rng.randi(), 0.72 + (up + 0.45) * 0.36)
 
 
-## One mass of leaves: a ball beaten out of shape, flatter below, with single leaves standing off it.
-func _lump(leaves: Dictionary, middle: Vector3, radius: float, salt: int, tone: float) -> void:
-	if _ball.is_empty():
-		_ball = _icosphere()
+## One cloud of leaves, as tree_kit.pad makes it: a dark heart, and cards of leaves laid in layers over its face.
+func _pad(leaves: Dictionary, middle: Vector3, radius: float, salt: int, light: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = salt
 	var mesh := (leaves.crown as _Skins).at(middle)
-	var base := mesh.verts.size()
-	var color := Color(tone, 0.0, 0.0)
-	for q: Vector3 in _ball[0]:
-		var k := radius * (1.0 + 0.34 * rng.randf_range(-1.0, 1.0))
-		var p := Vector3(q.x, q.y * (0.66 if q.y > 0.0 else 0.42), q.z) * k
-		mesh.add(middle + p, q, Vector3.RIGHT, 1.0, Vector2.ZERO, color)
-	for face: Vector3i in _ball[1]:
-		mesh.tri(base + face.x, base + face.y, base + face.z, middle)
-	var out := (leaves.sprig as _Skins).at(middle)
-	var size := radius * 0.38
-	for n in int(5.0 + radius * 2.5):
-		var d := Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)).normalized()
-		var at := middle + d * Vector3(1.0, 0.66, 1.0) * radius * rng.randf_range(0.94, 1.18)
-		var across := d.cross(Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))) \
-			.normalized()
-		var along := (d * 0.7 + d.cross(across) * 0.66 + Vector3(0.0, -0.25, 0.0)).normalized()
-		var s := size * rng.randf_range(0.7, 1.35)
-		var leaf := Color(clampf(tone * rng.randf_range(0.85, 1.2), 0.0, 1.0), 0.0, 0.0)
-		var first := out.verts.size()
-		for p: Vector3 in [at - along * s * 0.3, at + across * s * 0.36 + along * s * 0.25, at + along * s,
-				at - across * s * 0.36 + along * s * 0.25]:
-			out.add(p, d, across, 1.0, Vector2.ZERO, leaf)
-		out.indices.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+	var wide := Vector3(radius, radius * 0.5, radius)
+	var hue := rng.randf()
+	# The dark leaves within: a few clusters that cross.
+	var turned := rng.randf() * TAU
+	for k in 4:
+		var face := (Vector3(0.15, 1.0, 0.1) if k == 0
+				else Vector3(cos(turned + k * 2.1), 0.35, sin(turned + k * 2.1))).normalized()
+		var across := face.cross(Vector3.UP if k > 0 else Vector3.RIGHT).normalized()
+		var down := face.cross(across)
+		var w := radius * 0.8
+		var h := radius * (0.55 if k == 0 else 0.42)
+		_leaf_card(mesh, middle, middle, across * w, down * h, Color(light * 0.3, 0.0, hue), 0)
+	var count := clampi(roundi(7.0 + radius * 4.4), 12, 34)
+	var size := radius * clampf(remap(radius, 2.0, 5.0, 0.98, 0.76), 0.74, 1.0)
+	var spin := rng.randf() * TAU
+	for i in count:
+		var y := 1.0 - 1.45 * (i + 0.5) / count
+		var r := sqrt(maxf(1.0 - y * y, 0.0))
+		var a := spin + i * 2.39996
+		var d := Vector3(cos(a) * r, y, sin(a) * r)
+		var p := middle + d * wide * (rng.randf_range(0.68, 1.02) + (0.16 if i % 5 == 0 else 0.0))
+		var face := (d * Vector3(0.7, 1.0, 0.7) + Vector3(rng.randf_range(-0.55, 0.55), 0.75 + rng.randf_range(-0.4, 0.4),
+				rng.randf_range(-0.55, 0.55))).normalized()
+		var across := face.cross(Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0),
+				rng.randf_range(-1.0, 1.0))).normalized()
+		var down := face.cross(across)
+		var s := size * rng.randf_range(0.8, 1.2) * 0.5
+		var lit := light * clampf(0.62 + 0.42 * y + rng.randf_range(-0.1, 0.1), 0.12, 1.0)
+		_leaf_card(mesh, p, middle, across * s, down * s, Color(lit, 0.12, hue), rng.randi() % 4)
 
 
-## The corners and faces of an icosahedron split once.
-static func _icosphere() -> Array:
-	var t := (1.0 + sqrt(5.0)) * 0.5
-	var points: Array = []
-	for p: Vector3 in [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t),
-			Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1),
-			Vector3(-t, 0, 1)]:
-		points.append(p.normalized())
-	var faces: Array = []
-	var halves := {}
-	var half := func(a: int, b: int) -> int:
-		var key := Vector2i(mini(a, b), maxi(a, b))
-		if not halves.has(key):
-			halves[key] = points.size()
-			points.append(((points[a] as Vector3) + (points[b] as Vector3)).normalized())
-		return halves[key]
-	for f: Array in [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2],
-			[10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10],
-			[8, 6, 7], [9, 8, 1]]:
-		var ab: int = half.call(f[0], f[1])
-		var bc: int = half.call(f[1], f[2])
-		var ca: int = half.call(f[2], f[0])
-		faces.append_array([Vector3i(f[0], ab, ca), Vector3i(f[1], bc, ab), Vector3i(f[2], ca, bc), Vector3i(ab, bc, ca)])
-	return [points, faces]
+## One card of the leaf atlas's cluster, lit as a part of the cloud round `middle`.
+func _leaf_card(mesh: _Skin, p: Vector3, middle: Vector3, half_u: Vector3, half_v: Vector3, color: Color, turn: int) -> void:
+	var first := mesh.verts.size()
+	for k in 4:
+		var corner: Vector2 = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)][k]
+		var at := p + half_u * corner.x + half_v * corner.y
+		var uv: Vector2 = [Vector2(0.0, 1.0), Vector2(0.665, 1.0), Vector2(0.665, 0.0), Vector2(0.0, 0.0)][(k + turn) % 4]
+		var out := (at - middle).normalized()
+		mesh.add(at, (out + Vector3(0.0, 0.5, 0.0)).normalized(), half_u.normalized(), 1.0, uv, color)
+	mesh.indices.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
 
 
 ## Limbs that leave a pillar high up and reach out and upward, with strands hanging from them: the roof of the forest.
@@ -547,8 +512,22 @@ func _draw_limbs(into: _Skins, leaves: Dictionary, trunk: PackedVector3Array, ra
 			var t := float(s) / steps
 			var bend := out.rotated(sin(t * 3.0 + k) * 0.35)
 			spine.append(from + Vector3(bend.x * long * t, rise * t * t + sin(t * PI) * long * 0.12, bend.y * long * t))
-			limb_radii.append(thick * lerpf(1.15, 0.22, t))
-		_tube(into, spine, limb_radii, 8, salt + k * 71 + 3, 0.0, floor_of, 0.0)
+			limb_radii.append(thick * (lerpf(1.1, 0.18, t) + 0.75 * maxf(1.0 - t * 4.0, 0.0)))
+		_tube(into, spine, limb_radii, 11, salt + k * 71 + 3, 0.0, floor_of, 0.0)
+		for f in 2:
+			var from_i := 4 + f * 3
+			var turn := out.rotated(rng.randf_range(0.5, 1.2) * (1.0 if f == 0 else -1.0))
+			var fork := PackedVector3Array()
+			var fork_radii := PackedFloat32Array()
+			var reach := long * rng.randf_range(0.28, 0.45)
+			var climb := reach * rng.randf_range(0.2, 0.7)
+			for s in 6:
+				var t := s / 5.0
+				fork.append(spine[from_i] + Vector3(turn.x * reach * t, climb * t + sin(t * PI) * reach * 0.16,
+						turn.y * reach * t))
+				fork_radii.append(limb_radii[from_i] * lerpf(0.85, 0.12, t))
+			_tube(into, fork, fork_radii, 7, salt + k * 71 + f + 11, 0.0, floor_of, 0.0)
+			_pad(leaves, fork[5], rng.randf_range(2.0, 3.6), rng.randi(), 0.86)
 		# The leaves it lifts into the light, in masses round its outer half, and moss that hangs below them.
 		for c in rng.randi_range(7, 10):
 			var at := rng.randi_range(steps / 2 - 1, steps)
@@ -556,14 +535,11 @@ func _draw_limbs(into: _Skins, leaves: Dictionary, trunk: PackedVector3Array, ra
 			var up := rng.randf_range(-0.15, 0.6)
 			var where := spine[at] + Vector3(rng.randf_range(-spread, spread), spread * up,
 				rng.randf_range(-spread, spread))
-			_lump(leaves, where, rng.randf_range(2.2, 4.2), rng.randi(), 0.68 + (up + 0.15) * 0.34)
-		for c in rng.randi_range(2, 4):
+			_pad(leaves, where, rng.randf_range(3.6, 6.2), rng.randi(), 0.72 + (up + 0.15) * 0.34)
+		for c in rng.randi_range(3, 6):
 			var at := rng.randi_range(3, steps)
-			var drop := rng.randf_range(4.0, 12.0)
-			var yaw := rng.randf() * TAU
-			var half := Vector3(cos(yaw), 0.0, sin(yaw)) * rng.randf_range(1.4, 3.0)
-			_card(leaves.hanging, spine[at] - Vector3.UP * (limb_radii[at] * 0.6 + drop * 0.5), half, Vector3.UP * -drop * 0.5,
-				Color(rng.randf(), 1.0, 0.0))
+			_beard(leaves, spine[at] - Vector3.UP * (limb_radii[at] * 0.6), rng.randf_range(4.0, 11.0),
+				rng.randf_range(2.0, 4.2), rng.randf() * TAU, rng.randf())
 		for h in rng.randi_range(0, 3):
 			var at := rng.randi_range(2, steps - 1)
 			var top := spine[at]
@@ -581,15 +557,17 @@ func _draw_limbs(into: _Skins, leaves: Dictionary, trunk: PackedVector3Array, ra
 			_tube(into, strand, strand_radii, 5, salt + h, 0.0, floor_of, 0.0)
 
 
-## A flat card round `middle`, `half_u` across and `half_v` down it.
-func _card(into: _Skins, middle: Vector3, half_u: Vector3, half_v: Vector3, color: Color) -> void:
-	var mesh := into.at(middle)
-	var base := mesh.verts.size()
-	var normal := half_v.cross(half_u).normalized()
-	for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-		mesh.add(middle + half_u * (corner.x * 2.0 - 1.0) + half_v * (corner.y * 2.0 - 1.0), normal,
-			half_u.normalized(), 1.0, corner, color)
-	mesh.indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+## A beard of hanging moss, as tree_kit.hang makes it: two strips of the leaf atlas that cross.
+func _beard(leaves: Dictionary, top: Vector3, length: float, width: float, yaw: float, hue: float) -> void:
+	var mesh := (leaves.crown as _Skins).at(top)
+	for k in 2:
+		var side := Vector3(cos(yaw + k * PI * 0.5), 0.0, sin(yaw + k * PI * 0.5))
+		var out := Vector3(-side.z, 0.7, side.x).normalized()
+		var base := mesh.verts.size()
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+			mesh.add(top + side * (corner.x - 0.5) * width - Vector3.UP * corner.y * length, out, side, 1.0,
+				Vector2(lerpf(0.668, 0.998, corner.x), corner.y), Color(0.75 - 0.2 * corner.y, corner.y, hue))
+		mesh.indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 
 
 ## A tube along `spine`, ridged and knotted, closed at both ends. `flare` widens its foot into buttresses.
@@ -597,13 +575,18 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 		floor_of: Callable, flare: float, solid: Callable = Callable()) -> void:
 	var rings := spine.size()
 	var phase := float(salt % 1000) * 0.0101
-	var twist := (0.06 + 0.05 * float(salt % 7) / 7.0) * (1.0 if salt % 2 == 0 else -1.0)
 	var tone := float(salt % 101) / 100.0
 	var thick := 0.0
 	for r in radii:
 		thick = maxf(thick, r)
-	var tiles := maxf(roundf(TAU * thick * 0.75 / TILE.x), 1.0)
+	# The grain of a thick one slants no more than that of a thin one, or the bark is drawn out in smears.
+	var twist := minf(0.06 + 0.05 * float(salt % 7) / 7.0, 0.3 / maxf(thick, 0.1)) * (1.0 if salt % 2 == 0 else -1.0)
+	var tiles := maxf(roundf(TAU * thick * 0.85 / TILE.x), 1.0)
+	# Strands of the grain that stand round it, as on the kit's trunks.
+	var lobes := 3 if sides < 10 else (4 if sides < 16 else 6)
+	var deep := clampf(0.1 + thick * 0.015, 0.12, 0.17)
 	var grid: Array[PackedVector3Array] = []
+	var shades: Array[PackedFloat32Array] = []
 	var lengths := PackedFloat32Array()
 	var side := Vector3.ZERO
 	var s := 0.0
@@ -618,11 +601,13 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 		side = (side - along * side.dot(along)).normalized()
 		var up := side.cross(along).normalized()
 		var ring := PackedVector3Array()
+		var lit := PackedFloat32Array()
 		var low: float = floor_of.call(spine[i])
 		for j in sides:
 			var a := TAU * j / sides
 			var turned := a + s * twist + phase
-			var k := 1.0 + 0.055 * sin(turned * 3.0) + 0.04 * sin(turned * 7.0 + 1.9 - s * 0.11) \
+			var wave := absf(sin(turned * lobes * 0.5 + 0.7 * sin(turned + phase)))
+			var k := 1.0 + deep * 1.3 * (pow(wave, 0.55) - 0.68) + 0.025 * sin(turned * 7.0 + 1.9 - s * 0.11) \
 				+ (LevelNoise.value(s * 0.23, j * 0.77 + phase, 41) - 0.5) * 0.14 \
 				+ (LevelNoise.value(s * 0.09, phase, 43) - 0.5) * 0.12
 			var dir := side * cos(a) + up * sin(a)
@@ -640,7 +625,9 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 			if solid.is_valid() and dir.y < 0.35:
 				p = _to_solid(p, Vector2(dir.x, dir.z), Vector2(along.x, along.z), low, radii[i], solid)
 			ring.append(p)
+			lit.append(1.0 - minf(deep * 2.6, 0.5) * (1.0 - pow(wave, 0.55)))
 		grid.append(ring)
+		shades.append(lit)
 	var chunk := 8
 	for from in range(0, rings - 1, chunk):
 		var to := mini(from + chunk, rings - 1)
@@ -658,8 +645,9 @@ func _tube(into: _Skins, spine: PackedVector3Array, radii: PackedFloat32Array, s
 					normal = -normal
 				var tangent := round_.normalized()
 				var hand := -1.0 if normal.cross(tangent).dot(forth) > 0.0 else 1.0
-				mesh.add(p, normal, tangent, hand, Vector2(tiles * j / sides, lengths[i] / TILE.y),
-					Color(1.0 - LevelNoise.smooth(0.0, 2.6, p.y - low), glow, tone))
+				mesh.add(p, normal, tangent, hand,
+					Vector2(tiles * (float(j) / sides + twist * lengths[i] / TAU), lengths[i] / TILE.y),
+					Color(1.0 - LevelNoise.smooth(0.0, 2.6, p.y - low), glow, tone, shades[i][w]))
 		for i in to - from:
 			for j in sides:
 				var a := base + i * (sides + 1) + j

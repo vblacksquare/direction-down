@@ -1,5 +1,4 @@
-"""The textures of the planet of the great roots, written as PNG: the floor of the forest into
-mods/core/level/great_roots/textures/ and the bark of the roots into mods/core/level/great_roots/bark/.
+"""The textures of the floor of the planet of the great roots, written as PNG into mods/core/level/great_roots/textures/.
 
 Run without a window (from the project root):
 
@@ -18,7 +17,7 @@ layers the terrain shader knows:
 - rock   old stone taken over by moss;
 - moss   deep moss.
 
-The bark is not a layer of the terrain: only root_bark.gdshader reads it (u goes round a root, v along it).
+The bark of the roots and the trees is the tree kit's (tree_textures.py).
 """
 
 import json
@@ -107,29 +106,6 @@ def set_deep_moss():
     return lt.from_ground(g, 0.88, 0.75)
 
 
-def set_bark():
-    """Old bark: long ridges that wander and part, deep cracks between, lichen here and there. u (across the image)
-    goes round a root, v (down it) along it."""
-    v = np.arange(N)[:, None] / N * np.ones((1, N))
-    u = np.arange(N)[None, :] / N * np.ones((N, 1))
-    warp = 0.55 * lt.fbm(3, 4, 8701) + 0.14 * lt.fbm(11, 3, 8702)
-    wide = np.abs(np.sin(math.pi * (7.0 * u + 1.7 * warp))) ** 0.45  # broad ridges, narrow cracks
-    fine = np.abs(np.sin(math.pi * (19.0 * u + 3.1 * warp + 0.5 * lt.fbm(7, 3, 8703)))) ** 0.6
-    # Short cracks across the ridges: where a noise that runs across the image crosses zero, and only in places.
-    across = 0.7 * lt.pnoise(22, 8704, 12) + 0.3 * lt.pnoise(61, 8713, 37)
-    cut = lt.smoothstep(0.09, 0.0, np.abs(across)) * lt.smoothstep(0.1, 0.45, lt.fbm(9, 3, 8705))
-    grain = 0.6 * lt.pnoise(24, 8706, 210) + 0.4 * lt.fbm(110, 2, 8707)
-    h = lt.unit(0.62 * wide + 0.2 * fine - 0.14 * cut + 0.07 * grain + 0.28 * lt.fbm(5, 4, 8708))
-    tone = np.clip(h * 1.05 - 0.05 + 0.22 * lt.fbm(6, 4, 8709), 0, 1)
-    c = lt.lerp(lt.col(0.035, 0.035, 0.034), lt.col(0.34, 0.315, 0.275), tone)
-    greyed = lt.smoothstep(0.0, 0.45, lt.fbm(4, 4, 8710)) * lt.smoothstep(0.45, 0.8, h)
-    c = lt.lerp(c, lt.col(0.42, 0.44, 0.43), greyed * 0.6)
-    mossy = lt.smoothstep(0.1, 0.45, lt.fbm(5, 5, 8711)) * lt.smoothstep(0.7, 0.35, h)
-    green = lt.lerp(lt.col(0.04, 0.085, 0.055), lt.col(0.16, 0.27, 0.16), np.clip(0.5 + lt.fbm(70, 3, 8712), 0, 1))
-    c = lt.lerp(c, green, mossy)
-    return lt.finish(c, h, np.full((N, N), 0.88), 16.0, 3.0, 9)
-
-
 # name of the set -> (maker, metres a tile covers, note)
 SETS = {
     "grass": (set_floor, 3.4, "forest floor: cushions of moss and fallen leaves"),
@@ -168,8 +144,8 @@ def main():
             root = argv[i + 1]
         elif a == "--preview-dir":
             preview = argv[i + 1]
-    out, bark = os.path.join(root, "textures"), os.path.join(root, "bark")
-    for d in (out, bark) + ((preview,) if preview else ()):
+    out = os.path.join(root, "textures")
+    for d in (out,) + ((preview,) if preview else ()):
         os.makedirs(d, exist_ok=True)
     manifest = {
         "size": N,
@@ -180,12 +156,9 @@ def main():
         },
         "sets": {},
     }
-    made = dict({name: (spec[0], out) for name, spec in SETS.items()}, bark=(set_bark, bark))
-    for name, (make, where) in made.items():
+    for name, (make, tile_m, note) in SETS.items():
         maps = make()
-        files = write(maps, where, name)
-        if name in SETS:
-            manifest["sets"][name] = dict(files, tile_m=SETS[name][1], note=SETS[name][2])
+        manifest["sets"][name] = dict(write(maps, out, name), tile_m=tile_m, note=note)
         if preview:
             lt.write_png(os.path.join(preview, "roots_%s.png" % name),
                          lt.to8(lt.shaded_preview(maps["albedo"][..., :3], maps["normal"], maps["orm"])))
@@ -194,8 +167,7 @@ def main():
     with open(os.path.join(out, "textures.json"), "w") as fh:
         json.dump(manifest, fh, indent=2)
         fh.write("\n")
-    os.remove(os.path.join(bark, "bark_orm.png"))
-    print("[tex] %d sets -> %s" % (len(made), root))
+    print("[tex] %d sets -> %s" % (len(SETS), root))
 
 
 if __name__ == "__main__":

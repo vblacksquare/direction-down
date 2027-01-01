@@ -6,8 +6,8 @@ planet (mods/core/roots_plan.gd) sets the pieces down by their tags: gr_land (sh
 and gr_dead (grown in groves), gr_scene (composed, by the ways), gr_giant_* (each once), and the older gr_big, gr_mid,
 gr_deco, gr_hero and gr_far of root_blocks.py.
 
-Materials of its own besides those of root_blocks.py: "crown" (a mass of leaves, smooth), "sprig" (single leaves round
-it) and "deadwood" (bleached wood of the dead grove).
+The trees are made of the tree kit (tree_kit.py). "crown" (a mass of leaves, smooth) is left to the far scenery,
+"deadwood" names bleached wood to root_blocks.knotted.
 """
 
 import math
@@ -15,7 +15,8 @@ import math
 import numpy as np
 
 import level_blocks as lb
-from root_blocks import HEART, box, burl_ball, fern, flat, knotted, mossy_rock, mushroom, surface_roots
+import tree_kit as tk
+from root_blocks import HEART, box, burl_ball, fern, flat, hollow_wall, knotted, mossy_rock, mushroom, surface_roots
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -64,49 +65,15 @@ def lump(m, centre, radius, seed, tone=1.0, squash=0.72):
         m.tri(ids[a], ids[b], ids[d], "crown", 1.0, tuple(c))
 
 
-def sprigs(m, centre, radius, count, seed, size=None, tone=1.0, squash=0.72):
-    """Single leaves standing off the face of a mass, so its rim is ragged and nothing of it is a ball."""
-    rng = np.random.RandomState(seed)
-    c = np.array(centre, float)
-    size = radius * 0.34 if size is None else size
-    for n in range(count):
-        d = rng.normal(0, 1, 3)
-        d /= np.linalg.norm(d)
-        at = c + d * np.array([1.0, squash, 1.0]) * radius * rng.uniform(0.92, 1.18)
-        side = np.cross(d, rng.normal(0, 1, 3))
-        side /= np.linalg.norm(side)
-        along = d * 0.75 + np.cross(d, side) * 0.66 + np.array([0.0, -0.25, 0.0])
-        along /= np.linalg.norm(along)
-        s = size * rng.uniform(0.7, 1.35)
-        t = tone * rng.uniform(0.82, 1.2)
-        col = (min(t, 1.0),) * 3
-        # A leaf with a round end, folded a little along its middle.
-        fold = d * s * 0.12
-        corners = [m.vert(at + along * s * u + side * s * v - fold * abs(v) * 2.5, col)
-                   for u, v in ((-0.3, 0.0), (0.05, 0.34), (0.55, 0.33), (0.82, 0.0), (0.55, -0.33), (0.05, -0.34))]
-        for a, b, e in ((0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)):
-            m.tri(corners[a], corners[b], corners[e], "sprig")
-
-
-def crown(p, masses, seed, leaves=1.0, leaf=None):
-    """A crown of masses [(x, y, z, radius)], darker low down, with leaves round each, each `leaf` of the mass's radius."""
-    top = max(y for _, y, _, _ in masses)
-    low = min(y for _, y, _, _ in masses)
-    for n, (x, y, z, r) in enumerate(masses):
-        h = (y - low) / max(top - low, 1.0)
-        tone = 0.68 + 0.28 * h
-        lump(p.aerial, (x, y, z), r, seed + n * 7, tone)
-        sprigs(p.aerial, (x, y, z), r, int(26 * leaves), seed + n * 7 + 3, None if leaf is None else r * leaf,
-               min(tone + 0.08, 1.0))
+def crown(p, masses, seed, leaves=1.0, leaf=None, moss=0.25):
+    """A crown of pads of leaves [(x, y, z, radius)], darker low down; `leaf` makes the leaves small, `moss` is the
+    share of pads that trail a beard."""
+    tk.crown(p.aerial, masses, seed, cards=min(leaves, 1.4), moss=moss, size=1.0)
 
 
 def limb(m, a, b, r0, r1, seed, rise=0.18, mat="bark", col=(1.0, 1.0, 1.0)):
-    """A bough from `a` to `b`, arched up on the way."""
-    a, b = np.array(a, float), np.array(b, float)
-    mid = (a + b) / 2
-    mid[1] += np.linalg.norm(b - a) * rise
-    knotted(m, [a, (a + mid) / 2 + np.array([0, 0.3, 0]), mid, (mid + b) / 2 + np.array([0, 0.25, 0]), b],
-            [r0, r0 * 0.82, (r0 + r1) / 2, r1 * 1.4, r1], 7, seed, mat, col)
+    """A bough from `a` to `b`, arched up on the way, thick where it joins."""
+    tk.bough(m, a, b, r0, r1, seed, rise, mat=tk.DEAD if mat == "deadwood" else tk.BARK)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -114,7 +81,7 @@ def limb(m, a, b, r0, r1, seed, rise=0.18, mat="bark", col=(1.0, 1.0, 1.0)):
 # ---------------------------------------------------------------------------------------------------------
 
 def young_tree(seed, height, lean, crowns=3):
-    """A thin pale stem with a light head."""
+    """A thin crooked stem, or a few wound together, with a light head."""
     def build(f, p):
         rng = np.random.RandomState(seed)
         for k in range(3):
@@ -122,24 +89,47 @@ def young_tree(seed, height, lean, crowns=3):
             h = height * (1.0 if k == 0 else rng.uniform(0.5, 0.75))
             dx, dz = rng.uniform(-1, 1) * lean, rng.uniform(-1, 1) * lean
             top = (x + dx, h, z + dz)
-            knotted(p.solid, [(x, -0.3, z), (x + dx * 0.15, h * 0.35, z + dz * 0.15), (x + dx * 0.5, h * 0.68, z + dz * 0.5), top],
-                    [0.56 * h / height, 0.34 * h / height, 0.23 * h / height, 0.08], 8, seed + k, "bark", (1.0, 0.98, 0.9),
-                    ridge=0.12)
             box(p, x, z, 0.55, 0.55, -0.1, 2.6)
             masses = []
             for c in range(crowns):
                 masses.append((top[0] + rng.uniform(-1.2, 1.2), h - c * 1.1 + rng.uniform(-0.3, 0.3),
                                top[2] + rng.uniform(-1.2, 1.2), rng.uniform(1.0, 1.55) * h / height + 0.2))
-            # A young head is at eye height: many small leaves, not few broad ones.
-            crown(p, masses, seed + 40 + k * 9, 3.2, 0.23)
+            girth = 0.56 * h / height
+            side = np.array((math.cos(seed + k * 2.0), 0.0, math.sin(seed + k * 2.0)))
+            fork = np.array((x + dx * 0.4, h * 0.56, z + dz * 0.4)) + side * 0.3
+            if k == 0:
+                def axis(y):
+                    t = min(y / h, 1.0)
+                    return (x + dx * t * t + side[0] * 0.3 * math.sin(t * 5.6),
+                            z + dz * t * t + side[2] * 0.3 * math.sin(t * 5.6))
+
+                tk.braid(p.solid, seed, girth * 0.95, h * 0.5, 3, axis, 2.6, foot=1.75, sides=7, root_top=0.35,
+                         outs=[((mx, my - r * 0.2, mz), 0.05) for mx, my, mz, r in masses], crest=0.08)
+            else:
+                # Crooked: it leans out, turns back and reaches up again.
+                pts = [(x, -0.3, z), tuple(np.array((x + dx * 0.1, h * 0.28, z + dz * 0.1)) - side * 0.25), tuple(fork),
+                       tuple(np.array((x + dx * 0.75, h * 0.8, z + dz * 0.75)) - side * 0.2), top]
+                tk.tube(p.solid, pts, [girth * 1.25, girth * 0.82, girth * 0.62, girth * 0.4, 0.05], seed + k, 8,
+                        tk.BARK, 0.24, 3, twist=1.5, cap0=None)
+                for c, (mx, my, mz, r) in enumerate(masses[1:]):
+                    tk.bough(p.solid, fork + (0.0, 0.4 * c, 0.0), (mx, my - r * 0.2, mz), girth * 0.4, 0.03,
+                             seed + k * 5 + c, 0.12, points=4, sides=6)
+                tk.roots(p.solid, x, z, girth * 0.8, 3, 1.0, girth * 0.42, seed + k * 3, fork=False)
+            for c, (mx, my, mz, r) in enumerate(masses):
+                tk.pad(p.aerial, (mx, my, mz), r * 1.3, r * 0.74, seed + 40 + k * 9 + c * 7, 0.78 + 0.08 * (c == 0),
+                       cards=int(13 + r * 6), size=r * 0.92)
+            if k == 0:
+                mx, my, mz, r = masses[-1]
+                tk.hang(p.aerial, (mx + r * 0.5, my - r * 0.4, mz), min(r * 1.4, my - 3.0), r * 0.6, seed + 66)
         for k in range(4):
             fern(p.decor, rng.uniform(-3.8, 3.8), rng.uniform(-3.8, 3.8), 0.95, 7, seed + 70 + k)
         return flat(f)
     return build
 
 
-def grown_tree(seed, height, radius, spread, masses_per_limb, limbs, flare=1.0, lean=(0.0, 0.0), col=(1.0, 1.0, 1.0)):
-    """A tree of middle age: a trunk with buttresses, boughs out of its upper half and a full head."""
+def grown_tree(seed, height, radius, spread, masses_per_limb, limbs, flare=1.0, lean=(0.0, 0.0)):
+    """A tree of middle age: strands that grip the ground, wind up one trunk and part into the boughs of a broad
+    head."""
     def build(f, p):
         rng = np.random.RandomState(seed)
         lx, lz = lean[0] * height, lean[1] * height
@@ -147,23 +137,37 @@ def grown_tree(seed, height, radius, spread, masses_per_limb, limbs, flare=1.0, 
         def at(t):
             return (lx * t * t, height * t, lz * t * t)
 
-        knotted(p.solid, [(0, -0.6, 0), at(0.06), at(0.18), at(0.45), at(0.72), at(0.92)],
-                [radius * 1.9 * flare, radius * 1.22 * flare, radius, radius * 0.8, radius * 0.62, radius * 0.36], 12,
-                seed, "bark", col, ridge=0.2)
+        def axis(y):
+            t = min(y / height, 1.0)
+            return (lx * t * t, lz * t * t)
+
         box(p, 0, 0, radius * 2.0, radius * 2.0, -0.1, 4.0)
-        surface_roots(p, 0.0, 0.0, radius * 1.1, 7, spread * 0.55, radius * 0.36, seed + 1)
         start = rng.uniform(0, 6.28)
         heads = [(lx, height + 0.3, lz, spread * 0.3)]
+        ends = []
         for k in range(limbs):
             t = 0.5 + 0.4 * k / max(limbs - 1, 1)
             a = start + k * 2.4
             end = (at(t)[0] + math.cos(a) * spread * rng.uniform(0.55, 0.8), height * rng.uniform(0.74, 0.96),
                    at(t)[2] + math.sin(a) * spread * rng.uniform(0.55, 0.8))
-            limb(p.solid, at(t), end, radius * 0.42, 0.1, seed + 5 + k)
+            ends.append(end)
             for c in range(masses_per_limb):
                 heads.append((end[0] + rng.uniform(-1.6, 1.6), end[1] + rng.uniform(-0.6, 1.4),
                               end[2] + rng.uniform(-1.6, 1.6), spread * rng.uniform(0.2, 0.3)))
-        crown(p, heads, seed + 60, 0.9)
+        tops = [(lx + spread * 0.18 * math.cos(start + 1.2), height - 0.4, lz + spread * 0.18 * math.sin(start + 1.2)),
+                (lx - spread * 0.2 * math.cos(start + 0.4), height - 1.2, lz - spread * 0.2 * math.sin(start + 0.4))]
+        outs = [(end, radius * 0.14) for end in ends] + [(q, radius * 0.1) for q in tops[:max(5 - limbs, 1)]]
+        tk.braid(p.solid, seed, radius * 1.02, height * 0.4, len(outs), axis, 2.5, outs=outs, foot=1.45 * flare,
+                 sides=8, crest=0.12)
+        # Boughs end in the leaves: one more from each limb's end to every pad beside it.
+        for n, (mx, my, mz, r) in enumerate(heads[1:]):
+            end = np.array(ends[n // masses_per_limb])
+            mass = np.array((mx, my - r * 0.25, mz))
+            if np.linalg.norm(mass - end) > 0.8:
+                tk.bough(p.solid, end + (end - mass) * 0.25, mass, radius * 0.15, 0.04, seed + 40 + n, 0.14, points=4,
+                         sides=5, collar=1.2)
+        surface_roots(p, 0.0, 0.0, radius * 1.1, 7, spread * 0.55, radius * 0.41, seed + 1)
+        tk.crown(p.aerial, heads, seed + 60, moss=0.65)
         for k in range(5):
             a = rng.uniform(0, 6.28)
             r = rng.uniform(radius * 2.2, spread * 0.9)
@@ -173,53 +177,81 @@ def grown_tree(seed, height, radius, spread, masses_per_limb, limbs, flare=1.0, 
 
 
 def layered_tree(seed, height, radius):
-    """Tall and narrow, its head in shelves one over another."""
+    """Tall and narrow, twisted, its head in shelves one over another."""
     def build(f, p):
         rng = np.random.RandomState(seed)
-        knotted(p.solid, [(0, -0.6, 0), (0.1, height * 0.15, 0), (-0.15, height * 0.5, 0.1), (0.05, height * 0.82, -0.05),
-                          (0, height, 0)],
-                [radius * 1.9, radius * 1.05, radius * 0.72, radius * 0.42, radius * 0.12], 11, seed, ridge=0.18)
+
+        def axis(y):
+            t = min(y / height, 1.0)
+            return (0.55 * math.sin(t * 7.0) * t, 0.35 * math.sin(t * 5.0 + 1.0) * t)
+
         box(p, 0, 0, radius * 1.9, radius * 1.9, -0.1, 4.0)
+        tk.braid(p.solid, seed, radius * 1.02, height * 0.52, 4, axis, 2.8, foot=1.6, sides=9)
+        leader = []
+        for t in (0.46, 0.64, 0.82, 1.0):
+            x, z = axis(height * t)
+            leader.append((x, height * t, z))
+        tk.tube(p.solid, leader, [radius * 0.6, radius * 0.46, radius * 0.3, radius * 0.08], seed + 2, 9, tk.BARK, 0.22,
+                4, twist=0.4, cap0=None)
         heads = []
         for k in range(5):
             t = 0.42 + 0.14 * k
             reach = (4.4 - 0.55 * k) * rng.uniform(0.85, 1.1)
             for c in range(3):
                 a = k * 1.7 + c * 2.1 + rng.uniform(-0.3, 0.3)
-                end = (math.cos(a) * reach * 0.62, height * t + 0.2, math.sin(a) * reach * 0.62)
-                limb(p.solid, (0, height * t - 0.8, 0), end, radius * 0.2, 0.07, seed + 10 + k * 3 + c, 0.1)
+                end = (math.cos(a) * reach * 0.66, height * t + 0.2, math.sin(a) * reach * 0.66)
+                x, z = axis(height * t)
+                tk.bough(p.solid, (x, height * t - 1.1, z), end, radius * 0.24, 0.05, seed + 10 + k * 3 + c, 0.1,
+                         points=4, sides=6)
                 heads.append((end[0], end[1] + 0.3, end[2], reach * 0.4))
-        heads.append((0, height + 0.3, 0, 1.6))
-        crown(p, heads, seed + 40, 0.55)
+        x, z = axis(height)
+        heads.append((x, height + 0.3, z, 1.6))
+        for n, (hx, hy, hz, r) in enumerate(heads):
+            tk.pad(p.aerial, (hx, hy, hz), r * 1.35, r * 0.48, seed + 40 + n * 7, 0.76 + 0.26 * hy / height,
+                   cards=int(8 + r * 5), core=n % 3 == 0 or r > 1.4)
+            if n % 4 == 1:
+                tk.hang(p.aerial, (hx * 1.15, hy - 0.4, hz * 1.15), rng.uniform(1.2, 2.4), 0.8, seed + 140 + n)
         surface_roots(p, 0.0, 0.0, radius, 6, 4.2 - radius, radius * 0.3, seed + 1)
         return flat(f)
     return build
 
 
 def old_tree(seed, height, radius, stems):
-    """An old one: a short gnarled bole that parts into several stems, a way under one of its roots."""
+    """An old one: a wide bole of wound strands that parts into several stems, a way under one of its roots."""
     def build(f, p):
         rng = np.random.RandomState(seed)
-        knotted(p.solid, [(0, -0.8, 0), (0.2, 1.2, 0.1), (-0.1, 3.0, 0), (0.15, 4.6, -0.1)],
-                [radius * 1.7, radius * 1.15, radius * 1.02, radius * 0.82], 15, seed, ridge=0.3)
         box(p, 0, 0, radius * 2.1, radius * 2.1, -0.1, 4.6)
         start = rng.uniform(0, 6.28)
-        heads = []
+        heads, ends = [], []
         for k in range(stems):
             a = start + 2 * math.pi * k / stems + rng.uniform(-0.3, 0.3)
             reach = rng.uniform(4.2, 6.4)
             top = (math.cos(a) * reach, height * rng.uniform(0.68, 1.0), math.sin(a) * reach)
-            mid = (math.cos(a) * reach * 0.34, top[1] * 0.55, math.sin(a) * reach * 0.34)
-            knotted(p.solid, [(0, 3.4, 0), mid, (math.cos(a) * reach * 0.66, top[1] * 0.8, math.sin(a) * reach * 0.66), top],
-                    [radius * 0.62, radius * 0.4, radius * 0.27, 0.12], 9, seed + 3 + k, ridge=0.2)
+            ends.append(top)
             for c in range(3):
                 heads.append((top[0] + rng.uniform(-2, 2), top[1] + rng.uniform(-1.0, 1.8), top[2] + rng.uniform(-2, 2),
                               rng.uniform(1.9, 2.9)))
-        crown(p, heads, seed + 60, 0.8)
+        outs = [(end, radius * 0.16) for end in ends]
+        # Strands enough for a braid: the spare ones end low in broken spikes of pale wood.
+        spare = max(6 - stems, 1)
+        for k in range(spare):
+            a = start + math.pi / stems + 2 * math.pi * k / spare
+            outs.append(((math.cos(a) * radius * 1.5, height * 0.48, math.sin(a) * radius * 1.5), 0.08))
+        tk.braid(p.solid, seed, radius * 1.0, 4.6, len(outs), None, 2.3, outs=outs, foot=1.5, sides=10, core=0.6,
+                 crest=0.2)
+        for n, (mx, my, mz, r) in enumerate(heads):
+            end = np.array(ends[n // 3])
+            mass = np.array((mx, my - r * 0.25, mz))
+            if np.linalg.norm(mass - end) > 1.0:
+                tk.bough(p.solid, end * 0.86 + np.array((0.0, height * 0.06, 0.0)), mass, radius * 0.13, 0.05,
+                         seed + 40 + n, 0.14, points=4, sides=5, collar=1.25)
+        tk.crown(p.aerial, heads, seed + 60, cards=0.9, moss=0.75)
         surface_roots(p, 0.0, 0.0, radius * 1.3, 11, 9.0 - radius * 1.3, radius * 0.34, seed + 1)
         # A root that lifts clear of the ground on one side.
-        knotted(p.solid, [(radius, 1.6, 0.2), (radius + 2.2, 3.0, 0.8), (radius + 4.2, 2.6, 1.6), (radius + 5.6, -0.4, 2.2)],
-                [radius * 0.36, radius * 0.27, radius * 0.24, radius * 0.3], 8, seed + 2)
+        tk.tube(p.solid, [(radius * 0.6, 2.4, 0.0), (radius + 2.2, 3.0, 0.8), (radius + 4.2, 2.6, 1.6),
+                          (radius + 5.6, -0.4, 2.2)],
+                [radius * 0.42, radius * 0.27, radius * 0.24, radius * 0.3], seed + 2, 10, tk.BARK, 0.24, 4, twist=0.9,
+                cap0=None)
         box(p, radius + 5.4, 2.2, 1.1, 1.1, -0.1, 1.2)
         for k in range(20):
             a = rng.uniform(0, 6.28)
@@ -233,7 +265,7 @@ def old_tree(seed, height, radius, stems):
 
 
 def dead_tree(seed, height, radius, boughs, broken=False):
-    """A dead one, its bark gone and the wood bleached, its boughs bare."""
+    """A dead one, its bark gone pale and split, its boughs bare claws, its top torn."""
     def build(f, p):
         rng = np.random.RandomState(seed)
         lean = (rng.uniform(-0.12, 0.12) * height, rng.uniform(-0.12, 0.12) * height)
@@ -241,17 +273,23 @@ def dead_tree(seed, height, radius, boughs, broken=False):
         def at(t):
             return (lean[0] * t * t, height * t, lean[1] * t * t)
 
-        end = radius * 0.5 if broken else 0.12
-        knotted(p.solid, [(0, -0.6, 0), at(0.07), at(0.25), at(0.55), at(0.8), at(1.0)],
-                [radius * 1.75, radius * 1.1, radius * 0.9, radius * 0.72, radius * 0.56, end], 10, seed, "deadwood", ridge=0.26)
+        def axis(y):
+            t = min(y / height, 1.0)
+            return (lean[0] * t * t, lean[1] * t * t)
+
         box(p, 0, 0, radius * 1.9, radius * 1.9, -0.1, 4.0)
-        if broken:
-            for k in range(4):
-                a = k * 1.7 + rng.uniform(-0.4, 0.4)
-                x, y, z = at(1.0)
-                knotted(p.solid, [(x + math.cos(a) * end * 0.6, y - 0.4, z + math.sin(a) * end * 0.6),
-                                  (x + math.cos(a) * end * 1.1, y + rng.uniform(0.6, 2.4), z + math.sin(a) * end * 1.1)],
-                        [end * 0.4, 0.04], 5, seed + 30 + k, "deadwood")
+        tk.braid(p.solid, seed, radius * 0.98, height * 0.5, 4, axis, 2.3, tk.DEAD, foot=1.6, sides=7,
+                 core=0.66)
+        tk.tube(p.solid, [at(0.42), at(0.6), at(0.8), at(1.0)],
+                [radius * 0.72, radius * 0.64, radius * 0.52, radius * (0.44 if broken else 0.3)], seed + 2, 11, tk.DEAD,
+                0.3, 4, twist=0.25, cap0=None, cap1="broken")
+        # A slab that still stands from the torn top, on one side.
+        x, y, z = at(1.0)
+        a = rng.uniform(0, 6.28)
+        side = np.array((math.cos(a), 0.0, math.sin(a))) * radius * 0.34
+        tk.tube(p.solid, [np.array(at(0.82)) + side, np.array((x, y, z)) + side,
+                          np.array((x, y + height * (0.16 if broken else 0.2), z)) + side * 1.5],
+                [radius * 0.24, radius * 0.17, 0.02], seed + 3, 6, tk.DEAD, 0.3, cap0=None)
         for k in range(boughs):
             t = 0.42 + 0.52 * k / max(boughs, 1)
             a = k * 2.4 + rng.uniform(-0.5, 0.5)
@@ -260,11 +298,25 @@ def dead_tree(seed, height, radius, boughs, broken=False):
             tip = (x + math.cos(a) * reach, y + reach * rng.uniform(0.2, 0.9), z + math.sin(a) * reach)
             elbow = ((x + tip[0]) / 2 + rng.uniform(-0.8, 0.8), (y + tip[1]) / 2 + rng.uniform(0.2, 1.2),
                      (z + tip[2]) / 2 + rng.uniform(-0.8, 0.8))
-            knotted(p.aerial, [(x, y, z), elbow, tip], [radius * 0.34 * (1.2 - t), radius * 0.2 * (1.2 - t), 0.04], 6,
-                    seed + 5 + k, "deadwood")
+            thick = radius * 0.42 * (1.25 - t)
+            m = p.aerial
+            tk.tube(m, [(x, y - thick, z), elbow, tip], [thick * 1.5, thick * 0.72, 0.03], seed + 5 + k, 7, tk.DEAD,
+                    0.2, twist=0.5, cap0=None, shade0=0.7)
             twig = (elbow[0] + rng.uniform(-2, 2), elbow[1] + rng.uniform(0.6, 2.6), elbow[2] + rng.uniform(-2, 2))
-            knotted(p.aerial, [elbow, twig], [radius * 0.1, 0.03], 5, seed + 50 + k, "deadwood")
-        surface_roots(p, 0.0, 0.0, radius * 1.05, 6, 4.4 - radius * 1.05, radius * 0.28, seed + 1)
+            bend = (np.array(elbow) + twig) / 2 + (0.0, -0.3, 0.0)
+            tk.tube(m, [elbow, bend, twig], [thick * 0.42, thick * 0.25, 0.025], seed + 50 + k, 5, tk.DEAD, 0.12,
+                    cap0=None)
+            # The claw: fingers at the end of the bough.
+            out = np.array(tip) - np.array(elbow)
+            mid = np.array(elbow) + out * 0.6
+            for n, turn in enumerate((-0.8, 0.9)):
+                c, s = math.cos(turn), math.sin(turn)
+                d = np.array((out[0] * c - out[2] * s, abs(out[1]) * 0.5 + 0.5 + 0.4 * n, out[0] * s + out[2] * c))
+                tk.tube(m, [mid, mid + d * 0.3 + (0.0, -0.1, 0.0), mid + d * 0.55 + (0.0, 0.25, 0.0)],
+                        [thick * 0.22, thick * 0.13, 0.015], seed + 70 + k * 2 + n, 4, tk.DEAD, 0.0, cap0=None)
+            if k % 3 == 1:
+                tk.hang(p.aerial, mid - (0.0, 0.15, 0.0), min(rng.uniform(1.0, 2.2), mid[1] - 2.5), 0.6, seed + 90 + k, 0.7)
+        surface_roots(p, 0.0, 0.0, radius * 1.05, 6, 4.4 - radius * 1.05, radius * 0.28, seed + 1, tk.DEAD)
         for k in range(5):
             mossy_rock(p, rng.uniform(-3.2, 3.2), rng.choice((-1.0, 1.0)) * rng.uniform(2.4, 3.6), 0.9, 0.8, 0.45, seed + 80 + k)
         return flat(f)
@@ -278,15 +330,25 @@ def dead_fallen(seed):
         xs = np.linspace(-8.0, 8.0, 9)
         zs = [math.sin(x * 0.3) * 0.5 for x in xs]
         ys = [0.8 + 0.5 * max(0.0, x / 8.0) for x in xs]
-        knotted(p.solid, list(zip(xs, ys, zs)), [1.0 - 0.06 * i for i in range(9)], 10, seed, "deadwood", ridge=0.2)
+        tk.tube(p.solid, list(zip(xs, ys, zs)), [0.98 - 0.056 * i for i in range(9)], seed, 12, tk.DEAD, 0.2, 5,
+                twist=0.22, cap0="broken", cap1="broken")
+        # Two strands of its grain, sprung from it.
+        for k in range(2):
+            pts = []
+            for i in range(9):
+                a = k * 3.0 + i * 0.55
+                r = (0.98 - 0.056 * i) * 0.85
+                pts.append((xs[i] * 0.94, ys[i] + r * math.sin(a) * 0.85, zs[i] + r * math.cos(a)))
+            tk.tube(p.solid, pts, [0.1] + [0.27 - 0.012 * i for i in range(7)] + [0.05], seed + 30 + k, 7, tk.DEAD, 0.2,
+                    twist=0.5, step=1.6)
         for i in range(8):
             box(p, (xs[i] + xs[i + 1]) / 2, (zs[i] + zs[i + 1]) / 2, 2.05, 1.4, -0.1, 1.5)
         for k in range(5):
             x = -6.0 + 3.0 * k + rng.uniform(-0.8, 0.8)
             s = rng.choice((-1.0, 1.0))
-            knotted(p.solid, [(x, 1.0, 0.0), (x + rng.uniform(-1, 1), rng.uniform(1.8, 3.4), s * rng.uniform(1.4, 2.6)),
-                              (x + rng.uniform(-2, 2), -0.3, s * rng.uniform(3.0, 4.2))], [0.34, 0.2, 0.04], 6,
-                    seed + k, "deadwood")
+            tk.tube(p.solid, [(x, 0.8, 0.0), (x + rng.uniform(-1, 1), rng.uniform(1.8, 3.4), s * rng.uniform(1.4, 2.6)),
+                              (x + rng.uniform(-2, 2), -0.3, s * rng.uniform(3.0, 4.2))], [0.5, 0.2, 0.04], seed + k, 7,
+                    tk.DEAD, 0.18, twist=0.6, cap0=None, shade0=0.7)
         return flat(f)
     return build
 
@@ -543,7 +605,21 @@ def rootplate(seed):
             tip = middle + (math.cos(a) * reach, math.sin(a) * reach, rng.uniform(-1.2, 0.8))
             tip[1] = max(tip[1], -0.6)
             mid = (middle + tip) / 2 + rng.uniform(-0.7, 0.7, 3)
-            knotted(p.aerial, [middle, mid, tip], [1.05, 0.5, 0.06], 7, seed + 10 + k)
+            # A torn root: crooked, drooping at its end, a rootlet or two off it.
+            more = np.random.RandomState(seed + 500 + k)
+            along = tip - middle
+            side = np.cross(along, (0.0, 0.0, 1.0)) / max(np.linalg.norm(along), 0.1)
+            bend = more.uniform(0.5, 1.2) * more.choice((-1.0, 1.0))
+            end = tip - (0.0, more.uniform(0.3, 1.4), 0.0) + side * bend * 0.6
+            end[1] = max(end[1], -0.6)
+            path = [middle, mid, middle + along * 0.72 + side * bend, end]
+            tk.tube(p.aerial, path, [1.05, 0.62, 0.34, 0.05], seed + 10 + k, 8, tk.BARK, 0.2, twist=0.5, cap0=None)
+            for n in range(2 if k % 2 else 1):
+                at, _ = tk.along(path, 0.45 + 0.22 * n)
+                off = at + side * -np.sign(bend) * more.uniform(0.8, 1.8) + along * 0.08 + (0.0, more.uniform(-0.8, 0.5), 0.0)
+                off[1] = max(off[1], -0.4)
+                tk.tube(p.aerial, [at, (at + off) / 2 + more.uniform(-0.3, 0.3, 3), off], [0.24, 0.15, 0.02],
+                        seed + 200 + k * 3 + n, 5, tk.BARK, 0.15, cap0=None)
         knotted(p.solid, [(0.0, -0.6, 0.2), (0.1, 1.6, 0.3), (-0.1, 3.4, 0.5), (0.0, 4.6, 0.7)], [2.6, 2.2, 1.6, 0.3], 11,
                 seed + 41)
         box(p, 0, 0.4, 8.6, 1.6, -1.4, 4.2)
@@ -759,6 +835,13 @@ def scene_stair(seed):
         knotted(p.solid, [(4.0, -0.6, -5.4), (4.2, 2.6, -4.4), (3.6, 5.6, -3.6), (4.6, 9.0, -3.0)], [1.5, 0.9, 0.66, 0.3], 11,
                 seed + 1, ridge=0.24)
         box(p, 4.1, -4.8, 2.0, 2.0, -0.1, 3.4)
+        for k in range(3):
+            a = k * 2.1 + 0.4
+            tk.tube(p.solid, [(4.0 + 1.9 * math.cos(a - 0.6), -0.4, -5.4 + 1.9 * math.sin(a - 0.6)),
+                              (4.1 + 1.05 * math.cos(a), 1.4, -4.9 + 1.05 * math.sin(a)),
+                              (3.7 + 0.7 * math.cos(a + 1.0), 4.6, -3.9 + 0.7 * math.sin(a + 1.0)),
+                              (4.4 + 0.4 * math.cos(a + 2.0), 8.2, -3.2 + 0.4 * math.sin(a + 2.0))],
+                    [0.36, 0.55, 0.34, 0.14], seed + 40 + k, 8, tk.BARK, 0.2, twist=0.4)
         for k, pts in enumerate((((4.0, 1.2, -4.4), (3.0, 3.4, -2.2), (1.8, 2.2, 0.4), (1.0, 0.0, 3.6)),
                                  ((4.2, 2.6, -4.4), (6.4, 4.6, -2.4), (7.4, 4.2, 1.0), (8.0, -0.4, 3.4)))):
             knotted(p.decor, pts, [0.5, 0.34, 0.24, 0.12], 7, seed + 5 + k)
@@ -936,9 +1019,13 @@ def scene_nurse(seed):
             x = -6.4 + 3.2 * k + rng.uniform(-0.6, 0.6)
             tall = rng.uniform(2.4, 5.2)
             top = (x + rng.uniform(-0.7, 0.7), 1.9 + tall, rng.uniform(-0.7, 0.7))
-            knotted(p.solid, [(x, 1.5, 0.0), ((x + top[0]) / 2, 1.9 + tall * 0.55, top[2] * 0.5), top], [0.24, 0.14, 0.05], 6,
-                    seed + 5 + k)
-            crown(p, [(top[0], top[1], top[2], rng.uniform(0.9, 1.3))], seed + 20 + k, 0.9)
+            mid = ((x + top[0]) / 2, 1.9 + tall * 0.55, top[2] * 0.5)
+            knotted(p.solid, [(x, 1.5, 0.0), mid, top], [0.34, 0.2, 0.05], 7, seed + 5 + k)
+            size = rng.uniform(0.9, 1.3)
+            # A lesser bough to one side, with leaves of its own.
+            side = (mid[0] + (-1) ** k * size * 1.2, mid[1] + size * 0.8, mid[2] - size * 0.5)
+            tk.bough(p.solid, mid, side, 0.13, 0.03, seed + 80 + k, 0.14, points=4, sides=5)
+            crown(p, [(top[0], top[1], top[2], size * 1.15), (side[0], side[1], side[2], size * 0.7)], seed + 20 + k, 0.9)
             for s in (-1.0, 1.0):
                 knotted(p.decor, [(x, 1.8, 0.0), (x + rng.uniform(-0.4, 0.4), 1.2, s * 1.4), (x + rng.uniform(-0.8, 0.8), -0.3, s * 2.2)],
                         [0.14, 0.1, 0.05], 5, seed + 40 + k * 2 + int(s))
@@ -1042,40 +1129,59 @@ def giant_hollow(seed):
         rim = 26.0 + 13.0 * rng.uniform(0.0, 1.0, n)
         rim = (np.roll(rim, 1) + 2 * rim + np.roll(rim, -1)) / 4
         rim[14:18] *= 0.55
+        top_of = [(float(rim[k - 1]) + float(rim[k])) / 2 for k in range(n)]
+        step = 2 * math.pi / n
+
+        def mid_of(k):
+            return max(11.6, min(float(rim[k]), float(rim[(k + 1) % n])) * 0.45)
+
+        def outer(a, y, mid_h, top):
+            swell = radius * (1.0 + 0.07 * math.sin(3 * a + 1.0))
+            if y < mid_h:
+                t = max(y / mid_h, 0.0)
+                swell *= 0.96 + 0.3 * max(1.0 - y / 6.0, 0.0) ** 2 + 0.04 * (1.0 - t)
+            else:
+                swell *= 0.96 - 0.16 * min((y - mid_h) / max(top - mid_h, 1.0), 1.0)
+            # Strands that wind up the shell.
+            wave = abs(math.sin(a * 5.5 + y * 0.085 + 0.8 * math.sin(a * 2 + y * 0.03))) ** 0.55
+            return swell * (1.0 + 0.11 * (wave - 0.65))
+
         for k in range(n):
-            a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
-            h0, h1 = float(rim[k]), float(rim[(k + 1) % n])
-            foot = 8.6 if k in doors else -0.2
-            out = radius * (1.0 + 0.07 * math.sin(3 * a0 + 1.0))
-            out2 = radius * (1.0 + 0.07 * math.sin(3 * a1 + 1.0))
-            def ring(y0_, y1_, ro0, ro1, inner):
-                return [(ro0 * math.cos(a0), y0_, ro0 * math.sin(a0)), (ro1 * math.cos(a1), y1_, ro1 * math.sin(a1)),
-                        (ro1 * inner * math.cos(a1), y1_, ro1 * inner * math.sin(a1)),
-                        (ro0 * inner * math.cos(a0), y0_, ro0 * inner * math.sin(a0))]
-            mid_h = max(foot + 3.0, min(h0, h1) * 0.45)
-            flare = 1.3 if foot < 1.0 else 1.04
-            low = lb.prism([ring(foot, foot, out * flare, out2 * flare, 0.62), ring(mid_h, mid_h, out * 0.96, out2 * 0.96, 0.8)], 1.3)
-            lb.add_solid(p.solid if foot < 1.0 else p.aerial, low, "bark", rng, rng.uniform(0.85, 1.12))
-            high = lb.prism([ring(mid_h, mid_h, out * 0.96, out2 * 0.96, 0.8), ring(h0, h1, out * 0.8, out2 * 0.8, 0.84)], 1.6)
-            lb.add_solid(p.aerial, high, "bark", rng, rng.uniform(0.85, 1.12))
-            mid = (a0 + a1) / 2
-            if foot < 1.0:
+            angles = [step * (k + t / 4.0) for t in range(5)]
+            h0, h1 = top_of[k], top_of[(k + 1) % n]
+            rims = [h0 + (h1 - h0) * t / 4.0 for t in range(5)]
+            mid_h, top = mid_of(k), (h0 + h1) / 2
+            door = k in doors
+            foot = 8.6 if door else -0.2
+
+            def out_r(a, y, mid_h=mid_h, top=top, door=door):
+                # Over a way in the wall stands no further out than it did: nothing flares over the heads.
+                return outer(a, max(y, 7.0) if door else y, mid_h, top)
+
+            def in_r(a, y, out_r=out_r):
+                return radius * (0.6 + 0.09 * min(max(y, 0.0) / 12.0, 1.0)) + 0.18 * math.sin(a * 13.0 + y * 0.6)
+
+            hollow_wall(p.aerial if door else p.solid, angles, foot, rims, out_r, in_r, seed + 200 + k,
+                        tk.BARK, not door and (k - 1) % n in doors, not door and (k + 1) % n in doors)
+            mid = step * (k + 0.5)
+            out = radius * (1.0 + 0.07 * math.sin(3 * mid + 1.0))
+            if not door:
                 r = out * 0.9
                 arc = 2 * math.pi * r / n
                 box(p, r * math.cos(mid), r * math.sin(mid), max(abs(math.sin(mid)) * arc, 2.2), max(abs(math.cos(mid)) * arc, 2.2),
                     -0.1, 9.0)
             if k % 2 == 0:
-                top = max(h0, h1)
-                knotted(p.aerial, [(out * 0.82 * math.cos(mid), min(h0, h1) - 1.0, out * 0.82 * math.sin(mid)),
-                                   (out * 0.86 * math.cos(mid), top + rng.uniform(1.0, 4.5), out * 0.86 * math.sin(mid))],
-                        [0.9, 0.06], 5, seed + k, "bark", HEART)
-            if k not in doors:
-                knotted(p.aerial if foot > 1.0 else p.solid,
+                knotted(p.aerial, [(out * 0.8 * math.cos(mid), min(h0, h1) - 1.0, out * 0.8 * math.sin(mid)),
+                                   (out * 0.86 * math.cos(mid), max(h0, h1) + rng.uniform(1.0, 4.5), out * 0.86 * math.sin(mid))],
+                        [0.9, 0.06], 7, seed + k, "bark")
+            if not door:
+                # The strands that hold it up: out of the ground as roots, up its face to the rim.
+                knotted(p.solid,
                         [(out * 1.28 * math.cos(mid), -0.4, out * 1.28 * math.sin(mid)), (out * 1.04 * math.cos(mid), 3.6, out * 1.04 * math.sin(mid)),
                          (out * 0.98 * math.cos(mid + 0.12), 12.0, out * 0.98 * math.sin(mid + 0.12)),
                          (out * 0.86 * math.cos(mid + 0.2), min(h0, h1) - 2.0, out * 0.86 * math.sin(mid + 0.2))],
-                        [1.1, 0.75, 0.5, 0.2], 6, seed + 50 + k)
-        surface_roots(p, 0.0, 0.0, radius * 1.12, 13, 19.0 - radius * 1.12, 1.25, seed + 1)
+                        [1.1, 0.75, 0.5, 0.2], 8, seed + 50 + k)
+        surface_roots(p, 0.0, 0.0, radius * 1.12, 13, 19.0 - radius * 1.12, 1.25, seed + 1, climb=False)
         # Boughs that still live on one side.
         for k, a in enumerate((2.6, 3.5, 4.4)):
             base = (radius * 0.85 * math.cos(a), 24.0 + 3 * k, radius * 0.85 * math.sin(a))
@@ -1242,7 +1348,7 @@ def giant_weeping(seed):
             knotted(p.aerial, [(x, y, z), (x + 0.3, y - drop * 0.55, z + 0.2), (x, y - drop, z)], [0.26, 0.16, 0.04], 5,
                     seed + 20 + k)
             if k % 2 == 0:
-                sprigs(p.aerial, (x, y - drop, z), 0.7, 14, seed + 60 + k, 0.5, 0.85, 1.4)
+                tk.hang(p.aerial, (x, y - drop * 0.45, z), min(drop * 0.75, y - drop * 0.45 - 3.6), 1.4, seed + 60 + k)
         crown(p, [(-3.0, 23.6, -1.4, 3.6), (2.6, 23.0, 1.0, 3.0), (7.6, 20.4, -0.6, 2.4), (-8.6, 20.0, 1.4, 2.6)], seed + 90, 0.8)
         for k in range(24):
             x = rng.uniform(-18.0, 18.0)
@@ -1259,45 +1365,84 @@ def giant_weeping(seed):
 # Far scenery
 # ---------------------------------------------------------------------------------------------------------
 
+def cloud(m, centre, radius, seed, tone=1.0):
+    """A head of leaves seen from far off: a few flat masses side by side, ragged together."""
+    rng = np.random.RandomState(seed)
+    c = np.array(centre, float)
+    lump(m, c, radius, seed + 1, tone, 0.46)
+    for k in range(3):
+        a = k * 2.1 + rng.uniform(-0.5, 0.5)
+        at = c + (math.cos(a) * radius * 0.85, rng.uniform(-0.28, 0.12) * radius, math.sin(a) * radius * 0.85)
+        lump(m, at, radius * rng.uniform(0.42, 0.62), seed + 2 + k, tone * rng.uniform(0.82, 1.0), 0.5)
+
+
+def strands(m, foot, top, radius, seed, count=4, turn=1.9, mat="bark"):
+    """A far trunk as a braid: strands spread wide at the ground and wound about each other upward."""
+    rng = np.random.RandomState(seed)
+    foot, top = np.array(foot, float), np.array(top, float)
+    for k in range(count):
+        a = 2 * math.pi * k / count + rng.uniform(-0.3, 0.3)
+        pts, radii = [], []
+        for t, far, thick in ((0.0, 2.4, 0.2), (0.1, 1.05, 0.75), (0.3, 0.6, 0.6), (0.52, 0.52, 0.55), (0.74, 0.46, 0.45),
+                              (0.94, 0.4, 0.32)):
+            p = foot + (top - foot) * t
+            q = a + turn * t
+            pts.append((p[0] + math.cos(q) * radius * far, p[1], p[2] + math.sin(q) * radius * far))
+            radii.append(radius * thick)
+        knotted(m, pts, radii, 6, seed + k, mat, ridge=0.18, caps=False)
+
+
 def vista_canopy(seed, span, height):
     """A ridge of forest far off: heads of leaves massed, a few trunks under them."""
     m = lb.Mesh()
+    m.far = True
     rng = np.random.RandomState(seed)
     for k in range(34):
         x = rng.uniform(-span / 2, span / 2)
         z = rng.uniform(-60, 60)
         top = height * (0.55 + 0.45 * math.sin(math.pi * (x / span + 0.5))) * rng.uniform(0.75, 1.15)
-        lump(m, (x, top, z), rng.uniform(48, 92), seed + k, rng.uniform(0.75, 1.0))
+        radius = rng.uniform(48, 92)
+        if k % 2 == 0:
+            cloud(m, (x, top, z), radius, seed + k * 7, rng.uniform(0.75, 1.0))
+        else:
+            lump(m, (x, top, z), radius * 0.8, seed + k, rng.uniform(0.75, 1.0), 0.55)
         if k % 3 == 0:
-            knotted(m, [(x, -20, z), (x + rng.uniform(-12, 12), top * 0.5, z), (x, top, z)], [14, 9, 5], 7, seed + 100 + k,
-                    "bark", caps=False)
+            knotted(m, [(x, -20, z), (x + rng.uniform(-22, 22), top * 0.4, z), (x + rng.uniform(-14, 14), top * 0.72, z),
+                        (x, top, z)], [19, 10, 8, 4], 7, seed + 100 + k, "bark", caps=False)
     return m
 
 
 def vista_dead(seed, height, radius):
     """Bleached giants: the dead wood of an age ago."""
     m = lb.Mesh()
+    m.far = True
     rng = np.random.RandomState(seed)
     for n, (ox, scale) in enumerate(((0.0, 1.0), (height * 0.34, 0.66), (-height * 0.27, 0.5))):
         h = height * scale
         lean = (rng.uniform(-0.1, 0.1) * h, rng.uniform(-0.1, 0.1) * h)
-        knotted(m, [(ox, -20, 0), (ox + lean[0] * 0.1, h * 0.3, lean[1] * 0.1), (ox + lean[0] * 0.5, h * 0.66, lean[1] * 0.5),
-                    (ox + lean[0], h, lean[1])], [radius * 2.0 * scale, radius * scale, radius * 0.7 * scale, radius * 0.12], 9,
-                seed + n, "deadwood", ridge=0.24, caps=False)
+        strands(m, (ox, -20, 0), (ox + lean[0], h * 0.9, lean[1]), radius * scale, seed + n, 3, 2.4, "deadwood")
+        knotted(m, [(ox + lean[0] * 0.5, h * 0.66, lean[1] * 0.5), (ox + lean[0], h * 0.86, lean[1]),
+                    (ox + lean[0] * 1.2, h * 1.06, lean[1])], [radius * 0.62 * scale, radius * 0.42 * scale, radius * 0.06],
+                7, seed + 10 + n, "deadwood", ridge=0.3, caps=False)
         for k in range(5):
             t = 0.45 + 0.1 * k
             a = k * 2.4 + rng.uniform(-0.4, 0.4)
             x, y, z = ox + lean[0] * t * t, h * t, lean[1] * t * t
-            reach = h * rng.uniform(0.12, 0.26)
-            knotted(m, [(x, y, z), (x + math.cos(a) * reach * 0.55, y + reach * 0.5, z + math.sin(a) * reach * 0.55),
-                        (x + math.cos(a) * reach, y + reach * 0.7, z + math.sin(a) * reach)],
-                    [radius * 0.34 * scale, radius * 0.18 * scale, radius * 0.03], 6, seed + 20 + n * 6 + k, "deadwood", caps=False)
+            reach = h * rng.uniform(0.14, 0.28)
+            elbow = (x + math.cos(a) * reach * 0.6, y + reach * 0.3, z + math.sin(a) * reach * 0.6)
+            end = (x + math.cos(a) * reach, y + reach * 0.85, z + math.sin(a) * reach)
+            knotted(m, [(x, y, z), elbow, end], [radius * 0.46 * scale, radius * 0.22 * scale, radius * 0.03], 6,
+                    seed + 20 + n * 6 + k, "deadwood", caps=False)
+            fork = (elbow[0] + math.cos(a + 1.3) * reach * 0.4, elbow[1] + reach * 0.5, elbow[2] + math.sin(a + 1.3) * reach * 0.4)
+            knotted(m, [elbow, fork], [radius * 0.14 * scale, radius * 0.02], 4, seed + 60 + n * 6 + k, "deadwood",
+                    caps=False)
     return m
 
 
 def vista_ring_far(seed, radius):
     """An ancients' ring far off with a root through it."""
     m = lb.Mesh()
+    m.far = True
     rng = np.random.RandomState(seed)
     arc = [(radius * math.cos(t), radius * math.sin(t) + radius * 0.28, 0.0) for t in np.linspace(-0.3, math.pi + 0.3, 27)]
     lb.segmented(m, arc, [radius * 0.085] * len(arc), "native_stone", seed, missing=0.1, core="native_stone")
@@ -1319,6 +1464,7 @@ def vista_ring_far(seed, radius):
 def vista_tower(seed, height):
     """A tower of the ancients far off, a great root climbing it."""
     m = lb.Mesh()
+    m.far = True
     rng = np.random.RandomState(seed)
     lb.sq_frustum(m, 0, 0, -20, height * 0.7, height * 0.085, height * 0.055, "native_stone", rng=rng)
     lb.sq_frustum(m, 0, 0, height * 0.7, height, height * 0.05, height * 0.022, "native_stone", rng=rng)
@@ -1340,6 +1486,7 @@ def vista_tower(seed, height):
 def vista_heap(seed, span, height):
     """A mountain of knotted root far off: the old body of the one tree."""
     m = lb.Mesh()
+    m.far = True
     rng = np.random.RandomState(seed)
     for k in range(13):
         a = rng.uniform(0, 6.28)
