@@ -161,8 +161,8 @@ The game also adds a huge planet or moon in the sky (a sky element, not a model)
 ## The Ashen Coast, the second planet
 
 Its pieces (`ac_` prefix) come from `tools/blender/coast_blocks.py`, which uses the builders of `level_blocks.py`, and
-its ground textures from `tools/blender/coast_textures.py`; both write into `mods/core/level/ashen_coast/`. A piece of
-it is registered for that planet only, and the planet takes no common pieces (`common_pieces` false).
+its ground and stone textures from `tools/textures/ashen_coast.py`; both write into `mods/core/level/ashen_coast/`. A
+piece of it is registered for that planet only, and the planet takes no common pieces (`common_pieces` false).
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/blender/coast_blocks.py

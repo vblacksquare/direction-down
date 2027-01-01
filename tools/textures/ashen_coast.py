@@ -288,9 +288,10 @@ def main():
     floors("moss", *draw_wrack(), 1.0, 1.1, 0.14, 0.14, 1.1)
     floors("mud", *draw_wet(), 1.15, 1.0, 0.08, 0.032, 1.3)
     floors("sand", *draw_shingle(), 0.9, 0.85, 0.12, 0.056, 1.6, 3.5)
-    drawn, height, normal = stone("ancient", 2.4, 0.105, (0.97, 0.99, 1.04), 0.8, (0.33, 0.325, 0.32), 8.0, 8606)
+    # Low in the dusk, with soft joints and blocks of nearly one tone: pale and hard it reads as a drawn grid.
+    drawn, height, normal = stone("ancient", 1.5, 0.077, (0.97, 0.99, 1.04), 0.6, (0.5, 0.49, 0.48), 6.0, 8606)
     # The alpha of the ancients' stone is the glow of an engraving, and there is none.
-    save(f"{TEXTURES}/hull", drawn, np.zeros_like(height), normal, 0.55 + 0.45 * np.clip(height * 1.6, 0.0, 1.0), 0.9)
+    save(f"{TEXTURES}/hull", drawn, np.zeros_like(height), normal, 0.7 + 0.3 * np.clip(height * 1.6, 0.0, 1.0), 0.9)
     drawn, height, normal = stone("fieldstone", 2.1, 0.06, (0.9, 0.97, 1.12), 0.5, (0.2, 0.205, 0.215), 7.0, 8707)
     save(f"{TEXTURES}/rock", drawn, height, normal, 0.55 + 0.45 * np.clip(height * 1.6, 0.0, 1.0), 0.6)
 
