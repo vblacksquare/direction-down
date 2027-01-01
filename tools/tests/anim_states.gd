@@ -57,6 +57,8 @@ func _check_enemy_models() -> void:
 			if state in AnimStates.KEEP_IF_MISSING:
 				continue
 			_check("%s plays %s" % [path.get_file(), state], clip != null, true)
+		if path.ends_with("treant.glb"):
+			continue  # it stands where it grew
 		_check("%s walks with its own walk" % path.get_file(),
 			anim.move == anim.clips.get("walk", anim.clips.get("move")), true)
 

@@ -195,6 +195,9 @@ takes about 0.65 as long on calm, 1.5 times on hard and 1.85 times on merciless 
 109–146 s and 136–181 s over the five planets; of 6 minutes 39–52, 90–116 and 111–144), as far apart as the targets of
 the threat.
 
+**January 1, 2027:** the Rotten Tree was remade with two heavier attacks, about 116 a minute and 46 at most, and without spiders
+([../bosses/rotten_treant.md](../bosses/rotten_treant.md)). Its rows here are of the one before.
+
 ## Summoned enemies
 
 Credits of the director a minute of the fight, on normal: what it earns itself, and the adds at their price.

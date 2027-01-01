@@ -313,7 +313,8 @@ func _around(world: World, at: Vector3, radius: float) -> Array[Dictionary]:
 
 
 func _within(world: World, i: int, at: Vector3, radius: float) -> bool:
-	var way := world.enemies.center_of(i) - at
+	# (At its height nearest to there: the middle of the largest is far above the ground its feet burn on.)
+	var way := world.enemies.body_at(i, at) - at
 	return absf(way.y) <= REACH_UP and _flat(way) <= radius + world.enemies.radius_of(i)
 
 

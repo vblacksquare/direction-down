@@ -1,62 +1,63 @@
 # The Rotten Tree
 
-The first planet's boss: the clearest of all to read, yet not beaten by standing still or running in a circle. One phase.
-Code: `mods/core/boss.gd`, looks in `treant_fx.gd` and `treant_roots_fx.gd`, clips in `tools/blender/treant_anim.py`, test `tools/tests/treant.gd`.
+The first planet's boss: a tree nobody managed to fell, which cannot stop growing. Two attacks that make one sentence, and a
+way of its own to get about. One phase. Remade on January 1, 2027 (before that it walked and had seven attacks).
+Code: `mods/core/boss.gd`, looks in `treant_fx.gd` and `treant_roots_fx.gd`, model `tools/blender/treant.py`, clips
+`tools/blender/treant_anim.py`, test `tools/tests/treant.gd`, film `tools/showcase/boss_film.sh`.
 
-Damage is as written in the attack: the boss's own 30% comes on top of it, and is already written into what it does not
-cast itself (the closing ring, the lanes, the marked root), marked \*.
+## The body
 
-## What it has
+It does not walk. It stands grown into the ground, turns to its target, and **grows all through the fight**: 24 m to the
+claws it holds up as it arrives, 40 m two minutes later (`GROWS_TO`, `GROWS_OVER`). The longer the fight, the farther it
+reaches. The server grows it by steps of 2%, never in the middle of a fall; the clients ease them.
 
-| Ability (job) | Cooldown | Windup / recover | Damage | Answer |
+It arrives 17 m beside the beam of its point (`"beside"` in `boss`), since it could not step out of it.
+
+## What it does
+
+Damage is as written in the attack; the boss's 30% comes on top. A root is cast in nobody's name, its 30% is written in, marked \*.
+
+| Attack | Cooldown | Windup / then | Damage | Answer |
 |---|---|---|---|---|
-| Swipes, right and left (pressure) | 3 | 0.95 / 0.75 | 25 | back out of the cone, or get behind it |
-| Slam and wave (punish) | 8 | 1.35 / 0.7, rooted 2.2 after | 32, wave 22 | away from the fists, jump the ridge, then hit it |
-| Vines (distance) | 14 | 1.5 / 0.7 | 8 a thrown one | step aside, or kill what hangs |
-| Spit, walking (air) | 6 | 1.25 / 0.95 | 3 x 10 | move across it, or get behind a wall |
-| Closing ring (ground) | 13 | 1.4 / 0.7 | 22, ring 31\* | out through the gap |
-| Forest (signature) | 32 | 2.4, holds 8, 1.2 | lanes 29\*, burst 29\* | cut the marked roots, step out of lanes |
+| The fall | 4 | 2.4 / lies 3, rises 1.7 | 46 (60 with its 30%) | to the side, never straight back |
+| The roots | 10 | 1.4 / 2.1, 0.9 | 20\* each, six to a hero | keep running, and mind where to |
+| Under the ground | 13, only out of reach | 1.5 / up to 4.1, then the burst 1.6 | burst 31 (40) | off the red circle |
 
-- **Ring.** 10 m round a hero, closes to 0.8 m in 5 s and stands 0.6 s. A gap of 75° to one side of the tree, never
-  straight into it. Too high to jump; a hero overhead is not touched. It flings out over the wall, so nobody is held.
-- **Forest.** A marked root for every hero comes up 13 m off, ahead and to one side, and crawls at them (4.2 m/s, 60
-  health times the growth of enemies). Within 2 m it swells 0.9 s and bursts; cut, or outrun for 7 s, it does nothing.
-  Lanes 2.6 m wide run in at the tree through each hero in turn at 0.6, 2.8 and 5.0 s, each shown 1.2 s. With every
-  marked root cut the lanes stop, it loses 4% of its health and stands bare for the rest of the hold.
-
-It walks on while it spits (0.75 of its speed). Everything else it does standing.
+- **The fall.** It creaks and leans back, its shadow lies on the ground it will fall on with a thin red rim, and 1.75 s in it
+  tips: 21.7 m long as it arrives, 36 m full-grown. Running straight away from it is not enough. Who flies is hit as the trunk
+  passes them, so Ruda has to be to the side of it or over its crown. Lying, it is a body at full length (`EnemyWorld.lay`):
+  shots, rays and blows meet it where it is drawn.
+- **The roots.** Both arms go into the ground, and a hill runs under it after every hero. Every 0.7 s a root as thick as a tree
+  comes up where they are, every third ahead of them; each is shown 0.75 s. Under a hero who flies over the 8 m they reach, they come up 17 m tall
+  (`treant_root_high`). They stay for 20 s as solid bodies, 26 at most, and take room away. The hunt is nobody's: the tree is free before it is over.
+- **The link.** A fall onto three standing roots or more runs it through: it loses 5% of its health and lies 6 s instead of 3. The
+  hero lays that trap by the way they run. On fewer it breaks them.
+- **Under the ground.** Whoever keeps out of its reach is come for: it goes under, a hill with its claws runs at them (24 m/s), and
+  it grows up right there. Under the ground nothing hurts it.
 
 ## How it picks
 
-The common mind (`BossMind`, and the warband head's `nature`) with its own weighing in `boss.choose`:
-
-- A hero in the air: no ring and no forest, spit worth more.
-- Circling it (over 3 m/s round it), far off (16 m), or with an ability just spent: the ring.
-- Hugging its legs (under 6.8 m): the slam. Behind cover: vines, which come down over it, and much less spit.
-- The forest not in the first 14 s, then before anything else.
-
-Chains: ring into spit or slam; vines into the ring; spit into vines or slam; a swipe into the other swipe or slam;
-slam into a swipe (head only). Against Navij and Toll it throws and slams more, against Hex it shuts in more, against
-Ruda it spits more.
+The common mind (`BossMind`, the warband's head) with a little of its own in `boss.choose`: after the roots the fall, after a
+fall the roots, out of reach under the ground. Roots are worth half while more than 13 stand.
 
 ## The four heroes
 
-- **Navij, Toll** (close): jump the wave, hit it while it is stuck after the slam and all through the forest; a root
-  is one blow or two.
-- **Hex** (far): shoots the roots as they come; the ring is what stops him standing still, the gap is his way out.
-- **Ruda** (flies): ring and forest do not reach her up there; the spit does, and the tree spits more at her.
+- **Navij, Toll** (close): stand at its side, step round it as it leans, and hit it while it lies.
+- **Hex** (far): inside its reach it shoots and steps aside; outside it, the hill comes.
+- **Ruda** (flies): no safer than on foot up to 16 m, where the tall roots end, nor from a fall anywhere under its length. Over its
+  crown she is safe, until it has grown.
 
 ## Damage a minute
 
-Counted as in [../rebalance/bosses.md](../rebalance/bosses.md): one attack in four hits, used in equal numbers as
-cooldowns let them (about 1.9 each a minute), further shots at a half. A round of all seven is 25 + 25 + 32 + 16 + 20 +
-35 (ring, and half its coming up) + 55 (root, and three lanes at a half): **about 98 a minute**, without the 30% on
-the boss's own blows. It was 106; the guide is 114. It is under it on purpose as the first boss, and because the forest
-pins it for 11 s.
+Counted as in [../rebalance/bosses.md](../rebalance/bosses.md): one attack in four hits, further shots at a half, without the 30%.
+A round is a fall and the roots, 12.9 s with the pauses: 46 + 15.4 + 5 x 7.7 = 100. At 4.65 rounds a minute that is
+**about 116 a minute**; the guide is 114, the old tree had 98. Only counted, not played.
 
-## What became of the old phases
+Two minutes of it by its own choice against a hero moved by a script (one life after another, no spear thrown): who circles it at a
+run takes about 80 a minute, who runs to and fro 300, who stands 800; flying at 12 m the same way, 150 and 420.
 
-It had one already. The head's borrowed roots and boulders are gone: the ring and the forest do their jobs, and are its
-own. Vines, slam, swipes and spit are as they were, but that the spit walks.
+## For mods and tests
 
-For mods and tests: three casts it does not choose are `treant_thicket_ring`, `treant_lane`, `treant_root_burst`.
+`treant_hunt`, `treant_root`, `treant_root_high` and `treant_burst` are cast by the tree's own code, not chosen. The attacks it had before (`treant_slam`,
+`treant_swipe_*`, `treant_vines`, `treant_spit`, `treant_thicket`, `treant_grove`) and the item `treant_vines` are gone; the shapes
+`wave`, `vines` and `volley` they used are the game's and stay. A boss that walks and has them is in `tools/tests/lib/walking_boss.gd`.

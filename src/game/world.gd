@@ -3048,6 +3048,9 @@ func _client_event(e: Array) -> void:
 				if tracks:
 					tracks.leave("crater", e[1], Vector2.ONE * GhostGrasp.CRATER, randf() * TAU, "grasp", GhostGrasp.FALL)
 			Sfx.play_at("ghost_grasp", e[1])
+		"laid":
+			if enemy_view:
+				enemy_view.lay(e)
 		"seized":
 			if not is_bot:
 				for from: Vector3 in e[2]:

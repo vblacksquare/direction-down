@@ -1,21 +1,21 @@
 {
 	"version": 2,
-	"vertices": 6802,
-	"bones": 82,
-	"ids_per_row": 82,
-	"table_rows": 83,
-	"frames": 2426,
+	"vertices": 8595,
+	"bones": 74,
+	"ids_per_row": 74,
+	"table_rows": 117,
+	"frames": 2249,
 	"data": "treant.vat",
 	"bounds": {
 		"position": [
-			-9.3196,
-			-13.0457,
-			-8.2542
+			-8.8674,
+			-18.4164,
+			-14.5727
 		],
 		"size": [
-			19.5157,
-			27.3845,
-			15.0937
+			19.5239,
+			34.9836,
+			23.7051
 		]
 	},
 	"height": 10.5892,
@@ -41,234 +41,165 @@
 			"loop": true,
 			"speed": 0.0
 		},
-		"walk": {
-			"start": 396,
-			"frames": 60,
-			"fps": 30.0,
-			"loop": true,
-			"speed": 2.7
-		},
-		"walk@2": {
-			"start": 456,
-			"frames": 60,
-			"fps": 30.0,
-			"loop": true,
-			"speed": 2.7
-		},
-		"walk@3": {
-			"start": 516,
-			"frames": 60,
-			"fps": 30.0,
-			"loop": true,
-			"speed": 2.7
-		},
-		"swipe_right": {
-			"start": 576,
-			"frames": 103,
-			"fps": 60.0,
-			"loop": false,
-			"speed": 0.0
-		},
-		"swipe_left": {
-			"start": 679,
-			"frames": 103,
-			"fps": 60.0,
-			"loop": false,
-			"speed": 0.0
-		},
 		"arrival": {
-			"start": 782,
+			"start": 396,
 			"frames": 313,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
-		"slam": {
-			"start": 1095,
-			"frames": 82,
-			"fps": 59.99999999999999,
-			"loop": false,
-			"speed": 0.0
-		},
-		"slam_loop": {
-			"start": 1177,
-			"frames": 18,
-			"fps": 30.0,
-			"loop": true,
-			"speed": 0.0
-		},
-		"slam_end": {
-			"start": 1195,
-			"frames": 22,
-			"fps": 30.000000000000004,
-			"loop": false,
-			"speed": 0.0
-		},
-		"vines": {
-			"start": 1217,
-			"frames": 91,
-			"fps": 60.0,
-			"loop": false,
-			"speed": 0.0
-		},
-		"vines_loop": {
-			"start": 1308,
-			"frames": 36,
-			"fps": 30.0,
-			"loop": true,
-			"speed": 0.0
-		},
-		"vines_end": {
-			"start": 1344,
-			"frames": 43,
-			"fps": 60.00000000000001,
-			"loop": false,
-			"speed": 0.0
-		},
-		"spit": {
-			"start": 1387,
-			"frames": 133,
-			"fps": 59.99999999999999,
-			"loop": false,
-			"speed": 0.0
-		},
-		"thicket": {
-			"start": 1520,
-			"frames": 127,
-			"fps": 60.00000000000001,
-			"loop": false,
-			"speed": 0.0
-		},
-		"grove": {
-			"start": 1647,
+		"fall": {
+			"start": 709,
 			"frames": 145,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
-		"grove_loop": {
-			"start": 1792,
-			"frames": 48,
+		"fall_loop": {
+			"start": 854,
+			"frames": 90,
 			"fps": 30.0,
 			"loop": true,
 			"speed": 0.0
 		},
-		"grove_end": {
-			"start": 1840,
-			"frames": 73,
+		"fall_end": {
+			"start": 944,
+			"frames": 103,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
+		"roots": {
+			"start": 1047,
+			"frames": 85,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
+		"roots_loop": {
+			"start": 1132,
+			"frames": 42,
+			"fps": 30.000000000000004,
+			"loop": true,
+			"speed": 0.0
+		},
+		"roots_end": {
+			"start": 1174,
+			"frames": 55,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sink": {
+			"start": 1229,
+			"frames": 91,
+			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"sink_loop": {
+			"start": 1320,
+			"frames": 30,
+			"fps": 30.0,
+			"loop": true,
+			"speed": 0.0
+		},
+		"burst": {
+			"start": 1350,
+			"frames": 169,
+			"fps": 60.00000000000001,
+			"loop": false,
+			"speed": 0.0
+		},
 		"roar": {
-			"start": 1913,
+			"start": 1519,
 			"frames": 133,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"stagger": {
-			"start": 2046,
+			"start": 1652,
 			"frames": 67,
 			"fps": 59.99999999999999,
 			"loop": false,
 			"speed": 0.0
 		},
 		"death": {
-			"start": 2113,
+			"start": 1719,
 			"frames": 313,
 			"fps": 60.0,
 			"loop": false,
 			"speed": 0.0
 		},
-		"attack": {
-			"start": 576,
-			"frames": 103,
+		"death_down": {
+			"start": 2032,
+			"frames": 217,
 			"fps": 60.0,
+			"loop": false,
+			"speed": 0.0
+		},
+		"attack": {
+			"start": 1047,
+			"frames": 85,
+			"fps": 60.00000000000001,
 			"loop": false,
 			"speed": 0.0
 		}
 	},
 	"sockets": {
-		"swipe_right": {
-			"clip": "swipe_right",
-			"time": 0.95,
-			"position": [
-				0.9446,
-				1.6431,
-				-6.3469
-			]
-		},
-		"swipe_left": {
-			"clip": "swipe_left",
-			"time": 0.95,
-			"position": [
-				-0.087,
-				1.9893,
-				-6.0434
-			]
-		},
 		"arrival": {
 			"clip": "arrival",
 			"time": 3.6,
 			"position": [
-				3.6829,
-				1.326,
-				-5.0102
+				-0.1869,
+				0.7805,
+				-6.61
 			]
 		},
-		"slam": {
-			"clip": "slam",
-			"time": 1.35,
-			"position": [
-				0.2398,
-				1.7218,
-				-5.2663
-			]
-		},
-		"vines": {
-			"clip": "vines",
-			"time": 1.5,
-			"position": [
-				5.3645,
-				1.1785,
-				-2.9012
-			]
-		},
-		"spit": {
-			"clip": "spit",
-			"time": 1.25,
-			"position": [
-				0.1518,
-				4.4836,
-				-2.8086
-			]
-		},
-		"thicket": {
-			"clip": "thicket",
-			"time": 1.4,
-			"position": [
-				0.012,
-				1.3827,
-				-6.1079
-			]
-		},
-		"grove": {
-			"clip": "grove",
+		"fall": {
+			"clip": "fall",
 			"time": 2.4,
 			"position": [
-				-0.0441,
-				0.5155,
-				-5.6449
+				0.0184,
+				1.0491,
+				-12.6555
+			]
+		},
+		"roots": {
+			"clip": "roots",
+			"time": 1.4,
+			"position": [
+				-0.1323,
+				0.181,
+				-6.8411
+			]
+		},
+		"sink": {
+			"clip": "sink",
+			"time": 1.5,
+			"position": [
+				0.0412,
+				-1.8364,
+				-0.1748
+			]
+		},
+		"burst": {
+			"clip": "burst",
+			"time": 1.6,
+			"position": [
+				-0.1645,
+				12.3696,
+				0.7594
 			]
 		},
 		"attack": {
 			"clip": "attack",
-			"time": 0.95,
+			"time": 1.4,
 			"position": [
-				0.9446,
-				1.6431,
-				-6.3469
+				-0.1323,
+				0.181,
+				-6.8411
 			]
 		}
 	}

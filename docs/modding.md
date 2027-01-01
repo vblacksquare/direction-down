@@ -3945,12 +3945,13 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 	"control_resist": 80.0, "model": "models/queen.glb", "boss": {
 		"phases": [
 			{"below": 1.0, "items": {"frost_heart": 1}, "name_key": "PHASE_COLD"},
-			{"below": 0.4, "items": {"treant_vines": 1}, "name_key": "PHASE_VINES"},  # the Rotten Tree's vines
+			{"below": 0.4, "items": {"treant_deeproots": 1}, "name_key": "PHASE_ROOTS"},  # the Rotten Tree's roots
 		],
 		"health_per_player": 0.8,      # share of health added per further player
 		"health_per_difficulty": 1.5,  # and per point of difficulty above 1
 		"health_difficulty_power": 1.0, # those points are taken to this power first: above 1 it grows ever faster (since API 1.31)
 		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
+		# "beside": 17.0,              # it arrives this many metres beside its point, not in the beam there (since API 1.38)
 		"director_rate": 0.25,         # the director's pace during the fight
 		"drops": {"frost_crown": 1},   # what every living player is thrown when it falls (since API 1.12)
 		"roar": "boss_roar",           # the sound of its arrival and of a new phase
@@ -3976,8 +3977,8 @@ slow it.
 
 **Attacks** are telegraphed in the danger colour, warn with `warn_sound` and land `windup` seconds later; the
 server decides who is still inside. Each kind of attack of the base bosses has a warning of its own, so that a player
-learns it: `boss_call` (a boss arriving), `boss_warning` (a blow), `treant_warn_wave` (jump), `treant_warn_vines`,
-`treant_warn_spit`, `keeper_call`, `keeper_warn_blow`, `keeper_warn_spout`, `keeper_warn_wave`, `keeper_warn_lamp`,
+learns it: `boss_call` (a boss arriving), `boss_warning` (a blow), `treant_warn_fall` (to the side), `treant_warn_roots`,
+`treant_warn_sink`, `treant_warn_burst`, `keeper_call`, `keeper_warn_blow`, `keeper_warn_spout`, `keeper_warn_wave`, `keeper_warn_lamp`,
 `keeper_warn_flare`. A mod names any of them
 or brings its own; registering an id again (`api.sound`) replaces that warning. `shape`:
 
@@ -4059,8 +4060,8 @@ player dodges does not fling him. A hook sees and may change it as `tags.knock` 
 - A `wave` may draw its own ring (since API 1.19): `"wave_view": func(world, telegraph) -> GroundWave`, a `GroundWave` of your own with
   `run(seconds)`. Keep its front in the danger colour, so that the jump can be timed.
 
-**The Rotten Tree's looks** are `mods/core/treant_fx.gd`, all through these and the effects `treant_tremor`,
-`treant_cracks`, `treant_blow`, `treant_eruption`, `treant_roar`, `treant_flock`, `treant_fall` and `treant_shafts`: register one of
+**The Rotten Tree's looks** are `mods/core/treant_fx.gd` and `treant_roots_fx.gd`, all through these and the effects `treant_tremor`,
+`treant_cracks`, `treant_blow`, `treant_eruption`, `treant_roar`, `treant_flock`, `treant_fall`, `treant_shafts`, `treant_pinned` and `treant_root_breaks`: register one of
 those ids again (`api.vfx`) to redraw it, or an attack again to give it other looks.
 
 **Shapes of your own.** `outline` gives the area on the ground round each point of the attack, in metres: x to the right
@@ -4087,6 +4088,11 @@ it strikes on slopes too (looks of your own find that ground with `world.level.g
 work as for `circle`. `aim` may also leave `values` for its own `outline` (the Keeper's anchor aims its lanes this
 way), and `outline` and `aim` get the telegraph the clients get, so whatever is chosen there is what everybody sees.
 `mods/core/keeper.gd` has four such shapes.
+
+**A body that has fallen** (since API 1.38). On the server `world.enemies.lay(slot, from, to, thick)` has an enemy lie at full
+length between two points, `thick` metres in radius, until `world.enemies.stand_up(slot)`: shots, rays, blows and areas meet it
+there instead of in its upright column, and the clients are told. Its clip has to lie the same way; `mods/core/boss.gd` does both in
+its shape `treant_fall`. `world.enemies.body_at(slot, point)` gives the nearest point of its axis, standing or lying.
 
 **Animations.** `"anim": "slam"` on an attack plays the caster's own clips of that name: `slam` (windup and
 recovery, a socket marking the strike), for beams, waves, vines and volleys also `slam_loop` and `slam_end`. It works for any enemy
@@ -4299,7 +4305,7 @@ and the `boss.*` hooks, and whoever stands within 35 m sees a small bar at the t
 api.enemy({"id": "brute", "health": 900.0, "cost": 40.0, "weight": 0.2, "min_difficulty": 2.0, "radius": 1.0,
 	"height": 3.0, "boss": {"mini": true, "phases": [
 		{"below": 1.0, "items": {"treant_limbs": 1}},
-		{"below": 0.4, "items": {"treant_vines": 1}},
+		{"below": 0.4, "items": {"guardian_fetters": 1}},
 	]}})
 ```
 

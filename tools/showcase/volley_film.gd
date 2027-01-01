@@ -17,10 +17,10 @@ func _ready() -> void:
 	super()
 	if _role == "":
 		return
-	_boss = Net.arg("film-boss", "rotten_treant")
+	_boss = Net.arg("film-boss", "guardian")
 	_steps = [[0.0, "near", OFF], [0.5, "call", 0], [7.5, "up", OFF]]
 	var at := 8.5
-	for id: String in Net.arg("film-attacks", "treant_spit").split(","):
+	for id: String in Net.arg("film-attacks", "guardian_hurl").split(","):
 		for up: bool in [true, false]:
 			_steps.append([at, "up" if up else "near", OFF])
 			at += 0.8

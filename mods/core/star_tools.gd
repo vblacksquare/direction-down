@@ -97,7 +97,7 @@ static func on_line(t: ItemTriggers.Trigger, from: Vector3, to: Vector3, wide: f
 	if far < 0.01:
 		return out
 	for i in e.size:
-		if e.alive[i] == 1 and not e.spared(i) and EnemyBody.along(from, way, far, e.pos[i], e.height_of(i), e.radius_of(i), wide) > 0.0:
+		if e.alive[i] == 1 and not e.spared(i) and e.ray_at(i, from, way, far, wide) > 0.0:
 			out.append({"kind": "enemy", "id": i})
 	return out
 
@@ -117,8 +117,9 @@ static func in_jet(t: ItemTriggers.Trigger, from: Vector3, dir: Vector3, half: f
 		var at := t.world.ref_pos(body)
 		var thick := 0.0
 		if body.kind == "enemy":
-			at = e.core_at(body.id, from.y + dir.y / level * Vector2(at.x - from.x, at.z - from.z).length())
-			thick = e.radius_of(body.id) * EnemyBody.THICK
+			at = e.body_at(body.id, from + dir / level * Vector2(at.x - from.x, at.z - from.z).length()) if e.laid.has(body.id) else \
+				e.core_at(body.id, from.y + dir.y / level * Vector2(at.x - from.x, at.z - from.z).length())
+			thick = e.thick_of(body.id)
 		var way := at - from
 		var far := way.length()
 		if far < 2.0 or (far - thick <= reach and way.angle_to(dir) <= half + asin(minf(thick / far, 1.0))):

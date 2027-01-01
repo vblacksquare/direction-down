@@ -7,10 +7,11 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/boss_volleys.gd
 
+const Walker := preload("res://tools/tests/lib/walking_boss.gd")
 const DT := NetConst.PHYS_DT
 const MODS := ["res://mods_src/pawnbroker"]
-## Boss -> its volleys.
-const VOLLEYS := {"rotten_treant": ["treant_spit"], "drowned_keeper": ["keeper_flares"],
+## Boss -> its volleys. The first is one of the tests (lib/walking_boss.gd).
+const VOLLEYS := {"walker": ["walker_spit"], "drowned_keeper": ["keeper_flares"],
 	"guardian": ["guardian_hurl"], "pawnbroker": ["pawn_coins"],
 	"hollow_pillar": ["pillar_throw", "pillar_hurl"], "salt_colossus": ["salt_volley"],
 	"storm_windborne": ["storm_scraps"],
@@ -32,6 +33,7 @@ func _ready() -> void:
 	Mods.load_all("server")
 	for dir: String in MODS:
 		Mods._activate(ModInfo.from_file(dir.path_join("mod.json")))
+	Walker.install()
 	Hooks.on("enemy.spawned", func(ctx: Dictionary) -> void: ctx.world.enemies.settle(ctx.enemy))
 	Hooks.on("director.spawn", func(ctx: Dictionary) -> void: ctx.cancel = true)
 	_world = World.new()
@@ -75,7 +77,8 @@ func _check_every_phase() -> void:
 			var ids: Array = phase.get("attacks", held)
 			_check("%s below %.2f reaches those who fly" % [def.id, phase.below],
 				ids.any(func(id: String) -> bool: return (Content.enemy_attacks[id] as EnemyAttackDef).air), true)
-	_check("all the bosses looked at", bosses, VOLLEYS.size())
+	# The Rotten Tree has no volley: it falls on whoever flies (treant.gd).
+	_check("all the bosses looked at", bosses, VOLLEYS.size() + 1)
 
 
 func _check_reach(boss: String) -> void:
@@ -140,7 +143,7 @@ func _check_salvos() -> void:
 
 ## It aims ahead of who moves, so who turns as it leaves is missed.
 func _check_turn() -> void:
-	for pair: Array in [["rotten_treant", "treant_spit"], ["guardian", "guardian_hurl"]]:
+	for pair: Array in [["walker", "walker_spit"], ["guardian", "guardian_hurl"]]:
 		var slot := _boss(pair[0])
 		_fresh(slot)
 		_place(_a, Vector3(OFF + 6.0, UP, -14.0))
@@ -156,11 +159,11 @@ func _check_turn() -> void:
 
 
 func _check_knock() -> void:
-	var slot := _boss("rotten_treant")
+	var slot := _boss("walker")
 	_fresh(slot)
 	_place(_a, Vector3(OFF, 0.0, 0.0))
 	_place(_b, _far())
-	_cast("treant_spit", slot)
+	_cast("walker_spit", slot)
 	_until_struck()
 	var push := Vector3.ZERO
 	for k in int(3.0 / DT):
@@ -168,13 +171,13 @@ func _check_knock() -> void:
 		if _a.velocity != Vector3.ZERO:
 			push = _a.velocity
 			break
-	var def: EnemyAttackDef = Content.enemy_attacks.treant_spit
-	_check("a clod flings away from the Tree", [push.x > def.knock * 0.8, absf(push.y - def.knock_up) < 0.1], [true, true])
+	var def: EnemyAttackDef = Content.enemy_attacks.walker_spit
+	_check("a clod flings away from the boss", [push.x > def.knock * 0.8, absf(push.y - def.knock_up) < 0.1], [true, true])
 	# Dodged, it does not.
 	_fresh(slot)
 	_place(_a, Vector3(OFF, 0.0, 0.0))
 	_a.motor.invuln_time = 60.0
-	_cast("treant_spit", slot)
+	_cast("walker_spit", slot)
 	_until_struck()
 	_run(3.0)
 	_check("... and nobody who is invulnerable", [_hurt(_a), _a.velocity], [false, Vector3.ZERO])
@@ -183,18 +186,18 @@ func _check_knock() -> void:
 
 
 func _check_out_of_reach() -> void:
-	var slot := _boss("rotten_treant")
+	var slot := _boss("walker")
 	_fresh(slot)
 	_place(_a, Vector3(OFF, UP, 0.0))
 	_place(_b, _far())
-	_cast("treant_spit", slot)
+	_cast("walker_spit", slot)
 	_until_struck()
 	_tick()
 	_check("no shots at who is out of reach", _world.projectiles.count, 3)
 	_run(3.0)
 	_a.alive = false
 	_b.alive = false
-	_check("nobody left: it does not begin", _cast("treant_spit", slot), false)
+	_check("nobody left: it does not begin", _cast("walker_spit", slot), false)
 	_a.alive = true
 	_b.alive = true
 	_world.enemies.kill(slot)
@@ -202,7 +205,7 @@ func _check_out_of_reach() -> void:
 
 ## On its own it goes for a flying hero with what reaches them, and on the ground with everything it has.
 func _check_choice() -> void:
-	var slot := _boss("rotten_treant")
+	var slot := _boss("walker")
 	var used: Dictionary = {}
 	var note := func(ctx: Dictionary) -> void: used[ctx.attack] = int(used.get(ctx.attack, 0)) + 1
 	_world.invulnerable = true
@@ -223,7 +226,7 @@ func _check_choice() -> void:
 			_world.projectiles.clear()
 		Hooks.off("enemy.telegraph", note)
 		if flies:
-			_check("a flying hero is only shot at", used, {"treant_spit": 40})
+			_check("a flying hero is only shot at", used, {"walker_spit": 40})
 		else:
 			_check("one on the ground sees the rest too", used.size() >= 3, true)
 	_check("three metres up is still the ground", [_world.enemy_attacks.is_up(_at + Vector3(0.0, 2.9, 0.0)),
@@ -289,7 +292,7 @@ func _check_faulty() -> void:
 	Content.enemy_attacks[def.id] = def
 	_check("a volley of nothing is reported", ModCheck.run([]).any(func(s: String) -> bool:
 		return "test_nothing" in s and "no_such_shot" in s), true)
-	var slot := _boss("rotten_treant")
+	var slot := _boss("walker")
 	_check("... and does not begin", _cast(def.id, slot), false)
 	Content.enemy_attacks.erase(def.id)
 	_world.enemies.kill(slot)
@@ -322,6 +325,7 @@ func _boss(id: String) -> int:
 func _fresh(slot: int) -> void:
 	_world.enemy_attacks.end_casts()
 	_world.projectiles.clear()
+	_world.rng.seed = 4  # where a shot goes is partly chance: the same one whatever was checked before
 	_world.enemies.pos[slot] = _at
 	_world.enemy_attacks.carriers[slot].wait = 1.0e9
 	for p: Player in [_a, _b]:

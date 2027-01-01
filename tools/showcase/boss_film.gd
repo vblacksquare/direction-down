@@ -8,30 +8,68 @@ extends Node
 ## [seconds, what, argument]. "near": the player is put this many metres from the boss (from the boss point
 ## before there is one). "cast": the boss starts that attack. "health": set to this share. "look": the player
 ## looks away from the boss (1) or at it (0). "clear": every other enemy goes, so that its death is seen.
+## "run": the player's own legs, [right, ahead]. "camera": seen from beside the fight, from this far right of, above and
+## behind the middle between the boss and the player, looking at that height; 0: from the player's own camera. "grow":
+## the tree's two minutes go by that many times as fast. "young": it is as small as it arrived.
 const SCRIPT := [
-	[0.0, "near", 26.0],
+	[0.0, "near", 24.0],
 	[1.5, "activate", 0],
-	[9.5, "near", 11.0],
-	[9.6, "cast", "treant_swipe_right"],
-	[12.0, "cast", "treant_swipe_left"],
-	[14.5, "near", 14.0],
-	[15.0, "cast", "treant_slam"],
-	[19.5, "near", 22.0],
-	[20.0, "cast", "treant_vines"],
-	[27.0, "near", 17.0],
-	[27.5, "health", 0.6],
-	[31.0, "cast", "treant_slam"],
-	[35.0, "near", 10.0],
-	[35.2, "cast", "treant_swipe_right"],
-	[37.5, "health", 0.3],
-	[41.0, "cast", "treant_vines"],
-	[47.5, "near", 15.0],
-	[48.0, "cast", "treant_slam"],
-	[52.5, "near", 42.0],
-	[56.0, "near", 18.0],
-	[56.5, "clear", 0],
-	[57.0, "kill", 0],
-	[65.0, "end", 0],
+	[9.0, "near", 17.0],
+	# It falls, and the player steps aside.
+	[10.0, "cast", "treant_fall"],
+	[10.9, "run", [1.0, 0.0]],
+	[12.3, "run", [0.0, 0.0]],
+	# The same from beside it.
+	[18.0, "near", 15.0],
+	[18.0, "camera", [40.0, 13.0, 16.0, 7.0]],
+	[19.0, "cast", "treant_fall"],
+	[20.2, "run", [-1.0, 0.0]],
+	[21.6, "run", [0.0, 0.0]],
+	# Its roots after one who runs away from it, then to and fro.
+	[27.0, "camera", 0],
+	[27.0, "near", 9.0],
+	[28.0, "cast", "treant_roots"],
+	[29.4, "run", [0.0, -1.0]],
+	[31.4, "run", [1.0, 0.0]],
+	[32.1, "run", [-1.0, 0.0]],
+	[33.4, "run", [1.0, 0.0]],
+	[34.0, "run", [0.0, 0.0]],
+	# What they left stands between the two: the fall the tree is lured into.
+	[34.6, "camera", [30.0, 12.0, 6.0, 6.0]],
+	[35.2, "cast", "treant_fall"],
+	[36.2, "run", [1.0, 0.0]],
+	[38.0, "run", [0.0, 0.0]],
+	# Out of its reach.
+	[47.0, "camera", 0],
+	[47.0, "near", 55.0],
+	[48.0, "cast", "treant_sink"],
+	[52.2, "run", [0.0, -1.0]],
+	[54.2, "run", [0.0, 0.0]],
+	# Two minutes in six seconds.
+	[57.0, "young", 0],
+	[59.0, "near", 30.0],
+	[59.0, "camera", [44.0, 10.0, 10.0, 15.0]],
+	[60.0, "grow", 20.0],
+	[68.0, "camera", 0],
+	[68.0, "near", 30.0],
+	[69.0, "cast", "treant_fall"],
+	[69.6, "run", [1.0, 0.0]],
+	[71.6, "run", [0.0, 0.0]],
+	[77.0, "near", 30.0],
+	[77.0, "camera", [44.0, 12.0, 8.0, 12.0]],
+	[77.5, "clear", 0],
+	[78.0, "kill", 0],
+	[85.0, "end", 0],
+]
+## Only how it goes about under the ground.
+const SCRIPT_UNDER := [
+	[0.0, "near", 24.0],
+	[1.0, "activate", 0],
+	[8.0, "near", 55.0],
+	[9.0, "cast", "treant_sink"],
+	[13.2, "run", [0.0, -1.0]],
+	[15.2, "run", [0.0, 0.0]],
+	[18.0, "end", 0],
 ]
 ## Another, for a player far off who looks elsewhere while it arrives.
 const SCRIPT_AWAY := [
@@ -51,6 +89,13 @@ var _link: StreamPeerTCP
 var _steps: Array = []
 var _next := 0
 var _away := false
+## The camera beside the fight, and where it is from there; null while the player's own is used.
+var _beside: Camera3D
+var _from: Variant = null
+## How many times as fast the boss grows older (the step "grow").
+var _ages := 1.0
+## Where the boss was last.
+var _last := Vector3.INF
 var _waited := 0
 var _crowd := 0
 var _frame_us := 0
@@ -70,10 +115,12 @@ func _ready() -> void:
 		return
 	process_physics_priority = 1000
 	_role = "server" if Net.has_arg("server") else "client"
-	_steps = SCRIPT_AWAY if Net.arg("film-mode", "") == "away" else SCRIPT
+	_steps = {"away": SCRIPT_AWAY, "under": SCRIPT_UNDER}.get(Net.arg("film-mode", ""), SCRIPT)
 	_crowd = int(Net.arg("film-crowd", "0"))
 	seed(7)
 	if _role == "server":
+		# Nor does its head choose for it (mods/core/warband).
+		Hooks.on("boss.choose", func(ctx: Dictionary) -> void: ctx.scores.clear())
 		_listener = TCPServer.new()
 		_listener.listen(int(Net.arg("boss-film")), "127.0.0.1")
 
@@ -141,6 +188,12 @@ func _follow() -> void:
 				print("[film] %.1f %s (movie frame %d)" % [seconds(), _mark, Engine.get_process_frames()])
 			elif step[1] == "look":
 				_away = int(step[2]) == 1
+			elif step[1] == "run":
+				_run(Vector2(step[2][0], step[2][1]))
+			elif step[1] == "camera":
+				_from = step[2] if step[2] is Array else null
+				if _beside:
+					_beside.current = false
 			elif step[1] == "end":
 				_report()
 				get_tree().quit()
@@ -176,6 +229,9 @@ func _direct() -> void:
 	# Its own choice of blows is held back: the script casts them.
 	if fight.stage == "fight" and w.enemy_attacks.carriers.has(fight.slot):
 		w.enemy_attacks.carriers[fight.slot].wait = 1000.0
+	if fight.stage == "fight" and _ages > 1.0:
+		var memory: Dictionary = w.enemies.memories[fight.slot]
+		memory.treant_age = float(memory.get("treant_age", 0.0)) + (_ages - 1.0) * NetConst.PHYS_DT
 	while _next < _steps.size() and seconds() >= float(_steps[_next][0]):
 		var step: Array = _steps[_next]
 		_next += 1
@@ -192,6 +248,13 @@ func _direct() -> void:
 			"health":
 				if fight.stage == "fight":
 					w.enemies.hp[fight.slot] = w.enemies.max_hp[fight.slot] * float(step[2])
+			"grow":
+				if fight.stage == "fight":
+					_ages = float(step[2])
+			"young":
+				if fight.stage == "fight":
+					w.enemies.memories[fight.slot].merge({"treant_age": 0.0, "treant_grown": 1.0}, true)
+					w.enemies.set_body(fight.slot, 1.0, w.enemies.own_time[fight.slot])
 			"clear":
 				for i in w.enemies.size:
 					if _crowd == 0 and w.enemies.alive[i] == 1 and i != fight.slot:
@@ -223,6 +286,34 @@ func _fill(w: World) -> void:
 
 # --- The client ---------------------------------------------------------------------
 
+## The player's own legs: right and ahead, -1..1.
+func _run(way: Vector2) -> void:
+	for pair: Array in [["move_right", way.x], ["move_left", -way.x], ["move_forward", way.y], ["move_back", -way.y]]:
+		if float(pair[1]) > 0.0:
+			Input.action_press(pair[0], float(pair[1]))
+		else:
+			Input.action_release(pair[0])
+
+
+## The fight seen from beside it (the step "camera").
+func _look_from_beside(w: World, boss: Vector3) -> void:
+	if _from == null:
+		if _beside and not w.local_player.camera.current:
+			w.local_player.camera.make_current()
+		return
+	if _beside == null:
+		_beside = Camera3D.new()
+		_beside.fov = 62.0
+		_beside.far = 900.0
+		w.add_child(_beside)
+	var me := w.local_player.position
+	var way := Vector3(me.x - boss.x, 0.0, me.z - boss.z).normalized()
+	var middle := boss + way * minf(Vector2(me.x - boss.x, me.z - boss.z).length(), 14.0) * 0.55
+	if not _beside.current:
+		_beside.position = middle + way.cross(Vector3.UP) * float(_from[0]) + Vector3.UP * float(_from[1]) + way * float(_from[2])
+		_beside.make_current()
+	_beside.look_at(Vector3(middle.x, boss.y + float(_from[3]), middle.z))
+
 func _process(delta: float) -> void:
 	if _role != "client" or tick < 0:
 		return
@@ -244,7 +335,12 @@ func _process(delta: float) -> void:
 		return
 	var me := w.local_player
 	var at: Variant = w.boss_view.boss_position()
-	var to: Vector3 = (at if at != null else w.boss_view.point()) - me.position
+	if at != null:
+		_last = at
+	elif _last == Vector3.INF:
+		at = w.boss_view.point()
+	# (Dead, it still lies where it stood.)
+	var to: Vector3 = (at if at != null else _last) - me.position
 	var yaw := atan2(-to.x, -to.z) + (2.2 if _away else 0.0)
 	var flat := Vector2(to.x, to.z).length()
 	# At the middle of the figure, a little more up the nearer it is.
@@ -252,6 +348,7 @@ func _process(delta: float) -> void:
 	var weight := 1.0 - exp(-delta * 3.0) if tick > PREROLL else 1.0
 	me.yaw = lerp_angle(me.yaw, yaw, weight)
 	me.pitch = lerpf(me.pitch, pitch, weight)
+	_look_from_beside(w, me.position + to)
 
 
 ## The frames of the last step, for --film-measure: how long they took.

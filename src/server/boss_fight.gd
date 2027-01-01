@@ -82,11 +82,37 @@ func _init(p_world: World) -> void:
 		level_changed()
 
 
-## Where the boss point stands and where its boss arrives.
+## Where the boss point stands.
 func point() -> Vector3:
 	var c := world.level.target_center()
 	c.y = world.level.height_at(c.x, c.z)
 	return c
+
+
+## Where the boss `p_def_id` arrives: at the point, or, for one that has to keep off it (EnemyDef.boss "beside"), that
+## many metres away, on the side where the ground is the most even and nothing stands in its way.
+func arrival_point(p_def_id: String) -> Vector3:
+	var p := point()
+	var def: EnemyDef = Content.enemies.get(p_def_id)
+	var off := float(def.boss.get("beside", 0.0)) if def else 0.0
+	if off <= 0.0 or not has_point():
+		return p
+	var level := world.level
+	var best := p
+	var least := INF
+	for k in 16:
+		var at := level.clamp_inside(p + Vector3(off, 0.0, 0.0).rotated(Vector3.UP, TAU * k / 16.0), 8.0)
+		at.y = level.height_at(at.x, at.z)
+		var uneven := absf(at.y - p.y)
+		for n in 8:
+			var q := at + Vector3(5.0, 0.0, 0.0).rotated(Vector3.UP, TAU * n / 8.0)
+			uneven = maxf(uneven, absf(level.height_at(q.x, q.z) - at.y))
+		if level.is_void(at.x, at.z) or level.is_water(at.x, at.z, 4.0) or level.room(at.x, at.z) < level.room(p.x, p.z) * 0.8:
+			uneven += 1000.0
+		if uneven < least - 0.01:
+			least = uneven
+			best = at
+	return best
 
 
 ## Which way a boss that sleeps under its point (EnemyDef.boss "sleeps") lies: towards the middle of the map, where
@@ -282,7 +308,7 @@ func activate(by: Dictionary, who: String = "") -> bool:
 		return false
 	main.group = str(ctx.group)
 	main.health_mult = test_health
-	main.arrive(ctx.def_id, point())
+	main.arrive(ctx.def_id, arrival_point(ctx.def_id))
 	print("[server] boss point activated: %s" % def_id)
 	main.send(world.ready_peers.keys())
 	return true

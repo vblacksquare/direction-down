@@ -1,11 +1,12 @@
 extends RefCounted
 ## Client: what the Rotten Tree (boss.gd) looks like when it comes, strikes and is worn down: cold light from inside it,
-## torn earth, stones and splinters, soft dust. Its attacks call here (EnemyAttackDef.warn_view, strike_view and
-## wave_view); every effect is a VfxDef of its own, so a mod can redraw or recolour one (docs/modding.md). Looks only,
-## and nothing here is the danger colour but the thin line that runs before its wave.
+## torn earth, stones and splinters, soft dust. Its attacks call here (EnemyAttackDef.warn_view and strike_view;
+## treant_roots_fx.gd has the fall, the roots and the way under the ground); every effect is a VfxDef of its own, so a mod
+## can redraw or recolour one (docs/modding.md). Looks only, and nothing here is the danger colour.
 
 ## This script, so the inner classes reach its constants and static functions.
 const Me := preload("treant_fx.gd")
+const RootsFx := preload("treant_roots_fx.gd")
 
 ## The light inside it, what it breaks out of the ground and what falls off it.
 const LIGHT := Color(0.3, 1.0, 0.76)
@@ -132,10 +133,11 @@ static func register(api: ModApi) -> void:
 			["treant_eruption", _eruption], ["treant_roar", _roar], ["treant_flock", _flock], ["treant_fall", _fall],
 			["treant_shafts", _shafts]]:
 		api.vfx({"id": look[0], "color": LIGHT, "play": look[1]})
+	RootsFx.register(api)
 	api.on("boss.changed", _boss_changed)
 
 
-## While it fights, something of it is always falling, its steps shake the ground, and worn down it leaks its light.
+## While it fights, something of it is always falling, it grows out of its bark, and worn down it leaks its light.
 static func _boss_changed(ctx: Dictionary) -> void:
 	var world: World = ctx.world
 	if world == null or world.fx_root() == null:
@@ -161,6 +163,8 @@ static func dies(world: World, death: Dictionary) -> bool:
 	var at: Vector3 = death.position
 	var yaw: float = death.yaw
 	var size := float(death.get("scale", Dials.of("enemy_size")))
+	# Killed where it lay, it only heaves itself up once more ("death_down").
+	var lying := bool(death.get("lying", false))
 	var later := Later.new()
 	world.fx_root().add_child(later)
 	var at_side := func(side: float, ahead: float) -> Vector3:
@@ -168,27 +172,20 @@ static func dies(world: World, death: Dictionary) -> bool:
 	_play(world, "treant_roar", {"position": at, "radius": 26.0})
 	Sfx.play_at("treant_roar_wounded", at + Vector3(0.0, 6.0, 0.0), 2.0)
 	# [seconds, to the right, ahead, how high it breaks off, pieces]: the breaks of its death clip
-	for part: Array in [[1.15, -3.0, 0.5, 9.0, 30], [1.9, 3.0, 0.5, 9.0, 34], [2.45, -3.4, 2.0, 4.0, 22], [3.05, 0.0, -1.5, 8.0, 24],
+	for part: Array in [[0.9, 0.0, 9.0, 4.0, 26]] if lying else [[1.15, -3.0, 0.5, 9.0, 30], [1.9, 3.0, 0.5, 9.0, 34], [2.45, -3.4, 2.0, 4.0, 22], [3.05, 0.0, -1.5, 8.0, 24],
 			[3.5, 0.0, 2.0, 7.0, 20]]:
 		later.after(part[0], func() -> void:
 			var p: Vector3 = at_side.call(part[1], part[2])
 			_play(world, "treant_fall", {"position": p, "height": part[3] * size, "radius": 1.0, "count": part[4]})
 			Sfx.play_at("treant_creak", p + Vector3(0.0, 4.0, 0.0), 3.0)
 			_shake(world, p, 0.5, 40.0))
-	later.after(4.15, func() -> void:
-		var p: Vector3 = at_side.call(0.0, 2.0)
-		_play(world, "treant_eruption", {"position": p, "radius": 5.5 * size, "force": 1.1})
-		Sfx.play_at("treant_erupt", p, 1.0)
-		GroundMarks.press(p, 7.0 * size)
-		_play(world, "treant_shafts", {"position": p, "radius": 4.0 * size, "count": 9, "height": 8.0 * size, "seconds": 2.4})
-		world.leave_mark("crater", _floor(world, p), Vector2.ONE * 10.0 * size, yaw)
-		_shake(world, p, 1.0, 70.0))
+	later.after(1.7 if lying else 4.15, func() -> void: RootsFx._lands(world, at, yaw, size))
 	# the light leaves it
-	later.after(4.4, func() -> void:
+	later.after(2.2 if lying else 4.4, func() -> void:
 		var motes := FxMotes.of(world.fx_root())
-		var p: Vector3 = at_side.call(0.0, 1.5)
+		var p: Vector3 = at_side.call(0.0, 7.0)
 		for i in FxMotes.some(60.0, p):
-			var from := p + Vector3(randf_range(-2.5, 2.5), randf_range(0.5, 3.0), randf_range(-2.5, 2.5)) * size
+			var from := p + (_way(yaw) * randf_range(-6.0, 5.0) + Vector3(randf_range(-1.5, 1.5), randf_range(0.5, 3.0), randf_range(-1.5, 1.5))) * size
 			motes.spark(from, Vector3(randf_range(-0.4, 0.4), randf_range(2.0, 6.0), randf_range(-0.4, 0.4)), LIGHT,
 				randf_range(1.0, 2.4), 0.09, 0.06, -0.5, 0.6, randf() * 0.7))
 	return false
@@ -211,38 +208,7 @@ static func emerge(world: World, data: Dictionary, node: Node3D) -> void:
 	node.add_child(coming)
 
 
-## A wide blow of an arm: earth and splinters thrown along the arc it raked, and the gouges of its claws.
-static func swipe(world: World, data: Dictionary) -> void:
-	var at: Vector3 = data.points[0]
-	var yaw: float = data.yaw
-	var half := deg_to_rad(float(data.angle))
-	var reach: float = data.reach
-	_play(world, "treant_blow", {"position": at, "yaw": yaw, "half": half, "radius": reach, "inner": reach * 0.35})
-	for i in 7:
-		var a := yaw + lerpf(-half, half, i / 6.0) * 0.85
-		var p := at + _way(a) * reach * randf_range(0.62, 0.82)
-		world.leave_mark("crater", _floor(world, p), Vector2(1.4, 3.4), a + 0.9)
-		GroundMarks.press(p, 1.6)
-	_shake(world, at + _way(yaw) * reach * 0.6, 0.9, 22.0)
-
-
-## Both arms into the ground: the earth breaks where they land.
-static func slam(world: World, data: Dictionary) -> void:
-	var at: Vector3 = data.points[0]
-	var radius: float = data.radius
-	_play(world, "treant_eruption", {"position": at, "radius": radius, "force": 1.0})
-	_play(world, "treant_cracks", {"position": at, "radius": radius + 2.5, "grow": 0.18, "hold": 1.6})
-	_play(world, "treant_shafts", {"position": at, "radius": radius, "count": 12, "height": 5.0 * float(data.get("size", 1.0)),
-		"seconds": 1.1})
-	for i in 6:
-		var a := TAU * i / 6.0 + randf() * 0.6
-		world.leave_mark("crater", _floor(world, at + _way(a) * radius * 0.6), Vector2.ONE * radius * 0.9, a)
-	GroundMarks.press(at, radius + 2.0)
-	Sfx.play_at("treant_erupt", at)
-	_shake(world, at, 1.0, 40.0)
-
-
-## Its arms go into the ground for the vines: the earth breaks on both sides.
+## Its arms go into the ground, and the roots with them: the earth breaks on both sides.
 static func rooting(world: World, data: Dictionary) -> void:
 	var caster := _caster(world, data)
 	var at: Vector3 = caster[0]
@@ -275,13 +241,6 @@ static func arrival(world: World, data: Dictionary) -> void:
 		Sfx.play("treant_roar", -9.0)  # heard wherever one stands
 		Rumble.play("roar")
 		_shake(world, caster[0], 1.0, FELT))
-
-
-## The wave of its slam: a ridge of earth and roots that breaks out of the ground and runs.
-static func ridge(world: World, data: Dictionary) -> GroundWave:
-	var out := Ridge.new()
-	out.world = world
-	return out
 
 
 # ---------------------------------------------------------------- helpers
@@ -554,20 +513,17 @@ static func _fall(parent: Node3D, args: Dictionary) -> Node:
 # ---------------------------------------------------------------- the things that go on for a while
 
 
-## Goes with the boss: footfalls that shake the ground, dead wood falling off it, its light leaking more and more, and a
-## worse bellow each time it is worn down a step (EnemyDef.bearings).
+## Goes with the boss: the ground that gives way round it as it grows, dead wood falling off it, its light leaking more and
+## more, and a worse bellow each time it is worn down a step (EnemyDef.bearings).
 class Aura extends Node3D:
-	## Metres it goes from one footfall to the next, and how far to the side the foot comes down.
-	const STRIDE := 2.7
-	const WIDE := 1.9
+	## By how much it grows from one time the ground is heard to give way to the next.
+	const GROWTH := 0.05
 
 	var world: World
 	## Which boss fight it goes with.
 	var fight := 0
 	var _light := OmniLight3D.new()
-	var _last := Vector3.INF
-	var _gone := 0.0
-	var _side := 1.0
+	var _was := 0.0
 	var _bearing := 1
 	var _fall := 0.0
 	var _leak := 0.0
@@ -593,13 +549,15 @@ class Aura extends Node3D:
 		var at: Vector3 = c.position
 		var yaw: float = c.yaw
 		_light.omni_range = 13.0 * size
-		if _last != Vector3.INF:
-			_gone += Vector2(at.x - _last.x, at.z - _last.z).length()
-		_last = at
-		if _gone >= STRIDE * size:
-			_gone = 0.0
-			_side = -_side
-			_footfall(at + (Me._way(yaw) * 1.2 + Me._way(yaw - PI / 2.0) * WIDE * _side) * size)
+		# Under the ground there is nothing of it to be seen.
+		if at.y < Me._floor(world, at).y - 5.0:
+			_light.light_energy = 0.0
+			return
+		if _was == 0.0:
+			_was = size
+		elif size > _was * (1.0 + GROWTH):
+			_was = size
+			_grown(at, size)
 		var bearing := 1
 		for below: float in def.bearings:
 			if float(c.health) < below:
@@ -608,6 +566,9 @@ class Aura extends Node3D:
 			_worse(at, size)
 		_bearing = bearing
 		var chest := at + (Me._way(yaw) * 1.8 + Vector3(0.0, 5.0, 0.0)) * size
+		var body: EnemyBody.Laid = world.enemy_view.lying(int(world.boss_state(fight).get("slot", -1))) if world.enemy_view else null
+		if body:
+			chest = body.middle()
 		_light.global_position = chest
 		_light.light_energy = (bearing - 1) * 1.8 * (1.0 + 0.35 * sin(_time * (3.0 + bearing))) * Access.flash()
 		_fall -= delta
@@ -630,21 +591,21 @@ class Aura extends Node3D:
 			_creak = randf_range(5.0, 9.0) / bearing
 			Sfx.play_at("treant_creak", chest, -4.0)
 
-	func _footfall(at: Vector3) -> void:
-		var p: Vector3 = Me._floor(world, at)
-		var motes := FxMotes.of(world.fx_root())
-		for i in FxMotes.some(9.0, p):
-			var a := TAU * i / 9.0 + randf()
+	## It has grown: its foot breaks the ground further out, and bark it has become too large for comes off.
+	func _grown(at: Vector3, size: float) -> void:
+		var spikes := Me.Spikes.new()
+		world.fx_root().add_child(spikes)
+		for i in 7:
+			var a := TAU * i / 7.0 + randf() * 0.6
 			var out := Vector3(sin(a), 0.0, cos(a))
-			motes.puff(p + out * 0.6 + Vector3(0.0, 0.2, 0.0), out * randf_range(1.5, 3.5) + Vector3(0.0, 0.3, 0.0), Me.DUST,
-				randf_range(0.6, 1.1), 0.5, randf_range(1.4, 2.2), 3.0, 0.15)
-		var clods: Variant = Me.Clods.of(world.fx_root())
-		for i in FxMotes.some(7.0, p):
-			clods.fling(p + Vector3(0.0, 0.15, 0.0), Vector3(randf_range(-3.0, 3.0), randf_range(2.0, 5.0), randf_range(-3.0, 3.0)),
-				Me.EARTH, Me._chunk(randf_range(0.08, 0.2)), 1.4, p.y)
-		GroundMarks.press(p, 1.8)
-		Sfx.play_at("treant_step", p)
-		Me._shake(world, p, 0.55, 30.0)
+			var p: Vector3 = Me._floor(world, at + out * randf_range(2.6, 3.8) * size)
+			spikes.add(p, out, randf_range(0.6, 1.1), randf_range(0.9, 1.8) * size, randf_range(0.9, 1.5) * size, randf() * 0.5, 0.3,
+				5.0, 1.5)
+			FxMotes.of(world.fx_root()).puff(p + Vector3(0.0, 0.3, 0.0), out * 2.0 + Vector3(0.0, 0.5, 0.0), Me.DUST,
+				randf_range(1.0, 1.8), 0.7, randf_range(2.0, 3.4), 2.4, 0.2)
+		Me._play(world, "treant_fall", {"position": at, "height": 9.0 * size, "radius": 2.6 * size, "count": 16.0})
+		Sfx.play_at("treant_creak", at + Vector3(0.0, 6.0, 0.0) * size, 3.0)
+		Me._shake(world, at, 0.3, 45.0)
 
 	## Worn down a step: it bellows, pieces come off it, the air goes out from it.
 	func _worse(at: Vector3, size: float) -> void:
@@ -718,6 +679,8 @@ class Spikes extends MultiMeshInstance3D:
 	func _process(delta: float) -> void:
 		_time += delta
 		var live := false
+		var camera := get_viewport().get_camera_3d()
+		var eye := camera.global_position if camera else Vector3.INF
 		for s: Array in _spikes:
 			var age: float = _time - s[3]
 			var up := 0.0
@@ -733,6 +696,11 @@ class Spikes extends MultiMeshInstance3D:
 				live = true
 			var basis: Basis = s[2]
 			var along := basis.y  # as tall as it is, and leaning
+			# One that stands right before the camera stays down: it would hide everything.
+			if up > 0.0 and camera:
+				var foot: Vector3 = s[1]
+				var off := Vector2(foot.x - eye.x, foot.z - eye.z).length() - basis.x.length() * 0.3
+				up *= clampf((off - 1.5) / 3.0, 0.0, 1.0)
 			if up <= 0.0:
 				multimesh.set_instance_transform(s[0], Transform3D(Basis.from_scale(Vector3.ZERO), s[1]))
 			else:
@@ -1166,55 +1134,3 @@ class Emergence extends Node3D:
 				Me._play(world, "treant_fall", {"position": at, "height": 8.0 * k * _size, "radius": 4.0 * _size,
 					"count": 3.0})
 		Me._shake(world, at, 0.35 + 0.35 * k, Me.FELT)
-
-
-## The wave of its slam as a running ridge: roots break out of the ground where the ring is and sink behind it, stones
-## and dust go up with them. A thin line in the danger colour runs at its front, so that the jump can be timed.
-class Ridge extends GroundWave:
-	## Metres between two rows of roots, and between two roots of a row.
-	const ROW := 0.85
-	const APART := 1.15
-
-	var world: World
-	var _spikes: Node3D
-	var _next := -1.0
-	var _sounded := false
-
-	func run(seconds: float) -> void:
-		var r := EnemyAttacks.wave_radius(_data, seconds)
-		var half := float(_data.width) * 0.5
-		var tall: float = _data.height if float(_data.height) > 0.0 else 1.0
-		_mesh.clear_surfaces()
-		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _look)
-		_band(r - half, r + half * 0.7, 0.06, 0.06, 0.0, 0.1)
-		_band(r + half * 0.7, r + half, 0.09, 0.09, 0.85, 0.6)
-		_end()
-		if _spikes == null:
-			_spikes = Me.Spikes.new()
-			world.fx_root().add_child(_spikes)
-			_next = maxf(float(_data.from) - half, 1.0)
-		if not _sounded:
-			_sounded = true
-			Sfx.play_at("treant_ridge", _data.points[0])
-		var reach: float = maxf(_data.length, _data.from)
-		var motes := FxMotes.of(world.fx_root())
-		var clods: Variant = Me.Clods.of(world.fx_root())
-		while _next <= minf(r + half * 0.5, reach):
-			var ring := int(TAU * _next / APART)
-			var shift := randf() * TAU
-			for i in ring:
-				var a := shift + TAU * i / ring + randf_range(-0.3, 0.3) / _next
-				var out := Vector3(sin(a), 0.0, cos(a))
-				var p := _at(out * (_next + randf_range(-0.35, 0.35)), -LIFT)
-				if p == Vector3.INF:
-					continue
-				_spikes.call("add", p, out, randf_range(0.2, 0.75), tall * randf_range(0.9, 1.75), randf_range(1.1, 2.0),
-					0.0, 0.07, randf_range(0.14, 0.3), 0.28)
-				if i % 3 == 0 and randf() < FxMotes.share(p):
-					motes.puff(p + Vector3(0.0, 0.5, 0.0), out * 2.0 + Vector3(0.0, randf_range(0.6, 2.4), 0.0), Me.DUST,
-						randf_range(0.7, 1.3), 0.5, 2.0, 2.5, 0.2)
-				if i % 2 == 0 and randf() < FxMotes.share(p):
-					clods.fling(p + Vector3(0.0, 0.3, 0.0), out * randf_range(1.0, 4.0) + Vector3(0.0, randf_range(3.0, 7.0), 0.0),
-						Me.EARTH if i % 4 else Me.STONE, Me._chunk(randf_range(0.08, 0.24)), randf_range(1.0, 1.8), p.y)
-			_next += ROW
-		Me._shake(world, (_data.points[0] as Vector3), 0.3, r + 12.0)

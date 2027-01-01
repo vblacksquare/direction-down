@@ -134,15 +134,11 @@ func telegraphed(ctx: Dictionary) -> void:
 	var windup := float(t.windup)
 	var goal := shots.spot(world, foe, windup)
 	match str(ctx.attack):
-		"warband_roots":
-			# They come up under the hero, who has to get out between them: no wider for the size of the boss.
-			t.radius = (Content.enemy_attacks.warband_roots as EnemyAttackDef).radius
-			t.points = _roots(world, foe, goal)
 		"warband_cage":
 			t.points = _cage(world, goal, from)
 		"warband_trail":
 			t.points = _trail(world, foe)
-		HURL, "warband_boulders", "warband_brine", "warband_fire":
+		HURL, "warband_brine", "warband_fire":
 			t.yaw = _yaw(from, foe.at)
 			t.values.peer = foe.peer
 		_:
@@ -375,19 +371,6 @@ func _close_in(world: World, t: Dictionary, foe: Foe, goal: Vector3) -> void:
 		var angle: float = first + [0.0, 1.3, -1.3, 2.4][k]
 		out.append(Shots.ground(world, goal + Vector3(sin(angle), 0.0, cos(angle)) * gap))
 	t.points = out
-
-
-## A row of roots across the hero's way, or a cross of them round one who stands.
-func _roots(world: World, foe: Foe, goal: Vector3) -> Array:
-	var course := foe.course()
-	if course == Vector3.ZERO:
-		course = foe.gaze()
-	var side := Vector3(-course.z, 0.0, course.x)
-	var gap := 7.8
-	var out: Array = [goal]
-	for way: Vector3 in [course, side, -side, course * 0.7 + side * 0.7]:
-		out.append(Shots.ground(world, goal + way * gap))
-	return out
 
 
 ## Spouts all round the hero but for one gap, on the side of the boss.

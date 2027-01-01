@@ -318,9 +318,9 @@ func _bodies(p: Player, f: Flight, from: Vector3, to: Vector3) -> Array:
 		if enemies.alive[e] == 0 or enemies.sides.spared(e, p.peer_id):
 			continue
 		var middle := enemies.center_of(e)
-		var core := enemies.core_at(e, Geometry3D.get_closest_point_to_segment(middle, from, to).y)
+		var core := enemies.body_at(e, Geometry3D.get_closest_point_to_segment(middle, from, to))
 		var near := Geometry3D.get_closest_point_to_segment(core, from, to)
-		if near.distance_to(core) <= f.def.radius * f.size + enemies.radius_of(e) * EnemyBody.THICK:
+		if near.distance_to(core) <= f.def.radius * f.size + enemies.thick_of(e):
 			var body := {"kind": "enemy", "id": e}
 			if not f.met.has(world.encode_ref(body)):
 				out.append([from.distance_to(near), body])

@@ -1,22 +1,19 @@
 extends Node
-## The first boss, the Rotten Tree, on a real server-side World: one phase with all it has, blows that fling players and
-## other enemies (these unhurt), the wave that is jumped over, the vines that throw enemies at the players, the ring of
-## roots with its gap, the signature with its marked roots and lanes, the spit it walks through, and a boss that only
-## acts by attacks shown beforehand. Exits with code 1 if a check fails.
+## The first boss, the Rotten Tree, on a real server-side World: it stands and grows; it falls at full length, lies there
+## to be beaten from end to end, and runs itself through on its own roots; its roots come up where the hero has just been
+## and stand in the way; and it comes under the ground for whoever is out of its reach. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/treant.gd
 
 const Heads := preload("res://tools/tests/lib/heads.gd")
-const DT := NetConst.PHYS_DT
-const NOBODY := {"kind": "none"}
+const Boss := preload("res://mods/core/boss.gd")
 const TreantFx := preload("res://mods/core/treant_fx.gd")
+const DT := NetConst.PHYS_DT
 
 var _world: World
 var _a: Player
 var _b: Player
 var _boss := -1
-## How many times its ordinary size it is: the metres of its blows below are those of the ordinary one.
-var _big := 1.0
 var _at := Vector3.ZERO
 var _frames := 0
 var _failed := 0
@@ -42,22 +39,18 @@ func _physics_process(_delta: float) -> void:
 		return
 	_a = _player(1)
 	_b = _player(2)
-	_big = (Content.enemies.rotten_treant as EnemyDef).size_scale()
 	_check_data()
 	_check_fight()
-	_check_swipe()
-	_check_slam()
-	_check_wave_limits()
-	_check_vines()
-	_check_caught()
-	_check_nobody_near()
-	_check_toss()
-	_check_spit()
-	_check_thicket()
-	_check_grove()
-	_check_root()
+	_check_fall()
+	_check_sweep()
+	_check_lying()
+	_check_roots()
+	_check_pinned()
+	_check_under()
+	_check_growth()
+	_check_growth_seen()
 	_check_choice()
-	_check_walk()
+	_check_alone()
 	_check_late_roar()
 	_check_death()
 	print("[test] treant: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
@@ -68,520 +61,273 @@ func _check_data() -> void:
 	_check("the only boss", BossFight.bosses(), ["rotten_treant"] as Array[String])
 	var def: EnemyDef = Content.enemies.rotten_treant
 	_check("its name", tr(def.name_key), "Гнилое древо")
-	_check("over four golems tall", def.height > 4.0 * (Content.enemies.golem as EnemyDef).height, true)
 	_check("one phase", (def.boss.phases as Array).size(), 1)
-	for item: String in ["treant_limbs", "treant_vines"]:  # the blows of its body, which fling afar
-		for id: String in (Content.items[item] as ItemDef).enemy_attacks:
-			var attack: EnemyAttackDef = Content.enemy_attacks[id]
-			var flings: EnemyAttackDef = Content.enemy_attacks[attack.throws] if attack.shape == "vines" else attack
-			_check("%s flings players" % id, flings.knock >= 10.0 and flings.knock_up > 0.0, true)
-			if attack.shape != "volley":  # its shots fly past everybody but players
-				_check("... and enemies", flings.shove, true)
-	_check("all it has is in the one phase", _abilities(), ["treant_slam", "treant_spit", "treant_swipe_left", "treant_swipe_right",
-		"treant_vines", "treant_thicket", "treant_grove"])
-	for id: String in ["treant_thicket_ring", "treant_lane", "treant_root_burst"]:
-		var roots: EnemyAttackDef = Content.enemy_attacks[id]
-		_check("%s flings up" % id, roots.knock_up > 0.0, true)
-	for id: String in _abilities() + ["treant_lane", "treant_root_burst"]:
+	_check("two attacks, and a way to come", _abilities(), ["treant_fall", "treant_roots", "treant_sink"])
+	for id: String in ["treant_fall", "treant_root", "treant_root_high", "treant_burst", "treant_arrival"]:
 		var attack: EnemyAttackDef = Content.enemy_attacks[id]
-		if attack.damage > 0.0 and attack.windup <= 1.1:
-			# (what is not cast by the boss itself has its 30% written in)
-			_check("%s: a quick blow is a light one" % id, attack.damage <= (32.5 if id == "treant_root_burst" else 25.0), true)
-		if attack.damage > 0.0:
-			_check("%s is shown a while" % id, attack.windup >= 0.9, true)
-	_check("a marked root can be outrun", (Content.enemies.treant_root as EnemyDef).speed < 5.0, true)
+		_check("%s flings up" % id, attack.knock_up > 0.0, true)
+		_check("... and is shown a while", attack.windup >= 0.7, true)
+	_check("the fall is over half of a hero", (Content.enemy_attacks.treant_fall as EnemyAttackDef).damage * 1.3, 60.0, 1.0)
 	_check("the mods are in order", ModCheck.run([]).filter(func(s: String) -> bool: return "treant" in s), [])
 
 
 func _check_fight() -> void:
 	var fight := _world.boss_fight
 	_place(_a, fight.point() + Vector3(2.0, 0.0, 0.0))
-	_place(_b, fight.point() + Vector3(30.0, 0.0, 0.0))
 	_check("activated", fight.try_activate(_a), true)
+	var there := fight.arrival_point("rotten_treant")
+	_check("it comes up beside the beam of its point, not in it", _flat(there - fight.point()), Boss.BESIDE, 0.1)
+	_check("... the same place whenever it is asked", fight.arrival_point("rotten_treant"), there)
+	_check("... and a boss that walks at the point itself", fight.arrival_point("guardian"), fight.point())
+	_place(_a, there + Vector3(2.0, 0.0, 0.0))
+	_place(_b, there + Vector3(30.0, 0.0, 0.0))
 	for k in int((float((Content.enemy_attacks.treant_arrival as EnemyAttackDef).windup) + 0.2) / DT):
 		_world._server_tick(DT)
 	_check("it is there", [fight.stage, fight.phase], ["fight", 1])
-	_check("its arrival threw the player back", _flat(_a.position - fight.point()) > 4.0 or _a.velocity.length() > 5.0, true)
+	_check("its arrival threw the player back", _flat(_a.position - there) > 4.0 or _a.velocity.length() > 5.0, true)
 	_boss = fight.slot
 	_at = _world.enemies.pos[_boss]
-	_world.enemies.hp[_boss] = _world.enemies.max_hp[_boss] * 0.05
-	fight.step(DT)
-	_check("nearly dead, still the one phase", fight.phase, 1)
-	_world.enemies.hp[_boss] = _world.enemies.max_hp[_boss]
 	_quiet()
 
 
-func _check_swipe() -> void:
-	for id: String in ["treant_swipe_right", "treant_swipe_left"]:
-		_fresh(Vector3(5.0, 0.0, 0.0), Vector3(-6.0, 0.0, 0.0))
-		var hit := _enemy("spider", Vector3(4.0, 0.0, 3.0))
-		var behind := _enemy("spider", Vector3(-4.0, 0.0, 0.0))
-		var wisp := _enemy("wisp", Vector3(5.0, 0.0, -2.0))
-		_cast(id)
-		_check("%s: shown first" % id, [_hurt(_a), _a.velocity], [false, Vector3.ZERO])
-		_strike()
-		_check("... it hurts who is in front", [_hurt(_a), _hurt(_b)], [true, false])
-		_check("... and flings him away and up", _a.velocity.x > 10.0 and _a.velocity.y > 5.0, true)
-		_check("... off his feet", [_a.motor.grounded, _a.motor.carry], [false, true])
-		_check("... who is behind stays", _b.velocity, Vector3.ZERO)
-		_check("enemies in it are flung", [_world.enemies.tossed[hit], _world.enemies.tossed[wisp]],
-			[EnemyWorld.TOSSED, EnemyWorld.TOSSED])
-		_check("... but not hurt", [_full(hit), _full(wisp)], [true, true])
-		_check("... those behind it stay", _world.enemies.tossed[behind], 0)
-		_check("... nor is it itself", _world.enemies.tossed[_boss], 0)
-		var from := _world.enemies.pos[hit]
-		_world.enemies_frozen = true
-		_fly(2.0)
-		_world.enemies_frozen = false
-		_check("a flung spider lands metres away", _flat(_world.enemies.pos[hit] - from) > 4.0, true)
-		_check("... on the ground", _above_ground(hit), 0.0, EnemyWorld.STEP_UP)
-		_check("... a wisp at its own height", _above_ground(wisp), (Content.enemies.wisp as EnemyDef).fly_height, 0.7)
-		var start := _a.position
-		for k in int(1.0 / DT):
-			_a._simulate(_frame(), DT)
-		_check("a flung player lands metres away", _flat(_a.position - start) > 6.0, true)
-	# Dodged, it flings nobody.
-	_fresh(Vector3(5.0, 0.0, 0.0), Vector3(-6.0, 0.0, 0.0))
-	_cast("treant_swipe_left")
-	_a.motor.invuln_time = 5.0
-	_strike()
-	_check("an invulnerable player is not flung", [_hurt(_a), _a.velocity], [false, Vector3.ZERO])
-	_a.motor.invuln_time = 0.0
+func _check_fall() -> void:
+	# In its way, and beside it.
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(14.0, 0.0, 12.0))
+	_cast("treant_fall")
+	_check("it is shown first", [_hurt(_a), _world.enemies.laid.is_empty()], [false, true])
+	_until_struck()
+	_check("it falls on who is in its way", [_hurt(_a), _hurt(_b)], [true, false])
+	_check("... and lies there", _world.enemies.laid.has(_boss), true)
+	_go(2.8)
+	_check("... for three seconds", _world.enemies.laid.has(_boss), true)
+	_go(0.4)
+	_check("... and no longer", _world.enemies.laid.has(_boss), false)
+	# A step aside is enough; running straight away from it is not.
+	_fresh(Vector3(10.0, 0.0, 0.0), Vector3(12.0, 0.0, 0.0))
+	_cast("treant_fall")
+	_place(_a, _at + Vector3(10.0, 0.0, 8.0))
+	_place(_b, _at + Vector3(19.0, 0.0, 0.0))
+	_until_struck()
+	_check("sideways one gets away, straight back not", [_hurt(_a), _hurt(_b)], [false, true])
 
 
-func _check_slam() -> void:
-	_fresh(Vector3(5.0, 0.0, 0.0) * _big, Vector3(-12.0, 0.0, 0.0) * _big)
-	var spider := _enemy("spider", Vector3(12.0, 0.0, 1.0) * _big)
-	_cast("treant_slam")
-	var cast: Dictionary = _world.enemy_attacks.casts[0]
-	var middle: Vector3 = cast.telegraph.points[0]
-	_check("the fists come down in front of it", _flat(middle - _at), 4.2 * _big, 0.1 * _big)
-	_strike()
-	var hp := _a.hp
-	_check("the blow hurts who is under it", [_hurt(_a), _hurt(_b)], [true, false])
-	_check("... the wave has not got to the rest", _world.enemies.tossed[spider], 0)
-	_steps(0.5)
-	_check("the wave gets to an enemy", [_world.enemies.tossed[spider], _full(spider)], [EnemyWorld.TOSSED, true])
-	var joiner: Dictionary = _world.enemy_attacks.telegraphs()[0]
-	_check("a joiner sees it where it is", [joiner.windup, joiner.from > 4.5 * _big, joiner.active < 1.5], [0.0, true, true])
-	_steps(1.5)
-	_check("... and to a player further off", _hurt(_b), true)
-	_check("... with less than the blow", _b.stats.max_health - _b.hp < _a.stats.max_health - _a.hp, true)
-	_check("... away from the blow", _b.velocity.x < -10.0, true)
-	_check("nobody is hit twice", _a.hp, hp)
-	_check("it is over", _world.enemy_attacks.casts.size(), 0)
-	# Jumped over.
-	_fresh(Vector3(9.5, 0.0, 0.0) * _big, Vector3(-9.0, 0.0, 0.0) * _big)
-	_cast("treant_slam")
-	_a.position.y += 1.2
-	_strike()
-	_steps(2.0)
-	_check("a jump clears the wave", [_hurt(_a), _hurt(_b)], [false, true])
-	_fresh(Vector3(5.0, 0.0, 0.0) * _big, Vector3(-29.0, 0.0, 0.0) * _big)
-	_cast("treant_slam")
-	_a.position.y += 1.2
-	_strike()
-	_steps(2.0)
-	_check("... not the fists; and it ends somewhere", [_hurt(_a), _hurt(_b)], [true, false])
-
-
-func _check_wave_limits() -> void:
-	var t := {"points": [Vector3(0.0, 2.0, 0.0)], "from": 4.0, "length": 20.0, "active": 2.0}
-	_check("the wave starts at the rim of the blow", EnemyAttacks.wave_radius(t, 0.0), 4.0, 0.001)
-	_check("... and runs its length", EnemyAttacks.wave_radius(t, 5.0), 20.0, 0.001)
-	_check("no wave up a cliff", [EnemyAttacks.wave_reaches(t, 3.0), EnemyAttacks.wave_reaches(t, 9.0)], [true, false])
-
-
-func _check_vines() -> void:
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 14.0))
-	var e := _world.enemies
-	var near: Array[int] = [_enemy("golem", Vector3(-6.0, 0.0, 0.0)), _enemy("spider", Vector3(-7.0, 0.0, 3.0)),
-		_enemy("wisp", Vector3(-7.0, 0.0, -3.0)), _enemy("spider", Vector3(-9.0, 0.0, 0.0)),
-		_enemy("spider", Vector3(-9.0, 0.0, 4.0)), _enemy("spider", Vector3(-9.0, 0.0, -4.0))]
-	var many := roundi(3 * 1.5)
-	_cast("treant_vines")
-	var held: Array = _world.enemy_attacks.casts[0].telegraph.held
-	_check("it seizes the nearest, more for two players", held.map(func(h: Array) -> int: return h[0]).slice(0, 3), near.slice(0, 3))
-	_check("... so many", held.size(), many)
-	_check("... and no new ones", e.alive_count, near.size() + 1)
-	_fly(1.4)
-	_check("they hang above the ground", held.all(func(h: Array) -> bool: return _above_ground(h[0]) > 3.0), true)
-	_check("... unhurt", held.all(func(h: Array) -> bool: return _full(h[0])), true)
-	_check("nobody is hit yet", [_hurt(_a), _hurt(_b)], [false, false])
-	# The first throw.
-	while _world.enemy_attacks.casts.size() == 1:
+## Who is up in the air is met by the trunk as it comes down, and only once; above the crown nobody is.
+func _check_sweep() -> void:
+	_fresh(Vector3(10.0, 0.0, 0.0), Vector3(10.0, 0.0, 0.0))
+	_a.teleport(_a.position + Vector3(0.0, 12.0, 0.0))
+	_b.teleport(_b.position + Vector3(0.0, 40.0, 0.0))
+	_cast("treant_fall")
+	var when := -1.0
+	var time := 0.0
+	var after := 0.0
+	while not (_world.enemy_attacks.casts[0].struck as bool):
 		_tick()
-	var thrown: Dictionary = _world.enemy_attacks.casts[1]
-	_check("the first flies at a player", [thrown.slot, thrown.telegraph.points[0].distance_to(_a.position) < 0.5
-		or thrown.telegraph.points[0].distance_to(_b.position) < 0.5], [near[0], true])
-	_check("... however heavy", e.tossed[near[0]], EnemyWorld.THROWN)
-	_check("a joiner sees who is still held", _world.enemy_attacks.telegraphs()[0].held.size(), many - 1)
-	_fly(5.0)
-	_check("both players are hit in turn", [_hurt(_a), _hurt(_b)], [true, true])
-	_check("... and flung", _a.velocity.length() > 5.0 and _b.velocity.length() > 5.0, true)
-	_check("the thrown come down there, unhurt", [_flat(e.pos[near[0]] - _at) > 9.0, held.all(func(h: Array) -> bool:
-		return _full(h[0]) and e.hold_time[h[0]] <= 0.0 and e.tossed[h[0]] == 0)], [true, true])
-	_check("nothing is left of it", _world.enemy_attacks.casts.size(), 0)
+		time += DT
+		if when < 0.0 and _hurt(_a):
+			when = time
+			after = _a.hp
+	_check("it strikes a flyer on its way down", when > Boss.TOPPLE and when < Boss.FALL - 0.05, true)
+	_check("... once", _a.hp, after)
+	_check("... and nobody above its crown", _hurt(_b), false)
 
 
-## What a player can do about a throw: step aside, kill the thrown, or its caster.
-func _check_caught() -> void:
+## Lying it is met where it lies: by a ray, by a shot, by a blow near its crown, and not where it stood.
+func _check_lying() -> void:
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
+	_cast("treant_fall")
+	_until_struck()
 	var e := _world.enemies
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 40.0))
-	var spider := _enemy("spider", Vector3(-6.0, 0.0, 0.0))
-	_world.enemy_attacks._throw_one(Content.enemy_attacks.treant_throw, spider, _a.position)
-	_fly(0.3)
-	_place(_a, _a.position + Vector3(0.0, 0.0, 6.0))
-	_fly(1.2)
-	_check("stepped aside", _hurt(_a), false)
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 40.0))
-	spider = _enemy("spider", Vector3(-6.0, 0.0, 0.0))
-	_world.enemy_attacks._throw_one(Content.enemy_attacks.treant_throw, spider, _a.position)
-	_fly(0.3)
-	e.kill(spider)
-	_fly(1.2)
-	_check("killed in the air it hits nobody", [_hurt(_a), _world.enemy_attacks.casts.size()], [false, 0])
-	spider = _enemy("spider", Vector3(-6.0, 0.0, 0.0))
-	_world.enemy_attacks._throw_one(Content.enemy_attacks.treant_throw, spider, _a.position)
-	_fly(0.3)
-	e.hold(spider, e.pos[spider], 3.0)
-	_fly(1.2)
-	_check("... nor caught by the ghost hand", [_hurt(_a), _world.enemy_attacks.casts.size()], [false, 0])
-	# Vines whose caster is gone.
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 40.0))
-	var golem := _enemy("golem", Vector3(-12.0, 0.0, 0.0))
-	spider = _enemy("spider", Vector3(-14.0, 0.0, 0.0))
-	_world.enemy_attacks.cast(Content.enemy_attacks.treant_vines, golem, e.pos[golem])
-	_check("a golem with the vines never holds the boss", _world.enemy_attacks.casts[0].telegraph.held.any(
-		func(h: Array) -> bool: return h[0] == _boss), false)
-	_fly(1.0)
-	_check("it holds the spider", e.hold_time[spider] > 0.0, true)
-	e.kill(golem)
-	_fly(2.0)
-	_check("its caster dead, it falls", [e.hold_time[spider] <= 0.0, _above_ground(spider) < 0.1], [true, true])
-
-
-func _check_nobody_near() -> void:
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 14.0))
-	_cast("treant_vines")
-	_check("with nobody near it pulls spiders out of the ground", _world.enemies.alive_count, 1 + roundi(2 * 1.5))
-	_fly(6.0)
-	_check("... and throws them", [_hurt(_a), _hurt(_b)], [true, true])
-
-
-func _check_toss() -> void:
-	_fresh(Vector3(40.0, 0.0, 0.0), Vector3(0.0, 0.0, 40.0))
-	var e := _world.enemies
-	_check("a boss stands", e.toss(_boss, Vector3(20.0, 8.0, 0.0)), false)
-	var golem := _enemy("golem", Vector3(6.0, 0.0, 0.0))
-	var spider := _enemy("spider", Vector3(6.0, 0.0, 3.0))
-	e.toss(golem, Vector3(10.0, 8.0, 0.0))
-	e.toss(spider, Vector3(10.0, 8.0, 0.0))
-	_check("a golem flies less far than a spider", [e.vel[golem].x > 3.0, e.vel[golem].x < e.vel[spider].x], [true, true])
-	Dials.set_value("knockback", 0.0, "test")
-	_a.velocity = Vector3.ZERO
-	_a.knock(Vector3(10.0, 5.0, 0.0))
-	_check("the dial takes all knockback away", [_a.velocity, e.toss(_enemy("spider", Vector3(7.0, 0.0, 0.0)), Vector3(9.0, 9.0, 0.0))],
-		[Vector3.ZERO, false])
-	Dials.set_value("knockback", 1.0, "test")
-
-
-func _check_walk() -> void:
-	_fresh(Vector3(16.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
-	_world.invulnerable = true
+	var laid: EnemyBody.Laid = e.laid[_boss]
+	var crown := laid.to
+	_check("it lies the way it fell", [crown.x - _at.x > 15.0, absf(crown.z - _at.z) < 1.0], [true, true])
+	var side := Vector3(crown.x - 3.0, crown.y, crown.z + 20.0)
+	_check("a ray at its crown meets it", e.ray_at(_boss, side, Vector3.FORWARD, 40.0) > 15.0, true)
+	var high := _at + Vector3(0.0, 12.0, 20.0)
+	_check("... and none where it stood", e.ray_at(_boss, high, Vector3.FORWARD, 40.0), -1.0)
+	_check("a blow at its crown finds it", e.nearest(crown, 3.0, 4).has(_boss), true)
+	_check("the way to its middle is half its length", _flat(e.center_of(_boss) - _at) > 8.0, true)
+	var hp := e.hp[_boss]
+	_world.projectiles.spawn("fireball", {"kind": "player", "id": 1}, side, Vector3.FORWARD * 30.0, 50.0)
 	for k in int(1.5 / DT):
+		_world.projectiles.step(DT)
+	_check("a shot at its crown hurts it", e.hp[_boss] < hp, true)
+	_go(4.0)
+	_check("up again it is met where it stands", e.ray_at(_boss, high, Vector3.FORWARD, 40.0) > 0.0, true)
+
+
+## Six roots after every hero, each where they were a moment ago; they stand, and go after a while.
+func _check_roots() -> void:
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(-14.0, 0.0, 0.0))
+	_cast("treant_roots")
+	_until_struck()
+	_check("after every hero", _casts_of("treant_hunt").size(), 2)
+	_go(0.5)
+	_check("a root is on its way to each", _casts_of("treant_root").size(), 2)
+	_check("... to where they are", _flat((_casts_of("treant_root")[0].telegraph.points[0] as Vector3) - _a.position) < 0.5, true)
+	_go(0.5)
+	_check("who stays is hurt", [_hurt(_a), _hurt(_b)], [true, true])
+	# Who keeps going is not.
+	_fresh(Vector3(14.0, 0.0, -14.0), Vector3(60.0, 0.0, 0.0))
+	_cast("treant_roots")
+	for k in int(7.0 / DT):
+		if k % 15 == 0:
+			_place(_a, _at + Vector3(14.0, 0.0, -14.0 + k * DT * 6.0))
+		_tick()
+	_check("who runs is not caught up", _hurt(_a), false)
+	var there := Boss.roots(_world)
+	_check("the roots stand where they ran", there.size() >= 6, true)
+	_check("... and nothing of it goes on", [_casts_of("treant_hunt").size(), _casts_of("treant_root").size()], [0, 0])
+	_world.run_time += Boss.ROOT_STANDS
+	_go(0.1)
+	_check("... and rot away", Boss.roots(_world).size(), 0)
+	# Under one who flies over the reach of these they come up taller; higher still nobody is met.
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(-14.0, 0.0, 0.0))
+	_a.teleport(_a.position + Vector3(0.0, 12.0, 0.0))
+	_b.teleport(_b.position + Vector3(0.0, 20.0, 0.0))
+	_cast("treant_roots")
+	_until_struck()
+	_go(0.9)
+	_check("a root twice as tall meets who flies", [_hurt(_a), _hurt(_b)], [true, false])
+	_place(_a, _at + Vector3(40.0, 0.0, 0.0))
+	_go(1.0)
+	_check("... and stands as tall", Boss.roots(_world).any(func(s: Dictionary) -> bool: return (s.size as Vector3).y == Boss.ROOT_HIGH), true)
+
+
+## It falls on its own roots: on two it only breaks them, on three it is run through.
+func _check_pinned() -> void:
+	var e := _world.enemies
+	for count: int in [2, 3]:
+		_fresh(Vector3(14.0, 0.0, 9.0), Vector3(0.0, 0.0, 60.0))
+		for k in count:
+			_root(_at + Vector3(9.0 + 4.0 * k, 0.0, 0.0))
+		_root(_at + Vector3(-12.0, 0.0, 0.0))
+		_place(_a, _at + Vector3(14.0, 0.0, 0.0))
+		_cast("treant_fall")
+		_place(_a, _at + Vector3(14.0, 0.0, 12.0))
+		var hp := e.hp[_boss]
+		_until_struck()
+		_check("%d roots: what it costs it" % count, (hp - e.hp[_boss]) / e.max_hp[_boss], 0.0 if count < 3 else 0.05, 0.004)
+		_check("... those under it", Boss.roots(_world).size(), 1 if count < 3 else 4)
+		_go(3.2)
+		_check("... lies on after three seconds", e.laid.has(_boss), count >= 3)
+		_go(3.0)
+		_check("... is up after six", [e.laid.has(_boss), Boss.roots(_world).size()], [false, 1])
+
+
+## Whoever is out of its reach has it come up beneath them.
+func _check_under() -> void:
+	_fresh(Vector3(45.0, 0.0, 0.0), Vector3(-60.0, 0.0, 0.0))
+	var e := _world.enemies
+	_cast("treant_sink")
+	_until_struck()
+	_check("it is gone under the ground", [Boss.is_under(_world, _boss), _above_ground(_boss) < -20.0], [true, true])
+	var hp := e.hp[_boss]
+	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _boss}, 500.0, "physical", 0.0)
+	_check("... where nothing reaches it", e.hp[_boss], hp)
+	var time := 0.0
+	while _casts_of("treant_burst").is_empty() and time < 5.0:
+		_tick()
+		time += DT
+	_check("it gets there", time < 3.0, true)
+	_check("... beneath the nearest", _flat((_casts_of("treant_burst")[0].telegraph.points[0] as Vector3) - _a.position) < 2.5, true)
+	_check("... who has time to leave", _hurt(_a), false)
+	_go(1.65)
+	_check("who stays is flung up", [_hurt(_a), _a.velocity.y > 5.0], [true, true])
+	_check("it stands there now", [_flat(e.pos[_boss] - _a.position) < 3.0, _above_ground(_boss), Boss.is_under(_world, _boss)],
+		[true, _above_ground(_boss), false])
+	_check("... on the ground", _above_ground(_boss), 0.0, 0.2)
+	_check("... and can be hurt", e.ray_at(_boss, e.pos[_boss] + Vector3(0.0, 6.0, 20.0), Vector3.FORWARD, 40.0) > 0.0, true)
+
+
+## 24 m to its claws at first, 40 two minutes on, and no more.
+func _check_growth() -> void:
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
+	var e := _world.enemies
+	e.memories[_boss].treant_age = 0.0
+	e.memories[_boss].treant_grown = 1.0
+	e.set_body(_boss, 1.0, 1.0)
+	var start := e.scale_of(_boss)
+	_check("24 m to its claws", start * 14.8, 24.0, 0.3)
+	var hp := e.max_hp[_boss]
+	var half := 0.0
+	for k in int(125.0 / DT):
+		Hooks.emit("run.tick", {"world": _world, "delta": DT, "time": _world.run_time})
+		if k == int(60.0 / DT):
+			half = e.scale_of(_boss)
+	_check("40 m after two minutes", e.scale_of(_boss) * 14.8, 40.0, 0.5)
+	_check("... by degrees", half > start * 1.28 and half < start * 1.38, true)
+	_check("... with the health it had", e.max_hp[_boss], hp)
+	_place(_a, _at + Vector3(30.0, 0.0, 0.0))
+	_check("... and it reaches as much farther", _cast("treant_fall"), true)
+	_check("...", float(_world.enemy_attacks.casts[0].telegraph.length), Boss.LENGTH * e.scale_of(_boss), 0.1)
+	_world.enemy_attacks.end_casts()
+	e.memories[_boss].treant_age = 0.0
+	e.memories[_boss].treant_grown = 1.0
+	e.set_body(_boss, 1.0, 1.0)
+
+
+## A client sees it grow little by little, not by the steps the server takes.
+func _check_growth_seen() -> void:
+	var e := _world.enemies
+	var view := EnemyView.new()
+	_world.add_child(view)
+	view.set_process(false)  # stepped by hand
+	view.setup(true, _world.level)
+	_hear(view, 10)
+	_check("a client has it as large as it is", float(view.cur[_boss][13]), e.scale_of(_boss), 0.03)
+	var before := float(view.cur[_boss][13])
+	e.set_body(_boss, 1.3, 1.0)
+	_hear(view, 13)
+	view._process(DT)
+	_check("... told that it has grown, it is not at once as large", float(view.cur[_boss][13]) < lerpf(before, e.scale_of(_boss), 0.5), true)
+	for k in int(4.0 / DT):
+		view._process(DT)
+	_check("... but soon", float(view.cur[_boss][13]), e.scale_of(_boss), 0.03)
+	e.set_body(_boss, 1.0, 1.0)
+	view.queue_free()
+
+
+## What a snapshot of this tick says of it.
+func _hear(view: EnemyView, tick: int) -> void:
+	var said := PackedByteArray([0, 0, 0])
+	said.encode_u16(1, 1)
+	said.append_array(EnemyCodec.encode_slots(_world.enemies, _world.level, 0, _world.enemies.size)[0][_boss])
+	view.push(said, tick, tick * DT)
+	view._process(DT)
+
+
+func _check_choice() -> void:
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
+	var still := _choice("")
+	_check("after the roots it falls", _choice("treant_roots").treant_fall > still.treant_fall, true)
+	_check("... and does not send more", _choice("treant_roots").treant_roots < still.treant_roots, true)
+	_check("another boss is let be", _choice("", "guardian"), {"treant_fall": 1.0, "treant_roots": 1.0, "treant_sink": 1.0})
+
+
+## Left to itself it stands where it is, turns to the hero and comes to use all it has.
+func _check_alone() -> void:
+	_fresh(Vector3(16.0, 0.0, 0.0), Vector3(0.0, 0.0, 70.0))
+	_world.invulnerable = true
+	for k in int(2.0 / DT):
 		_world.enemies.step(DT)
-	_check("it walks to the player", _flat(_world.enemies.pos[_boss] - _at) > 2.0, true)
-	for k in int(8.0 / DT):
-		_world.enemies.step(DT)
-	_check("... up to him", _flat(_world.enemies.pos[_boss] - _a.position) < 5.0 * _big, true)
-	_check("... and starts no blow without a warning", [_world.enemies.strike_wait[_boss] < 0.0, _hurt(_a)], [true, false])
-	# On its own it comes to use everything it has.
+	_check("it does not walk", _flat(_world.enemies.pos[_boss] - _at), 0.0, 0.01)
+	_check("... but turns", absf(angle_difference(_world.enemies.yaw[_boss], -PI / 2.0)) < 0.2, true)
 	var used: Dictionary = {}
-	var note := func(ctx: Dictionary) -> void: used[ctx.attack] = true
+	var note := func(ctx: Dictionary) -> void: used[ctx.attack] = int(used.get(ctx.attack, 0)) + 1
 	Hooks.on("enemy.telegraph", note)
 	_world.enemy_attacks.carriers[_boss].wait = 0.0
-	for k in int(180.0 / DT):
-		# Now next to it, now further off.
-		_place(_a, _world.enemies.pos[_boss] + Vector3(4.0 if k % 600 < 300 else 16.0, 0.0, 0.0))
+	for k in int(120.0 / DT):
+		# Now near it, now far off.
+		if k % 60 == 0:
+			_place(_a, _world.enemies.pos[_boss] + Vector3(12.0 if k % 1800 < 900 else 40.0, 0.0, 3.0))
 		_world.run_time += DT
 		_tick()
 	Hooks.off("enemy.telegraph", note)
-	var all: Array = _abilities() + ["treant_throw", "treant_thicket_ring", "treant_lane"]
-	_check("alone it uses all it has", all.filter(func(id: String) -> bool: return not used.has(id)), [])
+	_check("alone it uses all it has", ["treant_fall", "treant_roots", "treant_root", "treant_sink", "treant_burst"].filter(
+		func(id: String) -> bool: return not used.has(id)), [])
+	print("       used: ", used)
 	_world.invulnerable = false
 
-
-## It comes on while it spits, and stands for the heavy blows. Its spit reaches who hangs high up.
-func _check_spit() -> void:
-	_fresh(Vector3(24.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
-	var e := _world.enemies
-	_cast("treant_spit")
-	_fly(1.0)
-	_check("it walks on while it spits", _flat(e.pos[_boss] - _at) > 1.0, true)
-	_fresh(Vector3(24.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
-	_cast("treant_slam")
-	_fly(1.0)
-	_check("... but stands for its slam", _flat(e.pos[_boss] - _at), 0.0, 0.1)
-	_fresh(Vector3(24.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
-	_a.teleport(_a.position + Vector3(0.0, 12.0, 0.0))
-	_cast("treant_spit")
-	for k in int(3.0 / DT):
-		_tick()
-		_world.projectiles.step(DT)
-	_check("the spit reaches 12 m up", _hurt(_a), true)
-
-
-## The ring of roots: up round a hero, closing, with one gap.
-func _check_thicket() -> void:
-	# Stood still in the middle of it.
-	var ring := _ring()
-	var middle: Vector3 = ring.telegraph.points[0]
-	_check("the ring comes up round the hero", _flat(middle - _a.position) < 0.5, true)
-	_check("... who is not hit by it coming up", _hurt(_a), false)
-	_steps(3.0)
-	_check("... nor before it has closed on him", _hurt(_a), false)
-	_steps(2.5)
-	_check("... then it catches who stood still", [_hurt(_a), _a.velocity.y > 5.0], [true, true])
-	var hp := _a.hp
-	_steps(1.0)
-	_check("... once, and it ends", [_a.hp, _world.enemy_attacks.casts.size()], [hp, 0])
-	# Run for the gap.
-	ring = _ring()
-	middle = ring.telegraph.points[0]
-	var out := Vector3(-sin(float(ring.telegraph.yaw)), 0.0, -cos(float(ring.telegraph.yaw)))
-	var to_tree := (_at - middle).normalized()
-	_check("the gap is never straight at the tree", out.dot(Vector3(to_tree.x, 0.0, to_tree.z)) < 0.7, true)
-	for k in int(6.0 / DT):
-		_place(_a, middle + out * minf(k * DT * 5.0, 14.0))
-		_world.enemy_attacks.step(DT)
-	_check("out through the gap, at a walk", _hurt(_a), false)
-	# Run at its wall, and jumping it.
-	ring = _ring()
-	middle = ring.telegraph.points[0]
-	out = Vector3(-sin(float(ring.telegraph.yaw) + PI), 0.0, -cos(float(ring.telegraph.yaw) + PI))
-	_place(_a, middle + out * 8.0)
-	_a.position.y += 1.5
-	_steps(4.0)
-	_check("a jump does not clear it", _hurt(_a), true)
-	_check("... and it flings out, over the wall", _a.velocity.dot(out) > 4.0, true)
-	# Flown over.
-	ring = _ring()
-	_a.position.y += 6.0
-	_steps(6.0)
-	_check("who flies over it is not touched", _hurt(_a), false)
-	# Where it comes up.
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 40.0))
-	_cast("treant_thicket", 1)
-	var shown: Dictionary = _world.enemy_attacks.casts[0].telegraph
-	var side := Vector3(-sin(float(shown.yaw) + PI), 0.0, -cos(float(shown.yaw) + PI))
-	_place(_a, (shown.points[0] as Vector3) + side * float(shown.radius))
-	_strike()
-	_check("standing where it comes up is hurt", _hurt(_a), true)
-
-
-## The signature: a marked root for everyone and lanes of roots; with the roots cut it stands bare.
-func _check_grove() -> void:
-	var e := _world.enemies
-	_fresh(Vector3(18.0, 0.0, 0.0), Vector3(0.0, 0.0, 22.0))
-	_world.invulnerable = false
-	_cast("treant_grove", 1)
-	_steps(2.0)
-	_check("nothing of it before it is down", [_roots().size(), _world.enemy_attacks.casts.size()], [0, 1])
-	_strike()
-	_steps(0.1)
-	var roots := _roots()
-	_check("a marked root for each hero", roots.size(), 2)
-	_check("... well off from them", roots.all(func(i: int) -> bool:
-		return minf(_flat(e.pos[i] - _a.position), _flat(e.pos[i] - _b.position)) > 6.0), true)
-	_steps(0.7)
-	var lanes := _casts_of("treant_lane")
-	_check("a lane of roots runs in", lanes.size(), 1)
-	if lanes.is_empty():
-		return
-	var lane: Dictionary = lanes[0].telegraph
-	_check("... through a hero", _in_lane(lane, _a.position) or _in_lane(lane, _b.position), true)
-	_steps(1.4)
-	_check("... who stayed in it is hit, the other not", [_hurt(_a) != _hurt(_b), _hurt(_a) or _hurt(_b)], [true, true])
-	var before := e.hp[_boss]
-	for i: int in roots:
-		Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": i}, 1.0e5, "physical", 0.0)
-	_check("cut down, they are gone", _roots(), [] as Array[int])
-	_check("... and the tree bleeds for it", before - e.hp[_boss] > e.max_hp[_boss] * 0.02, true)
-	var count := _world.enemy_attacks.casts.size()
-	_steps(3.0)
-	_check("... no more lanes run", _casts_of("treant_lane").size(), 0)
-	_check("... while it stands pinned", [count >= 1, e.rooted[_boss] > 0.0], [true, true])
-	_steps(6.0)
-	_check("it ends", _world.enemy_attacks.casts.size(), 0)
-	# Stepped out of every lane.
-	_fresh(Vector3(18.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
-	_place(_b, _a.position + Vector3(0.0, 40.0, 0.0))
-	_b.position.y += 40.0
-	_cast("treant_grove", 1)
-	_strike()
-	var lanes_seen := 0
-	var dodged := 0
-	for k in int(7.0 / DT):
-		_world.enemy_attacks.step(DT)
-		for c: Dictionary in _casts_of("treant_lane"):
-			if not c.has("seen"):
-				c.seen = true
-				lanes_seen += 1
-				dodged += 1
-				_place(_a, _at + Vector3(18.0, 0.0, 7.0 * (1 if dodged % 2 == 1 else -1)))
-	_check("lanes keep coming while a root is left", lanes_seen, 3)
-	_check("... and each is stepped out of", _hurt(_a), false)
-
-
-## A marked root on its own: it crawls up, swells and bursts; cut in time it does nothing.
-func _check_root() -> void:
-	var e := _world.enemies
-	_grove_roots()
-	var root: int = _roots()[0]
-	var start := _flat(e.pos[root] - _a.position)
-	_fly(1.0)
-	_check("a root crawls at its hero", _flat(e.pos[root] - _a.position) < start - 2.0, true)
-	for k in int(6.0 / DT):
-		if _casts_of("treant_root_burst").size() > 0:
-			break
-		_tick()
-	_check("once there it swells", [_casts_of("treant_root_burst").size(), _hurt(_a)], [1, false])
-	_fly(1.2)
-	_check("... and bursts", [_hurt(_a), _a.velocity.y > 5.0, _roots().has(root)], [true, true, false])
-	_grove_roots()
-	root = _roots()[0]
-	_place(_a, e.pos[root] + Vector3(1.5, 0.0, 0.0))
-	_tick()
-	_tick()
-	_check("cut while it swells...", _casts_of("treant_root_burst").size(), 1)
-	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": root}, 1.0e5, "physical", 0.0)
-	_fly(1.5)
-	_check("... it never bursts", _hurt(_a), false)
-	_grove_roots()
-	root = _roots()[0]
-	for k in int(8.0 / DT):
-		_place(_a, e.pos[root] + Vector3(9.0, 0.0, 0.0))
-		_tick()
-	_check("outrun, it withers", _roots().has(root), false)
-
-
-## What its mind makes of where a hero is and what they have done.
-func _check_choice() -> void:
-	_fresh(Vector3(20.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
-	_world.enemies.memories[_boss].erase("treant_born")
-	var ground := _choice()
-	_check("not its signature at the start", [ground.has("treant_grove"), ground.treant_thicket > 1.0], [false, true])
-	_world.run_time += 20.0
-	_check("... later it takes it", _choice().treant_grove > 2.0, true)
-	_a.teleport(_a.position + Vector3(0.0, 12.0, 0.0))
-	var up := _choice()
-	_check("at a hero in the air no roots, but its spit", [up.has("treant_thicket"), up.has("treant_grove"), up.treant_spit > 1.5],
-		[false, false, true])
-	_place(_a, _at + Vector3(6.0, 0.0, 0.0))
-	_check("who hugs its legs is slammed", _choice().treant_slam > ground.treant_slam, true)
-	_place(_a, _at + Vector3(12.0, 0.0, 0.0))
-	var still := _choice()
-	_a.velocity = Vector3(0.0, 0.0, 6.0)
-	_check("who circles it is shut in", _choice().treant_thicket > still.treant_thicket * 1.5, true)
-	_a.velocity = Vector3.ZERO
-	var had: Dictionary = _a.ability_state.duplicate(true)
-	var dash := ""
-	for id: String in Content.abilities:
-		var ability: AbilityDef = Content.abilities[id]
-		if not ability.attack and ability.weapon == null:
-			dash = id
-			break
-	_a.ability_state[dash] = [0, 3.0, 1]
-	_check("so is who has just spent an ability", _choice().treant_thicket > still.treant_thicket, true)
-	_a.ability_state = had
-
-
-## With it gone, so is all it had going.
-func _check_death() -> void:
-	var e := _world.enemies
-	_grove_roots()
-	_cast("treant_thicket", 1)
-	_strike()
-	_world.enemy_attacks.step(DT)
-	_world.enemy_attacks.cast(Content.enemy_attacks.treant_grove, _boss, e.pos[_boss], 1.0, 1)
-	for k in int(3.3 / DT):
-		_world.enemy_attacks.step(DT)
-	_check("a ring, roots and a lane are about", [_casts_of("treant_thicket_ring").size(), _roots().size() > 0,
-		_casts_of("treant_lane").size()], [1, true, 1])
-	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _boss}, 1.0e8, "pure", 0.0)
-	_check("it falls", e.alive[_boss], 0)
-	_check("its roots with it, and its lanes", [_roots(), _casts_of("treant_lane").size()], [[] as Array[int], 0])
-	_world.enemy_attacks.step(DT)
-	_check("... and its ring", _casts_of("treant_thicket_ring").size(), 0)
-
-
-# --- Helpers -------------------------------------------------------------------
-
-## Its abilities, as its cards give them.
-func _abilities() -> Array:
-	var out: Array = []
-	var def: EnemyDef = Content.enemies.rotten_treant
-	for item: String in ["treant_limbs", "treant_vines", "treant_deeproots"]:
-		if (def.boss.phases[0].items as Dictionary).has(item):
-			out.append_array((Content.items[item] as ItemDef).enemy_attacks)
-	var order := ["treant_slam", "treant_spit", "treant_swipe_left", "treant_swipe_right", "treant_vines", "treant_thicket",
-		"treant_grove"]
-	out.sort_custom(func(x: String, y: String) -> bool: return order.find(x) < order.find(y))
-	return out
-
-
-## A ring closing round player 1, who stands 14 m from the tree; its cast.
-func _ring() -> Dictionary:
-	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 40.0))
-	_cast("treant_thicket", 1)
-	_strike()
-	_world.enemy_attacks.step(DT)
-	return _casts_of("treant_thicket_ring")[0]
-
-
-## The signature cast and its roots up, one for player 1, no lanes.
-func _grove_roots() -> void:
-	_fresh(Vector3(18.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
-	_b.alive = false
-	_cast("treant_grove", 1)
-	_strike()
-	_world.enemy_attacks.step(DT)
-	_b.alive = true
-	_place(_b, _at + Vector3(0.0, 0.0, 60.0))
-	_world.enemy_attacks.casts.clear()
-
-
-func _roots() -> Array[int]:
-	var out: Array[int] = []
-	var e := _world.enemies
-	for i in e.size:
-		if e.alive[i] == 1 and e.def_of(i).id == "treant_root":
-			out.append(i)
-	return out
-
-
-func _casts_of(id: String) -> Array:
-	return _world.enemy_attacks.casts.filter(func(c: Dictionary) -> bool: return c.def.id == id)
-
-
-func _in_lane(t: Dictionary, at: Vector3) -> bool:
-	var from: Vector3 = t.points[0]
-	var ahead := Vector2(-sin(float(t.yaw)), -cos(float(t.yaw)))
-	var d := Vector2(at.x - from.x, at.z - from.z)
-	return absf(ahead.cross(d)) < 1.7 and ahead.dot(d) > 0.0
-
-
-## What every attack is worth to it at player 1, by what boss.gd makes of the moment.
-func _choice() -> Dictionary:
-	var scores := {}
-	var targets := {}
-	for id: String in _abilities():
-		scores[id] = 1.0
-		targets[id] = 1
-	var ctx := {"world": _world, "enemy": _boss, "def_id": "rotten_treant", "last": "", "scores": scores, "targets": targets}
-	Hooks.emit("boss.choose", ctx)
-	return ctx.scores
 
 ## It bellows a moment after it is worn down. By then it may be dead and its aura gone: what was put off must not ask it.
 func _check_late_roar() -> void:
@@ -602,6 +348,52 @@ func _check_late_roar() -> void:
 	_check("... so it comes when that is gone", later._left.size(), 0)
 
 
+## With it gone, so is all it had going.
+func _check_death() -> void:
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(0.0, 0.0, 60.0))
+	var e := _world.enemies
+	_root(_at + Vector3(-12.0, 0.0, 0.0))
+	_cast("treant_roots")
+	_until_struck()
+	_go(1.0)
+	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _boss}, 1.0e8, "pure", 0.0)
+	_check("it falls", e.alive[_boss], 0)
+	_check("its roots with it", Boss.roots(_world).size(), 0)
+	_go(2.0)
+	_check("... and no more come", [Boss.roots(_world).size(), _casts_of("treant_hunt").size(), _casts_of("treant_root").size()], [0, 0, 0])
+
+
+# --- Helpers -------------------------------------------------------------------
+
+## Its abilities, as its cards give them.
+func _abilities() -> Array:
+	var out: Array = []
+	for item: String in ((Content.enemies.rotten_treant as EnemyDef).boss.phases[0].items as Dictionary):
+		out.append_array((Content.items[item] as ItemDef).enemy_attacks)
+	out.sort()
+	return out
+
+
+## What its attacks are worth now.
+func _choice(last: String, def_id: String = "rotten_treant") -> Dictionary:
+	var scores := {}
+	for id: String in _abilities():
+		scores[id] = 1.0
+	var ctx := {"world": _world, "enemy": _boss, "def_id": def_id, "last": last, "scores": scores, "targets": {}}
+	Hooks.emit("boss.choose", ctx)
+	return ctx.scores
+
+
+## A root that stands at `at`, as one of its own.
+func _root(at: Vector3) -> void:
+	at.y = _world.level.height_at(at.x, at.z)
+	Boss._root_stands(_world, {"points": [at], "values": {"boss": _boss, "gen": _world.enemies.gen[_boss]}}, -1)
+
+
+func _casts_of(id: String) -> Array:
+	return _world.enemy_attacks.casts.filter(func(c: Dictionary) -> bool: return c.def.id == id)
+
+
 func _player(peer: int) -> Player:
 	var p := _world._create_player(peer, "T%d" % peer, false, Vector3(0.0, 0.1, 0.0))
 	_world.set_character(p, "")
@@ -612,6 +404,10 @@ func _player(peer: int) -> Player:
 ## The boss back in its place, nobody else about, and the players where they are put (from the boss).
 func _fresh(a: Vector3, b: Vector3) -> void:
 	_world.enemy_attacks.end_casts()
+	for solid: Dictionary in Boss.roots(_world):
+		_world.solids.remove(solid.id)
+	_world.enemies.hold_time[_boss] = 0.0
+	_world.enemies.stand_up(_boss)
 	for i in _world.enemies.size:
 		if i != _boss:
 			_world.enemies.kill(i)
@@ -630,10 +426,6 @@ func _place(p: Player, at: Vector3) -> void:
 	p.velocity = Vector3.ZERO
 
 
-func _enemy(id: String, from: Vector3) -> int:
-	return _world.enemies.spawn(id, _at + from, {}, 1.0)
-
-
 func _quiet() -> void:
 	_world.enemy_attacks.carriers[_boss].wait = 1.0e9
 
@@ -644,39 +436,29 @@ func _cast(id: String, foe: int = 0) -> bool:
 	return began
 
 
-## The attacks run up to the moment the first of them lands; nothing else does.
-func _strike() -> void:
+## On to the moment the first of the attacks lands.
+func _until_struck() -> void:
 	var c: Dictionary = _world.enemy_attacks.casts[0]
-	while c.time > 0.0:
-		_world.enemy_attacks.step(DT)
+	while not c.struck:
+		_tick()
 
 
-func _steps(seconds: float) -> void:
-	for k in roundi(seconds / DT):
-		_world.enemy_attacks.step(DT)
-
-
-## Enemies and attacks, as in a tick of the server; the players stay put.
+## Enemies, attacks and what the boss does every tick, as in a tick of the server; the players stay put.
 func _tick() -> void:
 	_world.enemies.step(DT)
 	_world.enemy_attacks.step(DT)
+	_world.run_time += DT
+	_world._run_delayed(DT)
+	Hooks.emit("run.tick", {"world": _world, "delta": DT, "time": _world.run_time})
 
 
-func _fly(seconds: float) -> void:
+func _go(seconds: float) -> void:
 	for k in roundi(seconds / DT):
 		_tick()
 
 
-func _frame() -> Array:
-	return [0, 0.0, 0.0, 0.0, 0.0, 0, [], 0]
-
-
 func _hurt(p: Player) -> bool:
 	return p.hp < p.stats.max_health - 0.5
-
-
-func _full(i: int) -> bool:
-	return _world.enemies.hp[i] >= _world.enemies.max_hp[i]
 
 
 func _above_ground(i: int) -> float:
