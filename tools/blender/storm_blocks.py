@@ -392,7 +392,7 @@ def snag(seed, trunks):
         rng = np.random.RandomState(seed)
         for n, (x, z, height, lx, lz) in enumerate(trunks):
             p.structure_pad(x, z, 0.6, 0.6)
-            p.solid_box(x, z, 0.8, 0.8, -0.1, 1.5, "rock_brown", bevel=0.2)
+            p.solid_box(x, z, 0.8, 0.8, -0.1, 1.5, "rock", bevel=0.2)
             long = math.hypot(lx, lz)
             wind = (lx / long, lz / long)
             girth = 0.13 * height ** 0.55
@@ -414,12 +414,19 @@ def snag(seed, trunks):
             moved = {}
             for i in range(len(drawn.f)):
                 p.decor.take(drawn, i, moved)
-            # The rock they hold: broken stone heaped against the block, low enough to step over.
+            # The rock they hold: broken stones leaned against the block and heaped round it, so that it reads as an
+            # outcrop and not as a post. They hug its faces: none stands far enough out to be walked through.
             for k in range(4):
-                a = first + math.pi / 2 * k + rng.uniform(-0.3, 0.3)
-                size = rng.uniform(0.3, 0.46) * (1.0 if k % 2 else 0.8)
-                storm_land.chunk(p.decor, (x + 0.62 * math.cos(a), size * 0.2, z + 0.62 * math.sin(a)),
-                                 (size, size * 0.6, size * 0.75), rng, "rock", a + rng.uniform(-0.3, 0.3),
+                a = math.pi / 2 * k + rng.uniform(-0.15, 0.15)
+                high = rng.uniform(0.5, 1.15) if k % 2 else rng.uniform(0.35, 0.6)
+                storm_land.chunk(p.decor, (x + 0.47 * math.cos(a), high * 0.4, z + 0.47 * math.sin(a)),
+                                 (rng.uniform(0.26, 0.38), high, rng.uniform(0.5, 0.75)), rng, "rock", -a,
+                                 rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), 1.6, 2)
+            for k in range(5):
+                a = first + 2 * math.pi * k / 5 + rng.uniform(-0.3, 0.3)
+                size = rng.uniform(0.28, 0.48)
+                storm_land.chunk(p.decor, (x + 0.86 * math.cos(a), size * 0.14, z + 0.86 * math.sin(a)),
+                                 (size, size * 0.55, size * 0.75), rng, "rock", a + rng.uniform(-0.3, 0.3),
                                  rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), 1.6, 1)
         return flat(seed)(f, p)
     return build

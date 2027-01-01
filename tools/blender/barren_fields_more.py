@@ -319,7 +319,7 @@ def windbreak(p, seed):
             pts.append((x + rng.uniform(-0.28, 0.28) * k, tall * k / 4.0, z + rng.uniform(-0.2, 0.2) * k))
         rng.uniform(size=10)  # what the arms of the old wood drew: the second trunk stands where it is solid
         own = seed * 10 + n * 97
-        spine, rad = tk.tube(m, pts, [0.5, 0.33, 0.25, 0.2, 0.15], own, 6, tk.BARK, 0.3, twist=0.45, cap0=None,
+        spine, rad = tk.tube(m, pts, [0.52, 0.46, 0.41, 0.34, 0.25], own, 7, tk.BARK, 0.3, twist=0.45, cap0=None,
                              cap1="broken", step=dead.PLAIN)
         for k in range(3):
             a = own % 6 + k * 2.3
@@ -328,12 +328,12 @@ def windbreak(p, seed):
             at, _d = tk.along(spine, t)
             a = own % 5 + k * 2.4
             tip = at + np.array((math.cos(a) * long * 0.8, long * (0.75 + 0.12 * k), math.sin(a) * long * 0.8))
-            dead.limb(m, at, tip, 0.17 - 0.025 * k, own + 20 + k, sides=5, points=4, kink=0.16,
+            dead.limb(m, at, tip, 0.27 - 0.03 * k, own + 20 + k, sides=5, points=4, kink=0.16,
                       broken=k == 1, stubs=0, twigs=0)
             # One fork near the end, in the same sharp manner.
             mid = at + (tip - at) * 0.62
             fork = mid + np.array((math.cos(a + 1.3 * side) * long * 0.4, long * 0.42, math.sin(a + 1.3 * side) * long * 0.4))
-            tk.tube(m, [mid, (mid + fork) / 2 + np.array((0.0, -0.08, 0.0)), fork], [0.09, 0.05, 0.012], own + 40 + k, 4,
+            tk.tube(m, [mid, (mid + fork) / 2 + np.array((0.0, -0.08, 0.0)), fork], [0.14, 0.08, 0.015], own + 40 + k, 4,
                     tk.BARK, 0.1, cap0=None, step=dead.PLAIN)
         collider(p, x, z, 0.8, 0.8, 2.4)
 

@@ -333,17 +333,20 @@ def old_tree(p, x, z, seed, height=4.6):
         tk.tube(m, [at(math.cos(a) * r * 0.5, y - 0.1, math.sin(a) * r * 0.5), at(math.cos(a) * r, y, math.sin(a) * r),
                     at(math.cos(a) * r * 1.25, y + 0.12, math.sin(a) * r * 1.25)], [girth * 0.3, girth * 0.32, 0.03],
                 seed + 50 + k, 6, tk.BARK, 0.25, step=wood.PLAIN)
-    spread = height * 0.5
-    ring = 6 if height > 5.0 else 5
+    spread = height * 0.64  # wide and full, as drawn: the crown far outreaches the trunk
+    ring = 8 if height > 5.0 else 6
     turn = rng.uniform(0, 6.28)
     masses = [(at(rng.uniform(-0.3, 0.3), height * 1.04, rng.uniform(-0.3, 0.3)), spread * 0.62)]
     for k in range(ring):
         a = turn + 2 * math.pi * k / ring + rng.uniform(-0.2, 0.2)
-        far = spread * rng.uniform(0.76, 0.96)
-        high = height * (0.83 + 0.08 * (k % 2)) + rng.uniform(-0.15, 0.15)
-        masses.append((at(math.cos(a) * far, high, math.sin(a) * far), spread * rng.uniform(0.44, 0.52)))
+        far = spread * rng.uniform(0.78, 1.0)
+        high = height * (0.83 + 0.09 * (k % 2)) + rng.uniform(-0.15, 0.15)
+        masses.append((at(math.cos(a) * far, high, math.sin(a) * far), spread * rng.uniform(0.42, 0.5)))
+    for k in range(ring // 2):  # the top of the umbrella, over the gaps of the ring
+        a = turn + 2 * math.pi * (k + 0.25) / (ring // 2)
+        masses.append((at(math.cos(a) * spread * 0.48, height * 1.1, math.sin(a) * spread * 0.48), spread * 0.38))
     for n, (centre, rx) in enumerate(masses):
-        if n:
+        if 0 < n <= ring:
             # A bough out to every cloud of leaves, nearly level at its end.
             start = at((centre[0] - x) * 0.05, top * (0.72 + 0.06 * (n % 4)), (centre[2] - z) * 0.05)
             end = (centre[0], centre[1] - rx * 0.16, centre[2])
@@ -356,7 +359,7 @@ def old_tree(p, x, z, seed, height=4.6):
             tk.tube(m, [fork, (fork + tip) / 2 + np.array((0.0, -0.06, 0.0)), tip], [girth * 0.14, girth * 0.09, 0.02],
                     seed + 30 + n, 4, tk.BARK, 0.1, cap0=None, step=wood.PLAIN)
         tk.pad(m, centre, rx, rx * 0.46, seed + n * 11, light=1.0 if centre[1] > height * 0.95 else 0.86,
-               cards=int(9 + rx * 7), size=rx * 0.98)
+               cards=int(10 + rx * 7), size=rx * 0.98)
     # Worn dark stones laid in a ring, set a little unevenly.
     far = 2.55 if height > 5.0 else 1.45
     count = 13 if height > 5.0 else 9
@@ -367,7 +370,7 @@ def old_tree(p, x, z, seed, height=4.6):
         high = 0.075 + rng.uniform(0.0, 0.035)
         ids = [p.decor.vert((x + r * math.cos(b), y, z + r * math.sin(b)))
                for y in (-0.03, high) for r, b in ((inner, a0), (outer, a0), (outer, a1), (inner, a1))]
-        tint = rng.uniform(1.0, 1.4)
+        tint = rng.uniform(2.1, 2.7)  # pale: at night a darker ring is lost in the paving
         centre = (x + (far + 0.28) * math.cos((a0 + a1) / 2), -0.2, z + (far + 0.28) * math.sin((a0 + a1) / 2))
         p.decor.quad(ids[4], ids[5], ids[6], ids[7], "native_stone", tint * 1.2, centre)
         for i in range(4):
@@ -700,6 +703,10 @@ def yard_tree(seed):
     def make(p):
         for x, z, sx, sz in ((0.0, -1.6, 3.8, 0.6), (0.0, 1.6, 3.8, 0.6), (-1.6, 0.0, 0.6, 2.6), (1.6, 0.0, 0.6, 2.6)):
             low_wall(p, x, z, sx, sz, 0.55)
+            # Pale coping on the bed's wall (drawn only), or the bed cannot be made out after dark.
+            ids = [p.decor.vert((x + a * (sx / 2 - 0.06), 0.565, z + b * (sz / 2 - 0.06)), (2.3, 2.3, 2.3))
+                   for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            p.decor.quad(*ids, "native_stone", 1.0, (x, -1.0, z))
         old_tree(p, 0.0, 0.0, seed, 5.4)
         low_wall(p, -3.2, 3.3, 1.6, 0.7, 0.6)  # a bench
         low_wall(p, 3.2, -3.3, 1.6, 0.7, 0.6)

@@ -81,10 +81,10 @@ const AIR := {
 const FAUNA := {"spider": 1.0, "golem": 0.16, "wisp": 0.15}
 
 
-## The burnt trees: charred black bark, the broken wood smoked brown, no moss.
+## The burnt trees: dark scorched bark (not so dark that a trunk is a black stroke), the broken wood smoked brown.
 const TREES := {
-	"bark": {"tint": Vector3(0.52, 0.43, 0.39), "colour_kept": 0.62, "moss_amount": 0.0},
-	"end": {"tint": Vector3(0.3, 0.22, 0.17), "colour_kept": 0.85, "moss_amount": 0.0},
+	"bark": {"tint": Vector3(0.82, 0.68, 0.6), "colour_kept": 0.62, "moss_amount": 0.0},
+	"end": {"tint": Vector3(0.44, 0.33, 0.25), "colour_kept": 0.85, "moss_amount": 0.0},
 }
 
 

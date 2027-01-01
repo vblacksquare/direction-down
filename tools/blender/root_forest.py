@@ -1129,6 +1129,9 @@ def giant_hollow(seed):
         rim = 26.0 + 13.0 * rng.uniform(0.0, 1.0, n)
         rim = (np.roll(rim, 1) + 2 * rim + np.roll(rim, -1)) / 4
         rim[14:18] *= 0.55
+        # Torn, not sawn off: spires left standing high over deep breaks, or from afar it is a plain column.
+        rim[[3, 4, 9, 19]] += (14.0, 8.0, 17.0, 10.0)
+        rim[[6, 7, 12]] *= (0.48, 0.6, 0.62)
         top_of = [(float(rim[k - 1]) + float(rim[k])) / 2 for k in range(n)]
         step = 2 * math.pi / n
 
@@ -1164,7 +1167,7 @@ def giant_hollow(seed):
                 return swell * (0.8 - 0.06 * min(max(y, 0.0) / 10.0, 1.0)) + 0.1 * math.sin(a * 13.0 + y * 0.6)
 
             hollow_wall(p.aerial if door else p.solid, angles, foot, rims, out_r, in_r, seed + 200 + k,
-                        tk.BARK, not door and (k - 1) % n in doors, not door and (k + 1) % n in doors, torn=2.0)
+                        tk.BARK, not door and (k - 1) % n in doors, not door and (k + 1) % n in doors, torn=3.2)
             mid = step * (k + 0.5)
             out = radius * (1.0 + 0.07 * math.sin(3 * mid + 1.0))
             if not door:
@@ -1187,6 +1190,20 @@ def giant_hollow(seed):
             limb(p.aerial, base, end, 1.4, 0.3, seed + 70 + k, 0.12)
             crown(p, [(end[0], end[1] + 0.6, end[2], 4.2), (end[0] * 0.8, end[1] + 2.4, end[2] * 0.8, 3.2),
                       (end[0] * 1.06, end[1] - 1.6, end[2] * 1.06, 2.6)], seed + 90 + k * 11, 0.7)
+        # The stumps of the dead ones stick out all round, broken and bearded with moss: its outline from afar.
+        for k, (a, y, long, thick) in enumerate(((0.5, 18.0, 17.0, 2.6), (5.5, 26.0, 18.0, 2.3), (1.7, 29.0, 12.0, 1.9),
+                                                  (4.0, 14.0, 9.0, 1.6))):
+            out = np.array((math.cos(a), 0.0, math.sin(a)))
+            base = out * radius * 0.8 + (0.0, y, 0.0)
+            end = out * (radius * 0.9 + long) + (0.0, y + long * 0.35, 0.0)
+            spine, _rad = tk.bough(p.aerial, base, end, thick, thick * 0.35, seed + 120 + k, -0.16, mat=tk.BARK, points=5,
+                                   sides=9)
+            fork, _d = tk.along(spine, 0.6)
+            tk.bough(p.aerial, fork, fork + out * long * 0.18 + (0.0, long * 0.42, 0.0), thick * 0.42, 0.08, seed + 130 + k,
+                     0.1, points=4, sides=6)
+            for t in (0.45, 0.72, 0.95):
+                at, _d = tk.along(spine, t)
+                tk.hang(p.aerial, at - (0.0, thick * 0.4, 0.0), rng.uniform(2.5, 5.0), 1.6, seed + 140 + k * 3 + int(t * 10))
         for k in range(18):
             a = rng.uniform(0, 6.28)
             y = rng.uniform(1.6, 14.0)
@@ -1437,6 +1454,31 @@ def vista_dead(seed, height, radius):
     return m
 
 
+def rope(m, pts, radii, seed, mat, count=3, turns=1.6, sides=7):
+    """A far root as what it is near by: strands wound about each other along `pts`, each `radii` thick together."""
+    rng = np.random.RandomState(seed + 3)
+    pts = [np.array(q, float) for q in pts]
+    lengths = np.cumsum([0.0] + [float(np.linalg.norm(b - a)) for a, b in zip(pts[:-1], pts[1:])])
+    n = max(len(pts) * 3, 10)
+    for k in range(count):
+        phase = 2 * math.pi * k / count + rng.uniform(-0.3, 0.3)
+        path, thick = [], []
+        for i in range(n + 1):
+            far = lengths[-1] * i / n
+            q = np.array([np.interp(far, lengths, [v[d] for v in pts]) for d in range(3)])
+            r = float(np.interp(far, lengths, radii))
+            ahead = np.array([np.interp(min(far + 1.0, lengths[-1]), lengths, [v[d] for v in pts]) for d in range(3)]) \
+                - np.array([np.interp(max(far - 1.0, 0.0), lengths, [v[d] for v in pts]) for d in range(3)])
+            ahead /= max(float(np.linalg.norm(ahead)), 1e-6)
+            side = np.cross(ahead, (0.31, 0.2, 0.93))
+            side /= max(float(np.linalg.norm(side)), 1e-6)
+            up = np.cross(ahead, side)
+            a = phase + turns * 2 * math.pi * i / n
+            path.append(tuple(q + (side * math.cos(a) + up * math.sin(a)) * r * 0.62))
+            thick.append(r * 0.6)
+        knotted(m, path, thick, sides, seed + k, mat, ridge=0.18, caps=False)
+
+
 def vista_ring_far(seed, radius):
     """An ancients' ring far off with a root through it."""
     m = lb.Mesh()
@@ -1451,11 +1493,12 @@ def vista_ring_far(seed, radius):
         turn = t * math.pi * 6.0
         rr = radius * (1.0 + 0.14 * math.cos(turn))
         winding.append((rr * math.cos(a), rr * math.sin(a) + radius * 0.28, math.sin(turn) * radius * 0.16))
-    knotted(m, winding, [radius * 0.07 for _ in winding], 8, seed + 1, "crown", caps=False)
-    for k in range(10):
-        a = 0.3 + 0.26 * k
-        lump(m, (radius * math.cos(a), radius * math.sin(a) + radius * 0.34, rng.uniform(-0.1, 0.1) * radius), radius * rng.uniform(0.07, 0.15),
-             seed + 10 + k, rng.uniform(0.7, 1.0))
+    rope(m, winding, [radius * 0.085 for _ in winding], seed + 1, "crown", 2, 5.0)
+    for k in range(9):
+        a = 0.3 + 0.3 * k
+        size = radius * rng.uniform(0.09, 0.17)
+        cloud(m, (radius * math.cos(a), radius * math.sin(a) + radius * 0.36, rng.uniform(-0.1, 0.1) * radius), size,
+              seed + 10 + k * 7, rng.uniform(0.75, 1.0))
     return m
 
 
@@ -1473,11 +1516,15 @@ def vista_tower(seed, height):
         r = height * (0.13 - 0.07 * t)
         pts.append((r * math.cos(a), height * 0.82 * t + 6, r * math.sin(a)))
         radii.append(height * (0.04 - 0.028 * t))
-    knotted(m, pts, radii, 8, seed + 1, "crown", caps=False)
-    for k in range(9):
-        t = 0.55 + 0.05 * k
-        lump(m, (rng.uniform(-0.12, 0.12) * height, height * t, rng.uniform(-0.12, 0.12) * height), height * rng.uniform(0.04, 0.085),
-             seed + 10 + k, rng.uniform(0.7, 1.0))
+    rope(m, pts, radii, seed + 1, "crown", 3, 4.0)
+    for k in range(8):
+        t = 0.55 + 0.06 * k
+        a = k * 2.4
+        far = height * rng.uniform(0.07, 0.16)
+        head = (far * math.cos(a), height * t, far * math.sin(a))
+        knotted(m, [(0.0, height * (t - 0.08), 0.0), head], [height * 0.012, height * 0.005], 6, seed + 60 + k, "crown",
+                caps=False)
+        cloud(m, head, height * rng.uniform(0.05, 0.095), seed + 10 + k * 7, rng.uniform(0.75, 1.0))
     return m
 
 
@@ -1493,10 +1540,10 @@ def vista_heap(seed, span, height):
         pts = [(math.cos(a) * r, 52, math.sin(a) * r), (math.cos(a + sway) * r * 0.55, height * rng.uniform(0.34, 0.6), math.sin(a + sway) * r * 0.55),
                (math.cos(a + 2.2 * sway) * r * 0.2, height * rng.uniform(0.6, 0.95), math.sin(a + 2.2 * sway) * r * 0.2),
                (math.cos(a + 3.0) * r * 0.1, height * rng.uniform(0.8, 1.2), math.sin(a + 3.0) * r * 0.1)]
-        knotted(m, pts, [rng.uniform(34, 60), 30, 20, 6], 9, seed + k, ridge=0.2, caps=False)
+        rope(m, pts, [rng.uniform(38, 66), 32, 21, 7], seed + k * 5, "bark", 2, 1.3, 5)
     for k in range(14):
-        lump(m, (rng.uniform(-span, span) * 0.22, height * rng.uniform(0.85, 1.25), rng.uniform(-span, span) * 0.22), rng.uniform(56, 110),
-             seed + 40 + k, rng.uniform(0.7, 1.0))
+        cloud(m, (rng.uniform(-span, span) * 0.24, height * rng.uniform(0.85, 1.25), rng.uniform(-span, span) * 0.24),
+              rng.uniform(52, 100), seed + 40 + k * 7, rng.uniform(0.75, 1.0))
     return m
 
 

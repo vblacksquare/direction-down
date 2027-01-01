@@ -923,10 +923,19 @@ def wind_tree(m, seed, axis, girth, wind, height, roots=None, flare=None):
         crowns += [(tk.along(lead, 0.8)[0] + (0.0, unit * 0.35, 0.0), 1.1, 1.0),
                    (tk.along(spurs[0][0], 0.97)[0], 0.75, 0.75),
                    (tk.along(two, 0.74)[0] + way * unit * 0.3, 0.8, 0.85)]
+    # Each is a few tufts one over another with sky between them, not one mat: (down the wind, up, across, size).
+    tufts = ((0.0, 0.34, 0.0, 0.74), (1.05, 0.0, 0.5, 0.58), (0.7, -0.42, -0.55, 0.5), (1.85, -0.22, -0.05, 0.36))
     for n, (centre, size, light) in enumerate(crowns):
         rx = unit * size
-        wind_pad(m, centre + np.array((0.0, rx * 0.1, 0.0)), rx, wind, seed + 80 + n, light,
-                 int(np.clip(round(7 + rx * 6), 9, 15)), 0.36, 1.8)
+        for k, (down, up, across, part) in enumerate(tufts[:3] if small else tufts):
+            r = rx * part * rng.uniform(0.85, 1.15)
+            at = centre + way * rx * down + side * rx * across * rng.uniform(0.6, 1.3) + (0.0, rx * up, 0.0)
+            wind_pad(m, at, r, wind, seed + 80 + n * 5 + k, light * (1.06 if up > 0.0 else 0.86),
+                     int(np.clip(round(5 + r * 6), 6, 11)), 0.4, 1.75, False)
+            if k:  # the twig it grows on
+                tk.tube(m, [centre - (0.0, rx * 0.12, 0.0), (centre + at) / 2 + (0.0, rx * 0.06, 0.0), at - way * r * 0.5],
+                        [max(rx * 0.07, 0.015), max(rx * 0.045, 0.012), 0.01], seed + 150 + n * 5 + k, 3, tk.BARK, 0.0,
+                        cap0=None, smooth=False)
     for n in range(4 if small else 8):  # leaves torn off
         centre = crowns[rng.randint(len(crowns))][0] + way * rng.uniform(1.6, 2.6) * unit \
             + side * rng.uniform(-0.8, 0.8) * unit + (0.0, rng.uniform(-0.7, 0.5) * unit, 0.0)

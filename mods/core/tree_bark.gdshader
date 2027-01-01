@@ -16,6 +16,8 @@ uniform float moss_amount = 1.0;
 uniform float normal_depth = 1.0;
 uniform vec3 glow_color : source_color = vec3(0.42, 0.78, 1.0);
 uniform float glow_energy = 1.1;
+// How far the grain is drawn down to its mean colour and broken across: pale wood up close is all stripes.
+uniform float soften = 0.0;
 uniform bool triplanar = false;
 uniform bool of_roots = false;
 
@@ -58,8 +60,12 @@ void fragment() {
 	}
 	float height = alb.a;
 	// A great limb is seen whole: its grain is drawn softer, or it reads as stripes.
-	float softened = of_roots ? 0.3 : 0.0;
+	float softened = of_roots ? 0.3 : soften;
 	alb.rgb = mix(alb.rgb, textureLod(bark_albedo, uv, 16.0).rgb, softened);
+	if (soften > 0.0) {
+		// Blotches across the grain, so that no furrow runs on from the foot to the top.
+		alb.rgb *= 1.0 + (vnoise(uv * vec2(5.0, 7.0)) - 0.5) * soften + (vnoise(uv * vec2(13.0, 19.0)) - 0.5) * soften * 0.6;
+	}
 	float shade = 1.0;
 	float near = 0.0;
 	float tone = 0.5;

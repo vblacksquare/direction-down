@@ -306,7 +306,7 @@ def root_plate(seed):
         plate = [(-4.0, 0.4, 3.0), (-3.9, 5.8, 3.0), (-2.4, 6.9, 3.1), (0.0, 6.5, 3.0), (2.4, 7.0, 2.9), (3.9, 5.7, 3.0),
                  (4.0, 0.3, 3.0)]
         trees.web_root(p.aerial, plate, [0.95, 1.7, 1.8, 2.0, 1.75, 1.7, 0.95], seed + 1, trees.dry_ground, -0.4, 20.0, 9,
-                       ribs=1.5, mat=trees.tk.BARK, base=1.5)
+                       ribs=1.5, mat=trees.tk.DEAD, base=1.5)
         for k in range(15):
             a = 2 * math.pi * k / 15 + rng.uniform(-0.18, 0.18)
             reach = rng.uniform(8.0, 12.6)
@@ -331,7 +331,7 @@ def root_plate(seed):
         fine = [trunk_pts[0], (0.25, 4.7, -0.1), (0.4, 4.4, -1.5), trunk_pts[1], (-0.1, 2.7, -8.2), trunk_pts[2], trunk_pts[3]]
         radii = [2.75, 2.65, 2.55, 2.45, 2.25, 1.95, 1.6]
         first = len(p.aerial.v)
-        trees.web_root(p.aerial, fine, radii, seed + 2, trees.dry_ground, -0.4, 20.0, 12, 0.86, mat=trees.tk.BARK, base=1.65, wall_from=1)
+        trees.web_root(p.aerial, fine, radii, seed + 2, trees.dry_ground, -0.4, 20.0, 12, 0.86, mat=trees.tk.DEAD, base=1.65, wall_from=1)
         # The way under the trunk by the plate stays open (no boxes stand there): neither wall nor ribs go down into it.
         trees._ribs(p.aerial, fine[2:], radii[2:], seed + 2, trees.dry_ground, -0.4, 20.0, 0.86, 1.7, 1.65)
         # Moss has taken its back: "near the ground" is what the wood's shader grows it by.
@@ -346,6 +346,32 @@ def root_plate(seed):
             trees.wood(p.aerial, along, [r * 0.2 for r in radii], seed + 70 + k, 6, 0.18, cap0="point", twist=0.6)
         for z, x, top in ((-2.0, 0.3, 5.6), (-6.0, 0.4, 5.0), (-10.0, -0.5, 4.0), (-11.9, -1.3, 2.4)):
             p.solid_box(x, z, 3.2, 3.6, -0.3, top, "bone", tint=0.3)
+        # Not a wall of bark: roots cross its sides aslant with dark hollows between them, and moss hangs off its back.
+        spine = [np.array(q, float) for q in fine]
+        for k, (t, side) in enumerate(((0.3, 1.0), (0.42, -1.0), (0.55, 1.0), (0.68, -1.0), (0.78, 1.0), (0.9, -1.0))):
+            i = min(int(t * (len(spine) - 1)), len(spine) - 2)
+            part = t * (len(spine) - 1) - i
+            q = spine[i] + (spine[i + 1] - spine[i]) * part
+            r = radii[i] + (radii[i + 1] - radii[i]) * part
+            along_ = spine[i + 1] - spine[i]
+            along_[1] = 0.0
+            along_ /= max(float(np.linalg.norm(along_)), 1e-6)
+            across = np.array((-along_[2], 0.0, along_[0])) * side
+            lean = along_ * dice.choice((-1.0, 1.0)) * dice.uniform(0.8, 1.6)
+            trees.wood(p.aerial, [q + (0.0, r * 0.95, 0.0), q + across * r * 0.92 + (0.0, r * 0.35, 0.0) + lean * 0.5,
+                                  np.array((q[0], q[1] * 0.35, q[2])) + across * (r * 0.92) + lean,
+                                  np.array((q[0], -0.3, q[2])) + across * (r * 1.02) + lean * 1.4],
+                       [r * 0.2, r * 0.24, r * 0.2, r * 0.1], seed + 120 + k, 6, 0.2, cap0="point", twist=0.8)
+            # The hollow beside it: a dark mouth sunk in the side.
+            mouth_at = q + across * (r * 0.89) - lean * 0.5 + (0.0, -r * 0.1, 0.0)
+            ring_ = [p.aerial.vert(mouth_at + along_ * math.cos(a) * r * 0.3 + np.array((0.0, math.sin(a) * r * 0.42, 0.0))
+                                   + across * 0.06, trees.HOLLOW) for a in np.linspace(0, 2 * math.pi, 8)[:-1]]
+            middle = p.aerial.vert(mouth_at - across * r * 0.2, trees.HOLLOW)
+            for n in range(len(ring_)):
+                p.aerial.tri(ring_[n], ring_[(n + 1) % len(ring_)], middle, "bone", 1.0, mouth_at - across * r * 3.0)
+        trees.drape(p.aerial, [(-2.6, 7.2, 3.2), (0.0, 6.9, 3.4), (2.8, 7.2, 3.1)], 3.0, seed + 97, 0.95, 2.0)
+        trees.drape(p.aerial, [(-1.6, 5.4, -4.0), (-2.2, 4.4, -8.0), (-2.6, 3.2, -11.0)], 2.4, seed + 98, 0.9, 1.9)
+
         # Torn and hollow where it broke off.
         end, back = np.array(trunk_pts[3]), np.array(trunk_pts[2])
         d = (end - back) / np.linalg.norm(end - back)

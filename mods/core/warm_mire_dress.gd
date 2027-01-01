@@ -11,7 +11,7 @@ const TreeView := preload("tree_view.gd")
 ## shelf fungi on it and rags of olive moss.
 const TREES := {
 	"dead": {"tint": Vector3(1.34, 1.34, 1.24), "colour_kept": 0.36, "moss_amount": 0.55,
-			"moss_tint": Vector3(1.15, 1.22, 0.85), "normal_depth": 0.55},
+			"moss_tint": Vector3(1.15, 1.22, 0.85), "normal_depth": 0.55, "soften": 0.34},
 	# The bark that is left on the fallen giant.
 	"bark": {"tint": Vector3(1.05, 1.02, 0.92), "colour_kept": 0.55, "moss_amount": 0.8, "moss_tint": Vector3(1.15, 1.22, 0.85)},
 	# The wood of a break, and the shelf fungi: ochre against the grey.

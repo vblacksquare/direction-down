@@ -631,9 +631,10 @@ def trunk(p, x, z, r, height, seed, branches=4, root_count=5, wet=False, lean=1.
         hs = (0.0, 1.4, 4.4, knee + 0.8 * r, height * 0.66, height)
         ws = (1.55, 1.38, 1.32, 1.38, 1.06, 0.82)
     elif split:
-        ws = (1.12, 1.1, 1.06, 1.6, 1.22, 1.02)
+        # Over a walker's head the bole is as thick as it likes: thick and gnarled, as drawn.
+        ws = (1.12, 1.1, 1.14, 1.85, 1.52, 1.24)
     else:
-        ws = (1.16, 1.14, 1.08, 1.22, 0.82, 0.52)
+        ws = (1.16, 1.14, 1.16, 1.55, 1.18, 0.76)
     order = np.argsort(hs, kind="stable")
     ys_, ws_ = [hs[i] for i in order], [ws[i] for i in order]
 
@@ -740,7 +741,7 @@ def trunk(p, x, z, r, height, seed, branches=4, root_count=5, wet=False, lean=1.
         length *= 1.25 if not great else 0.85
         rr = radius_of(min(yy, height))
         at = (axis(yy)[0] + math.cos(angle) * rr * 0.6, yy, axis(yy)[1] + math.sin(angle) * rr * 0.6)
-        path = bough(p.aerial, p.aerial, at, angle, length, rr * share * (0.85 if great else 1.0), seed + 20 + k,
+        path = bough(p.aerial, p.aerial, at, angle, length, rr * share * (0.85 if great else 1.15), seed + 20 + k,
                      rise * 0.6, droop * 0.5, twigs=(5 if great else 3) if r >= 0.5 else 2,
                      sides=7 if great else (5 if r >= 0.5 else 4), ground=ground, moss=1.0 if big or k % 2 == 0 else 0.7)
         used.append((path, length, angle))

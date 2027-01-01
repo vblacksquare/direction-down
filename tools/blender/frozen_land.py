@@ -101,10 +101,10 @@ def falls(p, seed, top_points, drop, run, thick=0.45):
         fb.icicles(p.decor, (x - 0.4, y - 0.1, z + dz * 0.2), (x + 0.4, y - 0.1, z + dz * 0.2), 3, min(drop * 0.4, 2.5), seed + n)
 
 
-def snow_on(m, spine, radii, seed, deep=1.0, steep=0.85, face=None, keep=None):
+def snow_on(m, spine, radii, seed, deep=1.0, steep=0.85, wide=0.16):
     """Snow lying along the back of a limb (tree_kit.tube gives its spine): a soft ridge where the wood lies level
-    enough to hold it, thinned away where it climbs and where it runs into the ground. With `face` (a direction) it
-    is instead the snow driven against that side of a standing limb, on the rings `keep` allows."""
+    enough to hold it, thinned away where it climbs and where it runs into the ground. `wide`: how far its edges lie
+    out over the sides of the limb, in its radii."""
     rng = np.random.RandomState(seed)
     n = len(spine)
     rings, holds = [], []
@@ -112,23 +112,19 @@ def snow_on(m, spine, radii, seed, deep=1.0, steep=0.85, face=None, keep=None):
         q, r = spine[i], radii[i]
         t = spine[min(i + 1, n - 1)] - spine[max(i - 1, 0)]
         t = t / max(float(np.linalg.norm(t)), 1e-9)
-        want = np.array((0.0, 1.0, 0.0)) if face is None else np.array(face, float)
+        want = np.array((0.0, 1.0, 0.0))
         up = want - t * float(np.dot(want, t))
         up = up / max(float(np.linalg.norm(up)), 1e-9)
         side = np.cross(t, up)
-        if face is None:
-            hold = float(np.clip((steep - abs(t[1])) / 0.3, 0.0, 1.0)) * float(np.clip(q[1] / 0.5, 0.0, 1.0))
-        else:  # in patches: the wind packs it into some of the furrows only
-            hold = 1.0 if keep(q) and rng.uniform() < 0.55 else 0.0
+        hold = float(np.clip((steep - abs(t[1])) / 0.3, 0.0, 1.0)) * float(np.clip(q[1] / 0.5, 0.0, 1.0))
         if i in (0, n - 1):
             hold *= 0.2
-        lie = (0.015 + r * (0.5 if face is None else 0.12)) * deep * hold * rng.uniform(0.35, 1.65)
+        lie = (0.015 + r * 0.5) * deep * hold * rng.uniform(0.55, 1.45)
         ring = []
         for a, shade in ((-1.15, 0.84), (0.0, 1.0), (1.15, 0.84)):  # round the back: (angle from the top, shade)
             edge = a != 0.0
-            far = r * (0.86 + (0.16 if edge else 0.32) * hold) + (0.0 if edge else lie)
-            turn = a * (1.0 if face is None else rng.uniform(0.35, 0.85))
-            ring.append(m.vert(q + (side * math.sin(turn) + up * math.cos(turn)) * far, (shade, shade, shade)))
+            far = r * (0.86 + (wide if edge else 0.32) * hold) + (0.0 if edge else lie)
+            ring.append(m.vert(q + (side * math.sin(a) + up * math.cos(a)) * far, (shade, shade, shade)))
         rings.append(ring)
         holds.append(hold)
     for i in range(n - 1):
@@ -178,7 +174,7 @@ def twigs_of(m, snow, spine, radii, rng, seed, height, count):
         s, q = tk.tube(m, [at, mid, tip], [r, r * 0.65, height * 0.0022], seed + k, 3, tk.BARK, 0.1, cap0=None,
                        smooth=False)
         if k % 2 == 0:
-            snow_on(snow, s, q, seed + 40 + k, 1.1)
+            snow_on(snow, s, q, seed + 40 + k, 2.0, 0.9, 0.3)
         # Its fork.
         end = mid + (side * -0.5 + np.array((0.0, rng.uniform(0.3, 0.9), 0.0)) + way * 0.3) * long * 0.45
         tk.tube(m, [mid, end], [r * 0.5, height * 0.0018], seed + 60 + k, 3, tk.BARK, 0.0, cap0=None, smooth=False)
@@ -196,7 +192,6 @@ def frost_tree(m, seed, x, z, height, lean):
     blow = lean if np.linalg.norm(lean) > height * 0.03 else np.array((1.0, 0.4)) * height * 0.06
     blow = blow / np.linalg.norm(blow)
     cross = np.array((-blow[1], blow[0]))
-    weather = np.array((-blow[0], 0.25, -blow[1]))  # the side the snow is driven against
     foot_y = min(height * 0.2, 1.8)
     # Up to the height of a man the middle of the trunk is where the hidden post of its box is (`tree`).
     bend = [(0.0, np.zeros(2)), (foot_y, lean * 0.2 * foot_y / (height * 0.3)),
@@ -209,10 +204,6 @@ def frost_tree(m, seed, x, z, height, lean):
         ox = float(np.interp(y, ys, [b[1][0] for b in bend]))
         oz = float(np.interp(y, ys, [b[1][1] for b in bend]))
         return np.array((x + ox + math.cos(angle) * far, y, z + oz + math.sin(angle) * far))
-
-    def windward(q):
-        off = q - at(q[1])
-        return height * 0.08 < q[1] < height * 0.52 and off[0] * weather[0] + off[2] * weather[2] > g * 0.3
 
     snow = lb.Mesh()
     # The heart of the trunk: it fills what lies between the strands and hides the post.
@@ -228,8 +219,9 @@ def frost_tree(m, seed, x, z, height, lean):
             (way + math.pi * 1.12 + rng.uniform(-0.3, 0.3), height * 0.42, height * 0.85)]
     for k in range(3):
         a = first + 2 * math.pi * k / 3
-        root = g * rng.uniform(2.9, 3.6)
-        pts = [at(-0.12, a - 0.9, root), at(g * 0.36, a - 0.5, root * 0.56), at(g * 1.25, a - 0.05, g * 0.8),
+        # Low, and drawn in close: what stops a walker is the post, and a root as high as a knee would be walked through.
+        root = g * rng.uniform(2.2, 2.7)
+        pts = [at(-0.16, a - 0.9, root), at(g * 0.06, a - 0.5, root * 0.6), at(g * 1.25, a - 0.05, g * 0.72),
                at(height * 0.23, a + 1.25, g * 0.64), at(height * 0.4, a + 2.4, g * 0.54), at(fork, a + 3.3, g * 0.42)]
         radii = [g * 0.16, g * 0.4, g * 0.64, g * 0.58, g * 0.52, g * 0.48]
         angle, reach, top = ends[k]
@@ -241,11 +233,11 @@ def frost_tree(m, seed, x, z, height, lean):
         pts += [one, two, end]
         radii += [g * 0.32, g * 0.2, g * 0.05]
         spine, rad = tk.tube(m, pts, radii, seed + 11 * (k + 1), sides, tk.BARK, 0.26, twist=1.4, step=step)
-        snow_on(snow, spine, rad, seed + 13 * (k + 1), 1.7)
-        snow_on(snow, spine, rad, seed + 17 * (k + 1), face=weather, keep=windward)
         # Twigs and ice on the bough itself, past the fork.
         from_ = next(i for i in range(len(spine)) if spine[i][1] > fork * 0.98)
         limb, thick = spine[from_:], rad[from_:]
+        # Snow lies on the boughs past the fork only: down the twisted trunk it would read as stripes of paint.
+        snow_on(snow, limb, thick, seed + 13 * (k + 1), 3.0, 0.9, 0.34)
         twigs_of(m, snow, limb, thick, rng, seed + 100 * (k + 1), height, 5 if great else (2 if small else 3))
         hung_ice(snow, limb, thick, seed + 200 * (k + 1), height * 0.15, 0.7 if great else 0.5)
     # Lesser limbs low on the trunk, on the sides the great ones leave bare.
@@ -256,19 +248,20 @@ def frost_tree(m, seed, x, z, height, lean):
         a = at(height * h)
         b = a + np.array((math.cos(angle) * reach, reach * rng.uniform(0.35, 0.7), math.sin(angle) * reach)) * height
         spine, rad = crooked_limb(m, a, b, g * 0.4, g * 0.05, rng, seed + 400 + k, sides, step=step)
-        snow_on(snow, spine, rad, seed + 410 + k, 1.5)
+        snow_on(snow, spine, rad, seed + 410 + k, 2.6, 0.93, 0.34)
         twigs_of(m, snow, spine, rad, rng, seed + 420 + k * 10, height, 3 if great else 2)
         hung_ice(snow, spine, rad, seed + 430 + k, height * 0.12, 0.55)
     # Two more roots, thin, between the strands.
     for k in range(2):
         a = first + 2 * math.pi * (k + 0.55) / 3 + rng.uniform(-0.2, 0.2)
-        far = g * rng.uniform(2.4, 3.2)
-        spine, rad = tk.tube(m, [at(g * 1.0, a, g * 0.6), at(g * 0.3, a + 0.12, far * 0.6), at(-0.1, a + 0.35, far)],
+        far = g * rng.uniform(2.0, 2.5)
+        spine, rad = tk.tube(m, [at(g * 1.0, a, g * 0.6), at(g * 0.05, a + 0.12, far * 0.6), at(-0.18, a + 0.35, far)],
                              [g * 0.36, g * 0.28, g * 0.07], seed + 500 + k, 4 if not great else 6, tk.BARK, 0.15,
                              cap0=None, step=step)
-        snow_on(snow, spine, rad, seed + 510 + k, 0.6)
-    # A lump of snow caught in the fork.
-    drifted(snow, at(fork - g * 0.5, way, g * 0.2), g * 0.62, g * 0.36, seed + 600)
+    # A lump of snow caught in the fork, and two drifts up against the foot.
+    drifted(snow, at(fork - g * 0.5, way, g * 0.2), g * 0.8, g * 0.52, seed + 600)
+    for k, (angle, far, wide_) in enumerate(((way + 2.2, 1.3, 0.8), (way + 4.6, 1.2, 0.66))):
+        drifted(snow, at(-0.06, angle, g * far), g * wide_, g * 0.22, seed + 601 + k)
     return snow
 
 
