@@ -68,7 +68,8 @@ var hint: Callable
 ## a try; [] for nothing. result: won, cost, health, gold, item, spent.
 var report: Callable
 ## Client: func(world, object) -> String: words that stand over the picture of whoever is within `words_reach` metres of
-## it, as those of the fog past the border of the map do, and instead of them (BorderWords); "" while it has none.
+## it, as those of the fog past the border of the map do, and instead of them (BorderWords); "" while it has none:
+## the fog round it is silent then too.
 var words: Callable
 var words_reach := 30.0
 # --- Choices (trade) ---------------------------------------------------------

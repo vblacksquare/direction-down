@@ -72,6 +72,8 @@ func _check_objects() -> void:
 	said.text = ""
 	shown.follow(0.0, 10.0, Vector3(100.0, 0.0, 0.0))
 	_check("it may fall silent", shown.visible, false)
+	shown.follow(50.0, 10.0, Vector3(100.0, 0.0, 0.0))
+	_check("... and the fog round it is silent too", shown.visible, false)
 	shown.free()
 	world.free()
 	Content.map_objects.erase(def.id)

@@ -49,18 +49,19 @@ func _init(world: World = null) -> void:
 func follow(outside: float, delta: float, at: Vector3 = Vector3.INF) -> void:
 	_out = outside >= (GO_AT if _out else COME_AT)
 	var said := _said_at(at)
-	var from := said if said != "" else FOG if _out else ""
+	# Near an object with words the fog is silent, even while the object is.
+	var from := said if _speaker >= 0 else FOG if _out else ""
 	# On a quick return the words still fading stay the same ones; others wait until they are gone.
 	if _shown <= 0.0 and from != "":
 		_from = from
-		words.text = said.to_upper() if said != "" else _text()
+		words.text = said.to_upper() if _speaker >= 0 else _text()
 	var stay := from != "" and from == _from
 	_shown = move_toward(_shown, 1.0 if stay else 0.0, delta / (COME if stay else GO))
 	visible = _shown > 0.0 and words.text != ""
 	words.modulate.a = smoothstep(0.0, 1.0, _shown)
 
 
-## What an object near `at` has to say, "" for nothing.
+## What the object near `at` has to say, "" for nothing; `_speaker` is whose word it is.
 func _said_at(at: Vector3) -> String:
 	var was := _speaker
 	_speaker = -1
@@ -72,10 +73,8 @@ func _said_at(at: Vector3) -> String:
 			continue
 		if at.distance_to(object.pos) > def.words_reach + (LINGER if int(object.id) == was else 0.0):
 			continue
-		var text := str(def.words.call(_world, object))
-		if text != "":
-			_speaker = int(object.id)
-			return text
+		_speaker = int(object.id)
+		return str(def.words.call(_world, object))
 	return ""
 
 
