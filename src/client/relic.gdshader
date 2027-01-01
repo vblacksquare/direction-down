@@ -42,10 +42,8 @@ varying float mist;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	// Every face of a wall of single stones looks its own way, if only by a little.
-	vec3 way = floor(normalize(NORMAL) * 60.0 + 0.5);
-	own_piece = shuffle * fract(sin(vec3(dot(way, vec3(12.99, 78.23, 37.72)), dot(way, vec3(39.35, 11.14, 83.16)),
-			dot(way, vec3(73.16, 52.24, 9.15)))) * 43758.5453);
+	// The alpha of the vertex colour tells the single stones of a wall apart (SOFT_EDGED in level_blocks.py).
+	own_piece = shuffle * fract(floor(COLOR.a * 255.0 + 0.5) * vec3(0.3819, 0.7236, 0.1459));
 	// Where clouds pass, stone takes only half their shade and stands a tone lighter: against the pale haze it would
 	// read as a black cut-out. None of this indoors.
 	vec3 sky = mix(vec3(1.0), cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME), 0.5) * mix(1.0, 1.3, cloud_shade);

@@ -38,7 +38,11 @@ lb.MATERIALS[THING] = ((0.3, 0.26, 0.22), 0.0, True)
 # The rough stone the mill is built of, block by block (barren_fields_look.gd dresses it).
 FIELDSTONE = "bf_fieldstone"
 lb.MATERIALS[FIELDSTONE] = lb.MATERIALS["native_stone"]
-lb.ROCK_TINTS[FIELDSTONE] = 1.6
+lb.SOFT_EDGED.add(FIELDSTONE)
+# Boulders and fallen stones: the same stone, rounded by the wind.
+BOULDER = "bf_boulder"
+lb.MATERIALS[BOULDER] = lb.MATERIALS["native_stone"]
+lb.SMOOTH.add(BOULDER)
 _weather = lb.weather
 
 
@@ -158,6 +162,59 @@ def drum(m, cx, cz, rings, colour, sides=8, shade=0.5, rot=0.0, cap=True, tones=
             m.tri(ids[-1][i], ids[-1][(i + 1) % sides], top, THING, 1.0, (cx, rings[-1][0] - 1.0, cz))
 
 
+
+
+def _sphere(times):
+    """A ball of triangles: directions and faces."""
+    t = (1.0 + math.sqrt(5.0)) / 2.0
+    pts = [np.array(q) / math.hypot(1.0, t) for q in ((-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t),
+                                                       (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1))]
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4),
+             (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(times):
+        half = {}
+
+        def mid(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in half:
+                q = pts[a] + pts[b]
+                pts.append(q / np.linalg.norm(q))
+                half[key] = len(pts) - 1
+            return half[key]
+        faces = [f for a, b, c in faces for ab, bc, ca in [(mid(a, b), mid(b, c), mid(c, a))]
+                 for f in ((a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca))]
+    return np.array(pts), faces
+
+
+angular_rock = lb.rock_part
+
+
+def boulder(m, box, seed, mat=None, layered=True):
+    """A boulder inside its box, reaching the top: broad worn faces that turn softly into one another."""
+    cx, cy, cz, sx, sy, sz = box
+    if min(sx, sz) <= 0.85 and sy >= 0.45:
+        # A thin one is a wall to a walker (on a slope it reaches further down than this box tells): the angular boulder
+        # fills its box, a round one leaves a way through.
+        angular_rock(m, box, seed, BOULDER, layered)
+        return
+    rng = np.random.RandomState(seed)
+    ways, faces = _sphere(2)
+    cuts = rng.normal(size=(9, 3))
+    cuts /= np.linalg.norm(cuts, axis=1)[:, None]
+    deep = rng.uniform(0.55, 0.95, 9)
+    # How far it is to each cut along every direction; the nearest wins, and where two are as near the edge is round.
+    near = np.maximum(ways @ cuts.T, 0.02) / deep
+    reach = 1.0 / np.power(np.sum(np.power(near, 14.0), axis=1) + 0.3, 1.0 / 14.0)
+    pts = ways * reach[:, None]
+    low, high = pts.min(axis=0), pts.max(axis=0)
+    pts = (pts - (low + high) / 2.0) / (high - low) * 2.0
+    pts = np.sign(pts) * np.abs(pts) ** 0.88
+    pts = pts * np.array((sx, 1.5 * sy, sz)) / 2.0 + np.array((cx, cy - 0.25 * sy, cz))
+    pts[:, 1] = np.maximum(pts[:, 1], cy - sy / 2)  # its lower part lies in the earth
+    shade = rng.uniform(0.94, 1.08)
+    ids = [m.vert(q, (shade, shade, shade)) for q in pts]
+    for a, b, c in faces:
+        m.tri(ids[a], ids[b], ids[c], BOULDER, 1.45, (cx, cy, cz))
 
 
 def stones(p, seed, big):
@@ -648,6 +705,7 @@ def main():
     lb.SPECS.clear()
     lb.catalogue = catalogue
     lb.weather = thing_weather
+    lb.rock_part = boulder
     lb.SCATTER = SCATTER
     lb.VISTA = VISTA
     lb.MEGA_TRIS = 40000

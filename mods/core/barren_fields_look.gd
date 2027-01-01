@@ -9,9 +9,11 @@ const ThingShader := preload("barren_fields_thing.gdshader")
 const MATERIAL := "bf_thing"
 const WOOD := "res://mods/core/level/barren_fields/things/wood_"
 const FIELDSTONE := "bf_fieldstone"
+const BOULDER := "bf_boulder"
 const STONE := Color(1.1, 1.09, 1.07)
 const STONE_DRAWN := 0.85
 const STONE_RELIEF := 0.55
+const ROUGH_RELIEF := 0.2
 const STONE_MOSS := 0.3
 const EARTH_DRAWN := 0.75
 
@@ -28,6 +30,7 @@ static func material() -> ShaderMaterial:
 
 
 static func register(api: ModApi, planet: String) -> void:
+	RelicMaterials.add(BOULDER, ["rock", STONE, 0.0, STONE_MOSS, 0.0, STONE_DRAWN])
 	RelicMaterials.add(FIELDSTONE, ["rock", STONE, 0.0, STONE_MOSS, 0.0, STONE_DRAWN])
 	api.on("level.dressed", func(ctx: Dictionary) -> void:
 		if PlanetDef.current == null or PlanetDef.current.id != planet:
@@ -42,11 +45,12 @@ static func register(api: ModApi, planet: String) -> void:
 			stone.set_shader_parameter("normal_strength", STONE_RELIEF)
 			stone.set_shader_parameter("colourful", 1.0)
 			stone.set_shader_parameter("moss", STONE_MOSS)
-		var rough := RelicMaterials.of(FIELDSTONE)
-		if rough:
-			rough.set_shader_parameter("normal_strength", STONE_RELIEF)
-			rough.set_shader_parameter("colourful", 1.0)
-			rough.set_shader_parameter("shuffle", 1.0)
+		for name: String in [FIELDSTONE, BOULDER]:
+			var rough := RelicMaterials.of(name)
+			if rough:
+				rough.set_shader_parameter("normal_strength", ROUGH_RELIEF)
+				rough.set_shader_parameter("colourful", 1.0)
+				rough.set_shader_parameter("shuffle", 1.0 if name == FIELDSTONE else 0.0)
 		var done := {}
 		for node: Node in level.find_children("*", "GeometryInstance3D", true, false):
 			var mesh: Mesh = null

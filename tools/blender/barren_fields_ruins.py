@@ -22,6 +22,9 @@ STONE = "native_stone"
 MILL_FOOT, MILL_EAVES, MILL_TOP = 0.9, 17.0, 22.4
 HUB = (18.0, 5.4)  # y, z
 SAIL = 12.8
+# The doorway: where its arch springs from, the inner and the outer radius of its stones, and the line in between that the
+# stones of the wall are cut along.
+SPRING, ARCH_IN, ARCH_OUT, ARCH_CUT = 3.0, 1.02, 1.58, 1.3
 
 
 def hold(p, cx, cz, sx, sz, y0, y1):
@@ -37,20 +40,50 @@ def hold_round(p, r, y0, y1, cx=0.0, cz=0.0):
         hold(p, cx, cz, 2 * r * a, 2 * r * b, y0, y1)
 
 
-def block(m, lo, hi, tint, rng, chips=0):
-    """One stone of a wall between two rings of four corners."""
-    faces = lb.prism([lo, hi], 1.08)
+def soften(faces, out, size, rng):
+    """Takes the edges off the face of a solid that looks along `out`: what the weather does to a stone in a wall."""
+    def normal(poly):
+        a, b, c = (np.array(poly[k]) for k in (0, 1, 2))
+        n = np.cross(b - a, c - a)
+        return n / max(np.linalg.norm(n), 1e-9)
+
+    turned = [normal(poly) for poly, _ in faces]
+    face = max(range(len(faces)), key=lambda k: float(np.dot(turned[k], out)))
+    poly = faces[face][0]
+    size = min(size, 0.15 * min(math.dist(p, q) for p, q in zip(poly, poly[1:] + poly[:1]) if math.dist(p, q) > 0.1))
+    cuts = []
+    for p, q in zip(poly, poly[1:] + poly[:1]):
+        for k, (other, _) in enumerate(faces):
+            if k != face and all(any(max(abs(e[a] - c[a]) for a in range(3)) < 1e-4 for c in other) for e in (p, q)):
+                n = turned[face] * rng.uniform(0.8, 1.2) + turned[k]
+                n /= np.linalg.norm(n)
+                cuts.append((n, min(float(np.dot(n, p)), float(np.dot(n, q))) - size * rng.uniform(0.5, 0.9)))
+                break
+    for n, d in cuts:
+        faces = lb.clip(faces, tuple(n), d, 0.9)
+    return faces
+
+
+def block(m, lo, hi, tint, rng, chips=0, out=None, cut=None):
+    """One stone of a wall between two rings of four corners. `out`: where its weathered face looks; `cut`: a plane
+    (normal, distance) behind which it stays."""
+    faces = lb.prism([lo, hi], 1.05)
+    if cut:
+        faces = lb.clip(faces, cut[0], cut[1], 1.0)
     if chips:
-        faces = lb.chip(faces, rng, 0.14, chips)
+        faces = lb.chip(faces, rng, 0.12, chips)
+    if out is not None:
+        faces = soften(faces, np.array(out), 0.1, rng)
     lb.add_solid(m, faces, FIELDSTONE, rng, tint)
 
 
-def wedge(m, a0, a1, r_in, r_out, y0, y1, tint, rng, lean=0.0, chips=0):
+def wedge(m, a0, a1, r_in, r_out, y0, y1, tint, rng, lean=0.0, chips=0, cut=None):
     """A stone of a round wall, from angle a0 to a1; `lean`: how far its top draws in."""
     def ring(y, back):
         return [(r * math.cos(a), y, r * math.sin(a)) for r, a in
                 ((r_in - back, a0), (r_out - back, a0), (r_out - back, a1), (r_in - back, a1))]
-    block(m, ring(y0, 0.0), ring(y1, lean), tint, rng, chips)
+    mid = (a0 + a1) / 2
+    block(m, ring(y0, 0.0), ring(y1, lean), tint, rng, chips, (math.cos(mid), 0.0, math.sin(mid)), cut)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -60,6 +93,21 @@ def wedge(m, a0, a1, r_in, r_out, y0, y1, tint, rng, lean=0.0, chips=0):
 def mill_radius(y):
     t = min(max((y - MILL_FOOT) / (MILL_EAVES - MILL_FOOT), 0.0), 1.0)
     return 4.85 - 1.6 * t ** 0.8
+
+
+def _round_wall(at, normal):
+    """The wall of the mill is lit as the round it is: its stones turn from light to shade one after another."""
+    r = math.hypot(at[0], at[2])
+    if at[1] < MILL_FOOT - 0.1 or not 2.8 < r < 5.4:
+        return normal
+    n = np.array((at[0] / r, 0.1, at[2] / r))
+    if float(np.dot(n, normal)) < 0.8:
+        return normal
+    n = n * 0.8 + normal * 0.2
+    return n / np.linalg.norm(n)
+
+
+lb.ROUNDED[FIELDSTONE] = _round_wall
 
 
 def _off(a, b):
@@ -88,16 +136,22 @@ def mill(p, seed):
     while y < MILL_EAVES - 0.3:
         high = rng.uniform(0.62, 1.02) * (1.12 if y < 4.0 else 1.0)
         top = min(y + high, MILL_EAVES)
-        if MILL_EAVES - top < 0.45:
-            top = MILL_EAVES
+        for line in (SPRING, SPRING + ARCH_OUT, MILL_EAVES):  # no joint runs close to these
+            if y < line < top + 0.45:
+                top = line
         r = mill_radius(y)
         count = int(round(2 * math.pi * r / rng.uniform(1.45, 2.05)))
         edges = np.cumsum(rng.uniform(0.65, 1.35, count))
         edges = np.concatenate([[0.0], edges / edges[-1]]) * 2 * math.pi + course * 0.37
         middle = (y + top) / 2
-        for a0, a1 in zip(edges, edges[1:]):
+        stones = list(zip(edges, edges[1:]))
+        doorway = middle < SPRING + ARCH_OUT
+        if doorway:  # a stone over the middle of the door is two, one for each side
+            stones = [s for a0, a1 in stones for at in [front + 2 * math.pi * round(((a0 + a1) / 2 - front) / (2 * math.pi))]
+                      for s in ([(a0, at), (at, a1)] if a0 < at < a1 else [(a0, a1)])]
+        for a0, a1 in stones:
             # A stone that reaches into an opening is cut at its jamb.
-            for at, half in [(front, 1.45 / r)] * (middle < 3.9) + [(w, 0.48 / r) for w, wy in windows if abs(middle - wy) < 0.85]:
+            for at, half in [(w, 0.48 / r) for w, wy in windows if abs(middle - wy) < 0.85]:
                 lo, hi = at - half, at + half
                 turn = 2 * math.pi * round(((a0 + a1) / 2 - at) / (2 * math.pi))
                 lo, hi = lo + turn, hi + turn
@@ -113,10 +167,21 @@ def mill(p, seed):
             hole = 0.95 * math.sqrt(max((middle - 10.6) / (MILL_EAVES - 10.6), 0.0)) + rng.uniform(-0.1, 0.1)
             if middle > 10.8 and _off(mid, breach) < hole:
                 continue
-            tint = rng.uniform(0.8, 1.18) * (0.82 if rng.uniform() < 0.16 else 1.0) * (0.86 + 0.14 * min(middle / 5.0, 1.0))
-            out = r + rng.uniform(-0.05, 0.09)
-            wedge(m, a0 + 0.012, a1 - 0.012, r - 0.72, out, y + 0.015, top - 0.015, tint, rng, r - mill_radius(top),
-                  1 if rng.uniform() < 0.35 else 0)
+            # Round the door the stones of the wall are cut to the arch, and its own stones lie over the cut.
+            cut = None
+            if doorway and _off(mid, front) < 0.9:
+                spots = [(rr * math.cos(a), yy - SPRING) for a in (a0, a1) for yy in (y, top) for rr in (r,)]
+                side = np.mean(spots, axis=0)
+                if y < SPRING - 0.01:
+                    side[1] = 0.0
+                side /= np.linalg.norm(side)
+                if max(float(np.dot(side, q)) for q in spots) < ARCH_CUT + 0.12:
+                    continue
+                cut = ((-side[0], -side[1], 0.0), -ARCH_CUT - side[1] * SPRING)
+            tint = rng.uniform(0.9, 1.1) * (0.9 if rng.uniform() < 0.16 else 1.0) * (0.86 + 0.14 * min(middle / 5.0, 1.0))
+            out = r + rng.uniform(-0.03, 0.05)
+            wedge(m, a0 + 0.004, a1 - 0.004, r - 0.72, out, y + 0.008, top - 0.008, tint, rng, r - mill_radius(top),
+                  1 if rng.uniform() < 0.2 else 0, cut)
         y = top
         course += 1
     # What is dark inside: a core behind the joints, and a floor under the breach.
@@ -125,8 +190,8 @@ def mill(p, seed):
     for a, wy in windows:
         r = mill_radius(wy)
         turned = _Turned(m, a - front)
-        for (x, y0, sx, sy) in ((0.0, wy + 0.82, 1.7, 0.42), (0.0, wy - 1.06, 1.5, 0.3)):  # lintel and sill
-            turned.slab(x, y0, r - 0.2, sx, sy, 0.62, rng.uniform(1.0, 1.2), rng)
+        for (x, y0, sx, sy) in ((0.0, wy + 0.8, 1.7, 0.42), (0.0, wy - 1.06, 1.5, 0.3)):  # lintel and sill, set into the wall
+            turned.slab(x, y0, mill_radius(y0 + sy) - 0.36, sx, sy, 0.8, rng.uniform(1.0, 1.2), rng)
     # Sockets in the breach: two joists of the floor that was there.
     for off in (-0.25, 0.22):
         a = breach + off
@@ -154,33 +219,48 @@ class _Turned:
                 dx, dy = u * sx / 2, v * sy / 2
                 out.append(self.at(x + dx * cr - dy * sr, y0 + sy / 2 + dx * sr + dy * cr, z + w * sz / 2))
             return out
-        block(self.m, ring(-1), ring(1), tint, rng, 1)
+        block(self.m, ring(-1), ring(1), tint, rng, 0, self.at(0.0, 0.0, 1.0))
 
 
 def _door(m, rng, front):
-    """An arched doorway of large stones and a door of boards that hangs by one hinge."""
-    r = mill_radius(1.5)
-    z = r - 0.12
-    here = _Turned(m, 0.0)
+    """An arched doorway of dressed stones that follow the round of the wall, and a door of boards that hangs by one
+    hinge. Every stone stands on the one below it: the jambs on the plinth, the arch on the jambs."""
+    def at(x, y, proud):
+        return (x, y, math.sqrt((mill_radius(y) + proud) ** 2 - x * x))
+
+    def stone(corners, proud, tint):
+        """Four corners (x, y) as seen from the front, round the stone."""
+        face = [at(x, y, proud) for x, y in corners]
+        back = [(x, y, z - 0.95) for x, y, z in face]
+        block(m, [back[0], back[1], face[1], face[0]], [back[3], back[2], face[2], face[3]], tint, rng, 0, (0.0, 0.0, 1.0))
+
     for side in (-1, 1):
-        y = MILL_FOOT
-        for h in (0.72, 0.6, 0.66):
-            here.slab(side * 1.22, y, z, 0.62 + rng.uniform(-0.06, 0.08), h - 0.02, 0.86, rng.uniform(1.0, 1.22), rng)
-            y += h
-    spring = MILL_FOOT + 1.98
-    for k in range(7):
-        a = math.pi * (k + 0.5) / 7
-        here.slab(1.22 * math.cos(a), spring + 1.22 * math.sin(a) - 0.3, z - 0.05, 0.5 if k != 3 else 0.56, 0.62 if k != 3 else 0.8, 0.84,
-                  rng.uniform(1.0, 1.24), rng, a - math.pi / 2)
+        y = MILL_FOOT - 0.03
+        for k, high in enumerate((0.72, 0.58, 0.53)):  # long and short in turn, bonded into the wall
+            wide = ARCH_OUT + (0.24 if k % 2 == 0 else 0.02)
+            stone([(side * ARCH_IN, y), (side * wide, y), (side * wide, y + high - 0.01), (side * ARCH_IN, y + high - 0.01)], 0.07,
+                  rng.uniform(1.04, 1.14))
+            y += high
+        # The stone the arch springs from stands out a little.
+        stone([(side * (ARCH_IN - 0.07), y), (side * (ARCH_OUT + 0.12), y), (side * (ARCH_OUT + 0.12), SPRING), (side * (ARCH_IN - 0.07), SPRING)], 0.12,
+              1.16)
+    count = 9
+    for k in range(count):
+        a0, a1 = math.pi * k / count + 0.005, math.pi * (k + 1) / count - 0.005
+        key = k == count // 2
+        lo, hi = ARCH_IN - (0.06 if key else 0.0), ARCH_OUT + (0.2 if key else 0.0)
+        stone([(q * math.cos(a), SPRING + q * math.sin(a)) for q, a in ((lo, a0), (hi, a0), (hi, a1), (lo, a1))], 0.14 if key else 0.09,
+              1.16 if key else rng.uniform(1.02, 1.14))
+    r = mill_radius(1.5)
     # The dark behind it, and the boards.
-    bf.box(m, 0.0, MILL_FOOT, r - 0.62, 2.3, 3.1, 0.1, HOLLOW, 0.4)
+    bf.box(m, 0.0, MILL_FOOT, r - 0.68, 2.4, SPRING + 1.15 - MILL_FOOT, 0.1, HOLLOW, 0.4)
     for k in range(5):
-        x = -0.78 + k * 0.33
-        lo, hi = MILL_FOOT + 0.06 + 0.05 * (k % 2), MILL_FOOT + (2.5 if k not in (0, 4) else 2.2) - rng.uniform(0.0, 0.25)
+        x = -0.8 + k * 0.37
+        lo, hi = MILL_FOOT + 0.06 + 0.05 * (k % 2), MILL_FOOT + (2.9 if k not in (0, 4) else 2.35) - rng.uniform(0.0, 0.25)
         if k == 3:
             hi -= 0.9
-        hexa(m, [(x - 0.15, lo, r - 0.5), (x + 0.15, lo, r - 0.5), (x + 0.15, lo, r - 0.42), (x - 0.15, lo, r - 0.42)],
-             [(x - 0.1, hi, r - 0.5), (x + 0.2, hi, r - 0.5), (x + 0.2, hi, r - 0.42), (x - 0.1, hi, r - 0.42)], WOOD, rng.uniform(0.3, 0.5))
+        hexa(m, [(x - 0.18, lo, r - 0.5), (x + 0.18, lo, r - 0.5), (x + 0.18, lo, r - 0.42), (x - 0.18, lo, r - 0.42)],
+             [(x - 0.13, hi, r - 0.5), (x + 0.23, hi, r - 0.5), (x + 0.23, hi, r - 0.42), (x - 0.13, hi, r - 0.42)], WOOD, rng.uniform(0.3, 0.5))
     for y in (1.5, 2.7):
         bf.box(m, -0.12, y, r - 0.4, 1.6, 0.17, 0.07, DARKWOOD, 0.4)
 
@@ -246,7 +326,7 @@ def _round_the_mill(p, rng, seed):
     lb.wall_run(p, "z", -10.6, -7.0, 5.5, 0.9, [(2.2, 1.5), (1.8, 2.2), (2.0, 1.2), (1.6, 0.0), (2.4, 1.8), (1.9, 0.7)], glow_above=99.0)
     p.structure_pad(-6.0, -10.4, 5.0, 0.9)
     lb.wall_run(p, "x", -10.4, -10.5, -1.0, 0.9, [(2.0, 2.3), (2.4, 1.6), (1.5, 1.9), (2.0, 0.8)], glow_above=99.0)
-    lb.rubble(p, 9.4, 7.0, 6, 3.0, 4.4, 0.7, 1.7, 1.0, mat=FIELDSTONE)
+    lb.rubble(p, 9.4, 7.0, 6, 3.0, 4.4, 0.7, 1.7, 1.0)
 
 
 def sails(seed):
@@ -344,8 +424,8 @@ def tower(p, seed):
     # Its head, where it fell, and the way up to the plinth.
     p.structure_pad(8.6, 9.0, 4.4, 2.6)
     scene_blocks.fallen(p, 8.2, 9.2, 0.35, [3.4, 2.6], 3.0, seed + 11)
-    lb.rubble(p, -9.5, 7.5, 5, 3.2, 4.0, 0.8, 1.9, 1.3, mat=FIELDSTONE)
-    lb.rubble(p, 10.0, -6.0, 4, 2.5, 4.0, 0.8, 1.7, 1.2, mat=FIELDSTONE)
+    lb.rubble(p, -9.5, 7.5, 5, 3.2, 4.0, 0.8, 1.9, 1.3)
+    lb.rubble(p, 10.0, -6.0, 4, 2.5, 4.0, 0.8, 1.7, 1.2)
 
 
 def _aerial_storey(p, low, high, rng, tint, chips=0):
@@ -385,7 +465,7 @@ def gateway(p, seed):
     scene_blocks.fallen(p, 2.0, 5.6, -0.22, [4.2, 3.0], 2.7, seed + 7)
     p.structure_pad(0.0, 0.0, 2.6, 3.0)
     p.solid_box(0.0, 0.0, 5.0, 6.0, -0.05, 0.22, STONE, bevel=0.06, worn=True)
-    lb.rubble(p, 2.5, -8.0, 5, 8.0, 2.6, 0.8, 1.8, 1.1, mat=FIELDSTONE)
+    lb.rubble(p, 2.5, -8.0, 5, 8.0, 2.6, 0.8, 1.8, 1.1)
 
 
 def ancients(p, seed):
@@ -410,8 +490,8 @@ def ancients(p, seed):
     p.solid_box(0.0, 0.0, 5.2, 5.2, 0.45, 0.9, STONE, bevel=0.14)
     scene_blocks.stele(p, 0.4, -0.3, 2.6, 2.6, 6.2, (0.3, 0.15), 0.4, 0.82, seed + 9, band=False)
     lb.seam_sq(p.aerial, 0.45, -0.25, 1.4, 5.2, 1.34, 1.22, 0, 0.4, 0.1, 1.4, 3.6, push=0.05)
-    lb.rubble(p, -15.0, -8.0, 4, 3.0, 4.0, rmin=0.8, rmax=1.7, hmax=1.1, mat=FIELDSTONE)
-    lb.rubble(p, 14.0, 12.0, 3, 4.0, 3.0, rmin=0.7, rmax=1.5, hmax=0.9, mat=FIELDSTONE)
+    lb.rubble(p, -15.0, -8.0, 4, 3.0, 4.0, rmin=0.8, rmax=1.7, hmax=1.1)
+    lb.rubble(p, 14.0, 12.0, 3, 4.0, 3.0, rmin=0.7, rmax=1.5, hmax=0.9)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -436,7 +516,7 @@ def colonnade(seed):
                                    slant=(0.0, 0.0) if row == 0 and k < 2 else None, band=False)
         y = 0.75 + 5.2
         lb.box_part(p.aerial, [-3.5, y + 0.36, -3.0, 5.4, 0.78, 1.25], STONE, 0.08, rng, 1.1)
-        lb.rubble(p, 2.0, 0.0, 3, 4.0, 1.6, 0.5, 1.2, 0.8, mat=FIELDSTONE)
+        lb.rubble(p, 2.0, 0.0, 3, 4.0, 1.6, 0.5, 1.2, 0.8)
         return np.zeros_like(f.X)
     return build
 

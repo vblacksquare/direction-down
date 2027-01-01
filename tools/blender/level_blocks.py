@@ -371,10 +371,6 @@ def box_part(m, box, mat, bevel=0.0, rng=None, base_tint=1.0, worn=False):
     loft(m, rings, mat, own, tint, tones=tones + [TONE_DARK, TONE_DARK, TONE_EDGE, TONE_EDGE], top=TONE_MID)
 
 
-# How much paler than usual the boulders of a material are.
-ROCK_TINTS = {}
-
-
 def rock_part(m, box, seed, mat="rock", layered=True):
     """A boulder broken along planes: one or two overlapping angular masses inside the box, the larger one
     reaching its top."""
@@ -409,7 +405,7 @@ def rock_part(m, box, seed, mat="rock", layered=True):
         high = max(p[1] for poly, _ in faces for p in poly)
         k = (top - y0) / max(high - y0, 1e-6)
         faces = [([(p[0], y0 + (p[1] - y0) * k, p[2]) for p in poly], t) for poly, t in faces]
-        add_solid(m, faces, mat, rng, ROCK_TINTS.get(mat, 1.0))
+        add_solid(m, faces, mat, rng, 1.0)
 
 
 def blade(m, base, height, width, yaw, lean, mat, col_base, col_tip):
@@ -2314,6 +2310,58 @@ def merged(*meshes):
     return out
 
 
+# Materials whose stones are not lit flat: a soft-edged one keeps its large faces flat and lets the bevels between them
+# turn the light, a smooth one is round all over.
+SOFT_EDGED, SMOOTH = set(), set()
+# What bends the normal of a soft-edged material's large faces (place, normal -> normal): the stones of a round tower are
+# lit as a round wall, not each as a board of its own.
+ROUNDED = {}
+
+
+def _stones_apart(m):
+    """A number (0..1) for every face: the same on all faces of one soft-edged stone, for the shader to tell stones apart
+    (the alpha of the vertex colour); 1 on everything else."""
+    root = {}
+
+    def find(a):
+        while root.setdefault(a, a) != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        return a
+
+    keys = [[tuple(round(x, 3) for x in m.v[i]) for i in tri] if mat in SOFT_EDGED else None for tri, mat in zip(m.f, m.mat)]
+    for key in keys:
+        if key:
+            for other in key[1:]:
+                root[find(other)] = find(key[0])
+    return [(zlib.crc32(repr(find(key[0])).encode()) % 255) / 255.0 if key else 1.0 for key in keys]
+
+
+def _soft_normals(mesh, m):
+    """Gives the corners of soft-edged and smooth stones their normals, by what meets in each place."""
+    meets = {}
+    own = []
+    for tri, mat in zip(m.f, m.mat):
+        a, b, c = (np.array(m.v[i]) for i in tri)
+        n = np.cross(b - a, c - a)
+        own.append(n)
+        if mat in SOFT_EDGED or mat in SMOOTH:
+            for i in tri:
+                meets.setdefault((mat,) + tuple(round(x, 3) for x in m.v[i]), []).append(n)
+    normals = []
+    for tri, mat, n in zip(m.f, m.mat, own):
+        for i in tri:
+            there = meets.get((mat,) + tuple(round(x, 3) for x in m.v[i]), [n])
+            turned = sum(there) if mat in SMOOTH else max(there, key=lambda q: float(np.dot(q, q)))
+            size = np.linalg.norm(turned)
+            turned = turned / size if size > 1e-12 else np.array((0.0, 1.0, 0.0))
+            if mat in ROUNDED:
+                turned = ROUNDED[mat](m.v[i], turned)
+            normals.append((turned[0], -turned[2], turned[1]))
+    mesh.polygons.foreach_set("use_smooth", [True] * len(m.f))
+    mesh.normals_split_custom_set(normals)
+
+
 def mesh_object(name, m, materials):
     """Blender object of a Mesh (Godot space -> Blender: (x, y, z) -> (x, -z, y), a rotation, so windings hold)."""
     mesh = bpy.data.meshes.new(name)
@@ -2325,14 +2373,16 @@ def mesh_object(name, m, materials):
     mesh.polygons.foreach_set("use_smooth", [False] * len(m.f))
     layer = mesh.color_attributes.new(COLOR_LAYER, "FLOAT_COLOR", "CORNER")
     colors = []
-    for tri, tint in zip(m.f, m.tint):
+    for tri, tint, stone in zip(m.f, m.tint, _stones_apart(m)):
         for v in tri:
             r, g, b = m.col[v]
-            colors.extend([min(r * tint, 1.0), min(g * tint, 1.0), min(b * tint, 1.0), 1.0])
+            colors.extend([min(r * tint, 1.0), min(g * tint, 1.0), min(b * tint, 1.0), stone])
     layer.data.foreach_set("color", colors)
     mesh.color_attributes.active_color = layer
     mesh.color_attributes.render_color_index = mesh.color_attributes.active_color_index
     mesh.update()
+    if any(x in SOFT_EDGED or x in SMOOTH for x in m.mat):
+        _soft_normals(mesh, m)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     return obj
