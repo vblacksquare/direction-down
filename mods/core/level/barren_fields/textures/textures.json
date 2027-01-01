@@ -7,11 +7,11 @@
   },
   "sets": {
     "grass": {
-      "albedo": "straw_albedo.png",
-      "normal": "straw_normal.png",
-      "orm": "straw_orm.png",
-      "tile_m": 2.6,
-      "note": "the same earth"
+      "albedo": "grass_albedo.png",
+      "normal": "grass_normal.png",
+      "orm": "grass_orm.png",
+      "tile_m": 3.2,
+      "note": "thin dry grass, the earth between its tufts"
     },
     "moss": {
       "albedo": "moss_albedo.png",
@@ -24,8 +24,8 @@
       "albedo": "straw_albedo.png",
       "normal": "straw_normal.png",
       "orm": "straw_orm.png",
-      "tile_m": 2.6,
-      "note": "the earth under the wheat, with broken straw"
+      "tile_m": 3.2,
+      "note": "dry grass lying in tufts under the wheat"
     },
     "mud": {
       "albedo": "mud_albedo.png",

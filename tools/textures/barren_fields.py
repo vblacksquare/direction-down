@@ -1,6 +1,6 @@
-"""The drawn surfaces of the Barren Fields: the rough stone of the land and the mill, the coursed stone of the ancients,
-the earth under the wheat and the weathered boards. Takes one tileable picture of each, heals its seams, brings out its
-drawing, gives it the colour it has in the game, and makes its height and relief of it.
+"""The drawn surfaces of the Barren Fields: the rough stone of the land and the mill, the coursed stone of the ancients
+and the weathered boards (the grass on the earth is barren_fields_grass.py's). Takes one tileable picture of each,
+heals its seams, brings out its drawing, gives it the colour it has in the game, and makes its height and relief of it.
 
     uv run --with pillow --with numpy python tools/textures/barren_fields.py
 
@@ -21,7 +21,6 @@ THINGS = "mods/core/level/barren_fields/things"
 SETS = {
     "fieldstone": [TEXTURES + "/rock", (0.108, 0.096, 0.079), 2.3, 7.0, (0, 512)],
     "ancient": [TEXTURES + "/hull", (0.112, 0.105, 0.093), 2.1, 8.0, ()],
-    "ground": [TEXTURES + "/straw", (0.13, 0.085, 0.042), 1.25, 5.0, ()],
     "planks": [THINGS + "/wood", (0.24, 0.213, 0.185), 2.0, 6.0, ()],
 }
 

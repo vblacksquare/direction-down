@@ -29,6 +29,9 @@ uniform float normal_strength = 0.4;
 // The share of the drawing of the textures that shows over their mean colour; more on the slabs, whose joints matter.
 uniform float detail = 0.28;
 uniform float slab_detail = 0.75;
+// How much of the drawing's own hues grass, moss and straw keep round the colour of the meadow: 0 none, they are light
+// and shade only.
+uniform float colourful = 0.0;
 // The ancients' paving: dark blue-grey stone against the pale meadow, the one drawn shape in the land. A planet
 // may dust it with the colour of its ground instead (LevelAtmosphere paving_stone, paving_dust, paving_joints).
 uniform vec3 slab_stone = vec3(0.71, 0.77, 0.87);
@@ -107,6 +110,10 @@ void add_flat(int idx, float w, vec2 xz, vec2 gx, vec2 gy, float second, float m
 	}
 	vec3 mean = textureLod(albedo_tex, vec3(uv, l), 10.0).rgb;
 	vec3 base = idx < 3 ? meadow : (idx == 7 ? mix(mean * slab_stone, meadow * 1.08, slab_ground) : mean);
+	if (idx < 3 && colourful > 0.0) {
+		vec3 hue = (alb.rgb / max(dot(alb.rgb, vec3(0.333)), 0.001)) / max(mean / max(dot(mean, vec3(0.333)), 0.001), vec3(0.05));
+		base *= mix(vec3(1.0), clamp(hue, 0.5, 1.6), colourful);
+	}
 	alb.rgb = calm(alb.rgb, mean, base, idx == 7 ? slab_detail : detail);
 	w *= on_top(alb.a);
 	total += w;

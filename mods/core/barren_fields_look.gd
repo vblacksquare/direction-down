@@ -3,7 +3,7 @@ extends RefCounted
 ## paving (barren_fields_thing.gdshader), put on the models of a level of that planet in the place of the plain one
 ## they were exported with. And the stone of the ancients, which is paler and warmer here than elsewhere, dried by the
 ## wind, and shows its courses; the mill's rough stone, every block of which takes another piece of the drawing; and the
-## earth under the wheat, whose straw can be seen.
+## dry grass lying under the wheat, whose blades can be seen.
 
 const ThingShader := preload("barren_fields_thing.gdshader")
 const MATERIAL := "bf_thing"
@@ -15,7 +15,7 @@ const STONE_DRAWN := 0.85
 const STONE_RELIEF := 0.55
 const ROUGH_RELIEF := 0.2
 const STONE_MOSS := 0.3
-const EARTH_DRAWN := 0.75
+const EARTH_DRAWN := 0.9
 
 static var _made: ShaderMaterial
 
@@ -38,6 +38,7 @@ static func register(api: ModApi, planet: String) -> void:
 		var level: Level = ctx.level
 		if ctx.materials.terrain is ShaderMaterial:
 			(ctx.materials.terrain as ShaderMaterial).set_shader_parameter("detail", EARTH_DRAWN)
+			(ctx.materials.terrain as ShaderMaterial).set_shader_parameter("colourful", 1.0)
 		var stone := RelicMaterials.of("native_stone")
 		if stone:
 			stone.set_shader_parameter("tint", STONE)
