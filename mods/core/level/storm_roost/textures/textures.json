@@ -11,20 +11,20 @@
       "normal": "rock_normal.png",
       "orm": "rock_orm.png",
       "tile_m": 6.0,
-      "note": "dark wet stone in beds, streaked white"
+      "note": "old wet stone with lichen"
     },
     "grass": {
       "albedo": "grass_albedo.png",
       "normal": "grass_normal.png",
       "orm": "grass_orm.png",
-      "tile_m": 3.6,
-      "note": "stone plates crusted with lichen"
+      "tile_m": 4.6,
+      "note": "wet stone plates with lichen and wind-combed grass"
     },
     "straw": {
       "albedo": "straw_albedo.png",
       "normal": "straw_normal.png",
       "orm": "straw_orm.png",
-      "tile_m": 3.0,
+      "tile_m": 3.4,
       "note": "nest litter: twigs and down"
     },
     "moss": {
@@ -39,28 +39,35 @@
       "normal": "mud_normal.png",
       "orm": "mud_orm.png",
       "tile_m": 3.2,
-      "note": "wet grit with films of water"
+      "note": "wet grit with films of water and stones"
     },
     "sand": {
       "albedo": "sand_albedo.png",
       "normal": "sand_normal.png",
       "orm": "sand_orm.png",
       "tile_m": 2.4,
-      "note": "grit of stone, shell and bone"
+      "note": "stones, shell and bone splinters under the nests"
+    },
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 6.4,
+      "note": "the ancients' courses, lichen in the joints"
     },
     "ash": {
       "albedo": "mud_albedo.png",
       "normal": "mud_normal.png",
       "orm": "mud_orm.png",
       "tile_m": 4.2,
-      "note": "wet grit with films of water"
+      "note": "wet grit with films of water and stones"
     },
     "relic": {
       "albedo": "grass_albedo.png",
       "normal": "grass_normal.png",
       "orm": "grass_orm.png",
-      "tile_m": 3.6,
-      "note": "stone plates crusted with lichen"
+      "tile_m": 4.6,
+      "note": "wet stone plates with lichen and wind-combed grass"
     }
   }
 }
