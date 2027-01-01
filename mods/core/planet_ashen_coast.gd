@@ -6,6 +6,7 @@ extends RefCounted
 
 const ID := "ashen_coast"
 const DIR := "level/ashen_coast"
+const Trees := preload("tree_dress.gd")
 
 ## The floor of the flats and of the channels the tide fills, and of the open sea past the map, metres. A hero wades
 ## at most LevelPieceDef.MAX_WADE under the tide's height.
@@ -118,10 +119,15 @@ const AMBIENCE := ["planet", "coast_surf", "coast_wind", "ruins", "height", "und
 const LIFE := ["shellback", "farwing", "coast_spray", "ash"]
 
 
+## The drowned trees: salt-bleached wood, no moss on it.
+const TREES := {"dead": {"tint": Vector3(2.0, 2.15, 2.35), "colour_kept": 0.08, "moss_amount": 0.0}}
+
+
 static func register(api: ModApi) -> void:
 	# The horn that says the sea is coming back.
 	api.sound({"id": "tide_horn", "subtitle": "CAPTION_TIDE_HORN", "files": ["sounds/world/tide_horn_01.wav"], "volume_db": -6.5, "priority": 1,
 		"pitch_random": 0.0, "volume_random_db": 0.0})
+	Trees.register(api, ID, TREES)
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
 		"picture": "pictures/ashen_coast.webp",
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "tide": TIDE,
