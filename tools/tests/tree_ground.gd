@@ -1,6 +1,7 @@
 extends Node
-## The growth at the foot of the trees (mods/core/tree_ground.gd): it is there on every planet with wood, it is drawn
-## and nothing else, every tuft and mound stands on the ground or the water under it, and there are not too many.
+## The skirts at the foot of the trees (mods/core/tree_ground.gd): they are there on every planet with wood, drawn
+## and nothing else, every one stands on the ground under it, there are not too many of them nor of their nodes, and
+## grass_density thins them.
 ## Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/tree_ground.gd
@@ -10,8 +11,10 @@ const TreeGround := preload("res://mods/core/tree_ground.gd")
 ## Planets looked at ("" is the first one).
 const PLANETS: Array[String] = ["", "great_roots", "warm_mire", "frozen_reach", "storm_roost", "barren_fields",
 	"native_city"]
-## The most instances a level may have (great_roots, the most wooded, has about 54 000).
-const MOST := 70000
+## The most skirts and stilts a level may have, their triangles and their nodes (great_roots, the most wooded).
+const MOST := 40000
+const MOST_TRIANGLES := 3000000
+const MOST_NODES := 700
 ## How far an instance's origin may be from its ground, metres.
 const OFF := 0.15
 
@@ -25,25 +28,45 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	var density := float(Settings.values.grass_density)
 	for planet: String in PLANETS:
-		PlanetDef.current = Content.planets.get(planet)
-		var level := Level.new()
-		add_child(level)
-		await level.build(1, true)
-		await get_tree().process_frame
+		var level := await _level(planet)
 		var growth := level.get_node_or_null("TreeGround")
 		var called := planet if planet != "" else "plains"
-		_check("%s has growth at its trees" % called, growth != null, true)
+		_check("%s has skirts at its trees" % called, growth != null, true)
 		if growth:
-			growth.finish()
+			_check("%s: it is the planet asked for" % called, PlanetDef.current == Content.planets.get(planet), true)
 			var count: int = growth.count()
-			_check("%s: something grows (%d)" % [called, count], count > 50, true)
-			_check("%s: not too much grows (%d)" % [called, count], count <= MOST, true)
+			var triangles := 0
+			for node: MultiMeshInstance3D in growth.get_children():
+				triangles += node.multimesh.instance_count * node.multimesh.mesh.surface_get_array_index_len(0) / 3
+			print("[test] tree_ground: %s %d instances, %d triangles, %d nodes" % [called, count, triangles, growth.get_child_count()])
+			_check("%s: something lies there (%d)" % [called, count], count > 50, true)
+			_check("%s: not too much (%d)" % [called, count], count <= MOST, true)
+			_check("%s: not too many triangles (%d)" % [called, triangles], triangles <= MOST_TRIANGLES, true)
+			_check("%s: not too many nodes (%d)" % [called, growth.get_child_count()], growth.get_child_count() <= MOST_NODES, true)
 			_check("%s: it is drawn only" % called, growth.find_children("*", "CollisionObject3D", true, false).size(), 0)
 			_check_standing(called, level, growth)
+			if planet == "great_roots":
+				level.free()
+				Settings.values.grass_density = 0.3
+				level = await _level(planet)
+				var thin: int = level.get_node("TreeGround").count()
+				_check("grass_density thins them (%d of %d)" % [thin, count], thin < count * 0.4, true)
+				Settings.values.grass_density = density
 		level.free()
 	print("[test] tree_ground: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _level(planet: String) -> Level:
+	var level := Level.new()
+	add_child(level)
+	await level.build(1, true, {"planet": planet} if planet != "" else {})
+	var growth := level.get_node_or_null("TreeGround")
+	if growth:
+		growth.finish()
+	return level
 
 
 func _check_standing(called: String, level: Level, growth: Node) -> void:
@@ -51,10 +74,11 @@ func _check_standing(called: String, level: Level, growth: Node) -> void:
 	var off := 0
 	for node: MultiMeshInstance3D in growth.get_children():
 		var floats: PackedFloat32Array = node.get_meta("buffer", PackedFloat32Array())
-		# Twelve floats an instance, the origin in the fourth, the eighth and the twelfth.
-		for i in range(0, floats.size(), 12 * 7):
+		# Sixteen floats an instance, the origin in the fourth, the eighth and the twelfth. A stilt stands in the bed.
+		for i in range(0, floats.size(), 16 * 7):
 			looked += 1
-			if absf(floats[i + 7] - level.layout.terrain_at(floats[i + 3], floats[i + 11])) > OFF:
+			var above := floats[i + 7] - level.layout.terrain_at(floats[i + 3], floats[i + 11])
+			if absf(above) > OFF and absf(above + 0.3) > OFF:
 				off += 1
 	_check("%s: instances were looked at (%d)" % [called, looked], looked > 10, true)
 	_check("%s: all stand on their ground (%d of %d do not)" % [called, off, looked], off, 0)

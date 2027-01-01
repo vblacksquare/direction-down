@@ -21,8 +21,8 @@ uniform float soften = 0.0;
 uniform bool triplanar = false;
 uniform bool of_roots = false;
 // How high the ground climbs up the foot of the wood, metres, and how much it is darkened near it.
-uniform float ground_climb = 0.4;
-uniform float ground_grime = 0.55;
+uniform float ground_climb = 0.6;
+uniform float ground_grime = 0.3;
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
