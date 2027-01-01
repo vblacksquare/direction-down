@@ -146,6 +146,8 @@ var _weather_view: WeatherView
 var _run_seed := 0
 ## The planet burning (show_burning): how far the air has turned, 0 to 1, and to what colours.
 var _burning := {}
+## How many times as light as its own the fog is where the player is (light_fog).
+var _fog_light := 1.0
 ## Settings.graphics_revision the level was last dressed for.
 var _graphics_revision := -1
 
@@ -612,14 +614,20 @@ func update_outside(outside: float, delta: float) -> void:
 	_env.fog_depth_begin = lerpf(air.fog_begin, FOG_LOST_BEGIN, _fog_amount)
 	_env.fog_depth_curve = lerpf(air.fog_curve, FOG_LOST_CURVE, _fog_amount)
 	_env.fog_density = lerpf(air.fog_max, 1.0, _fog_amount)
-	_env.fog_light_color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
+	_env.fog_light_color = air.fog_color.lerp(air.fog_color_lost, _fog_amount) * _fog_light
 	_env.fog_sky_affect = lerpf(0.5, 1.0, _fog_amount)
 	# Darkens along with the haze: the two stay one fog.
 	if _border_mat:
-		_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7))
+		_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7) * _fog_light)
 	if _env.volumetric_fog_enabled:
 		_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, _fog_amount)
 	_turn_air()
+
+
+## Client: the fog and the haze so many times as light as the planet's own, 1 for as they are: for a place out there that
+## has a light of its own. It lasts until it is set again.
+func light_fog(times: float) -> void:
+	_fog_light = maxf(times, 0.0)
 
 
 ## Client: the air and the light of the planet burning, over the planet's own (Hellfire.air). look: {"amount": 0 to

@@ -1,7 +1,8 @@
 extends Node3D
 ## Client: the void round the hidden altar (void_altar_look.gd), where the place is worn thin: small tears in the air that
 ## open and shut, a dark haze low over the ground and motes that rise out of it. It is seen only from near by, so that
-## nobody finds the altar from across the map.
+## nobody finds the altar from across the map. From outside the fog all that glows is faint; to those who come up to it
+## it shines, and the fog itself grows lighter round them.
 
 const Tear := preload("void_altar_tear.gdshader")
 
@@ -17,18 +18,33 @@ const WIDE := 17.0
 ## From how near all this is seen, metres, and over how many it comes.
 const SEEN := 34.0
 const COMES := 10.0
+## How strongly all this glows for those outside the fog and for those who are there, and how many times as light as
+## elsewhere the fog is there.
+const FAINT := 0.5
+const BRIGHT := 1.5
+const LIGHTER := 1.5
+## It is at its faintest from as far as the border of the map is, within these limits, metres, and at its brightest from
+## this share of that on.
+const FAR := Vector2(18.0, 30.0)
+const NEAR := 0.45
+const LAMP := 1.6
+const LAMP_COLOR := Color(0.74, 0.68, 1.0)
 const DUSK := Color(0.2, 0.1, 0.44)
 const RIFT := Color(0.66, 0.46, 1.0)
 const SHADE := Color(0.075, 0.042, 0.165)
 
-
 var _tears: Array[MeshInstance3D] = []
+var _torn: ShaderMaterial
+var _glowing: Array[StandardMaterial3D] = []
+var _lamp: OmniLight3D
+var _level: Level
+var _far := FAR.y
 
 
 func _ready() -> void:
-	var material := tear_material()
+	_torn = tear_material()
 	for i in TEARS:
-		_tears.append(tear_mesh(material))
+		_tears.append(tear_mesh(_torn))
 		add_child(_tears[i])
 	add_child(_haze())
 	add_child(_motes())
@@ -38,7 +54,47 @@ func _ready() -> void:
 		drawn.visibility_range_end = SEEN
 		drawn.visibility_range_end_margin = COMES
 		drawn.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		if drawn is CPUParticles3D:
+			glows(drawn)
+	_lamp = OmniLight3D.new()
+	_lamp.position = Vector3(0.0, 3.6, 2.2)
+	_lamp.light_color = LAMP_COLOR
+	_lamp.omni_range = WIDE
+	_lamp.omni_attenuation = 0.8
+	add_child(_lamp)
+	_shine(0.0)
 	_settle.call_deferred()
+
+
+func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		_shine(1.0 - smoothstep(_far * NEAR, _far, camera.global_position.distance_to(global_position)))
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_level):
+		_level.light_fog(1.0)
+
+
+## The sprites of `cloud` glow with the rest from now on.
+func glows(cloud: CPUParticles3D) -> void:
+	_glowing.append((cloud.mesh as QuadMesh).material)
+
+
+## share: 0 for those outside the fog, 1 for those who are there.
+func _shine(share: float) -> void:
+	var glow := lerpf(FAINT, BRIGHT, share)
+	for material in _glowing:
+		# Fainter: more of what is behind shows through. A darker sprite would be a dark spot in the fog.
+		# So many times the light, not the number: the renderer turns this colour into linear light.
+		var lit := Color(1.0, 1.0, 1.0) * maxf(glow, 1.0)
+		material.albedo_color = Color(lit.linear_to_srgb(), minf(glow, 1.0))
+	_torn.set_shader_parameter("glow", glow)
+	_lamp.light_energy = LAMP * share
+	_lamp.visible = share > 0.0
+	if is_instance_valid(_level):
+		_level.light_fog(lerpf(1.0, LIGHTER, share))
 
 
 ## Once the altar has been put where it stands: particles already flying would stay where it was made.
@@ -50,6 +106,9 @@ func _settle() -> void:
 
 ## Hangs the tears all round the altar, each in a part of the circle of its own, over open ground.
 func hang(level: Level) -> void:
+	_level = level
+	if level:
+		_far = clampf(level.distance_outside(global_position), FAR.x, FAR.y)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(global_position.round())
 	for i in TEARS:

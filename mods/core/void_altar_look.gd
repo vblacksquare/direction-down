@@ -20,6 +20,8 @@ const DUSK := Color(0.24, 0.13, 0.5)
 const RIFT := Color(0.66, 0.46, 1.0)
 const EMBER := Color(1.0, 0.7, 0.36)
 const LAMP := 2.4
+## From how near the motes over the heap are seen, metres.
+const MOTES_SEEN := 60.0
 const OPENING := 2.4
 ## The share of the hole's width the shadow of the black hole takes, from wherever one looks, and how far under the middle
 ## it stands.
@@ -30,6 +32,7 @@ var _gate: MeshInstance3D
 var _material: ShaderMaterial
 var _light: OmniLight3D
 var _motes: CPUParticles3D
+var _air: Air
 var _blood: StandardMaterial3D
 var _clock := 0.0
 var _known := false
@@ -53,9 +56,11 @@ func _init() -> void:
 			var was := mi.mesh.surface_get_material(i)
 			if was and was.resource_name == BOWL:
 				mi.set_surface_override_material(i, _blood)
+	_air = Air.new()
+	add_child(_air)
 	_motes = _make_motes(64, 2.0)
 	add_child(_motes)
-	add_child(Air.new())
+	_air.glows(_motes)
 	_light = OmniLight3D.new()
 	_light.position = GATE + Vector3(0.0, 0.0, 0.9)
 	_light.light_color = EMBER
@@ -97,6 +102,7 @@ func show_state(open: bool, leaving: bool) -> void:
 	_motes.queue_free()
 	_motes = _make_motes(100, 2.8)
 	add_child(_motes)
+	_air.glows(_motes)
 	var hum := Sfx.loop("void_altar_hum", self)
 	if hum:
 		hum.position = GATE
@@ -140,8 +146,8 @@ static func warm(parent: Node3D, args: Dictionary) -> void:
 	out.create_tween().tween_callback(out.queue_free).set_delay(1.0)
 
 
-## Few and slow. No fog covers them: they drift over the heap towards the border of the map and are all that tells it from
-## the others.
+## Few and slow. No fog covers them: they drift over the heap towards the border of the map and are the first that is
+## seen of it, though not from across the map.
 static func _make_motes(amount: int, fastest: float) -> CPUParticles3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -176,5 +182,8 @@ static func _make_motes(amount: int, fastest: float) -> CPUParticles3D:
 	fade.offsets = PackedFloat32Array([0.0, 0.12, 0.8, 1.0])
 	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)])
 	out.color_ramp = fade
+	out.visibility_range_end = MOTES_SEEN
+	out.visibility_range_end_margin = Air.COMES
+	out.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return out

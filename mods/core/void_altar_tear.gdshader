@@ -6,6 +6,8 @@ render_mode unshaded, shadows_disabled, depth_draw_never, fog_disabled, cull_dis
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform vec3 rim_color : source_color = vec3(0.5, 0.32, 0.95);
 uniform vec3 inner_color : source_color = vec3(0.03, 0.02, 0.07);
+// Below 1 the tear is so much fainter, above it so many times as bright.
+uniform float glow = 1.0;
 
 // A number of its own for every tear, from where it hangs.
 varying flat float own;
@@ -33,7 +35,8 @@ void fragment() {
 	vec2 cell = floor(SCREEN_UV * VIEWPORT_SIZE / 5.0);
 	float star = step(0.985, fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453));
 	float inside = smoothstep(0.0, 0.05, edge);
-	float glow = exp(-abs(edge) * 15.0) * smoothstep(0.0, 0.2, wide);
-	ALBEDO = mix(rim_color, inner_color + vec3(0.5, 0.5, 0.65) * star, smoothstep(0.0, 0.14, edge)) + rim_color * glow * 0.5;
-	ALPHA = clamp(max(inside, glow * 0.75), 0.0, 1.0) * smoothstep(0.0, 0.12, 1.0 - abs(p.x));
+	float halo = exp(-abs(edge) * 15.0) * smoothstep(0.0, 0.2, wide);
+	ALBEDO = mix(rim_color, inner_color + vec3(0.5, 0.5, 0.65) * star, smoothstep(0.0, 0.14, edge)) + rim_color * halo * 0.5;
+	ALBEDO *= max(glow, 1.0);
+	ALPHA = clamp(max(inside, halo * 0.75), 0.0, 1.0) * smoothstep(0.0, 0.12, 1.0 - abs(p.x)) * min(glow, 1.0);
 }
