@@ -96,7 +96,10 @@ void fragment() {
 	float mean = max(dot(base, vec3(0.333)), 0.001);
 	float stain = clamp(broad / mean, 0.45, 1.6);
 	float drawn = clamp(dot(alb.rgb, vec3(0.333)) / mean, 0.3, 1.8);
-	pert *= normal_strength;
+	// Where the surface itself turns (a worn edge, a round stone) the relief gives way: on the brink between light and
+	// shade it would tear the edge to rags.
+	float bend = length(fwidth(nrm)) / max(length(fwidth(world_pos)), 0.0001);
+	pert *= normal_strength * (1.0 - 0.9 * smoothstep(0.04, 0.4, bend));
 
 	vec3 hues = mix(vec3(drawn), clamp(alb.rgb / max(base, vec3(0.001)), vec3(0.2), vec3(2.0)), colourful);
 	vec3 col = base * tint * mix(vec3(1.0), hues, detail) * mix(1.0, stain, 0.4) * COLOR.rgb * 1.35;

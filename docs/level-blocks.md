@@ -387,7 +387,15 @@ trees of the game were remade over the solid they had before. `tools/old_solids.
 that finds the `.npz` of a piece fits the drawn wood to it at every height (`tree_kit.conform`): wood that stands far
 outside it is cut away, and what of it the new model leaves bare is drawn in bark, so that nothing is walked on, climbed,
 shot or hidden behind that cannot be seen (`tools/tests/tree_solid.gd`). Rebuilding a model does not rewrite these
-files; delete both to make the model itself solid again. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
+files; delete both to make the model itself solid again.
+
+The builders leave every stone with sharp edges. `tools/soften.sh <folders or files>`, run over what they wrote, takes
+them off (`tools/blender/soft_edges.py`: a bevel of a few centimetres, at most 24, and light that turns softly over it)
+and first writes `<model>.sharp.res`, the model as it was: that stays solid, so the bevels are only drawn and a level
+of a given seed plays as before. After rebuilding a model run it again over that file. Creatures are left alone: the
+UVs of their models are the numbers of their vertices.
+
+`Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
 centre read on the same triangles, and the top of any prop over it: of the mesh within the boxes and of what goes on up
 from there without a break (a spire, a tower, the tip of a rock), so climbers follow a player to its top. What only hangs
 over the boxes (an arch, a lintel, the slab of a tier over open air) is not in it, and enemies pass under. Flyers go by

@@ -13,10 +13,13 @@ extends RefCounted
 ## space, is then what is solid, and the model is only drawn. It keeps how a piece plays (collision, the enemies'
 ## grid, the places of chests) when its looks are remade. The drawn model has to agree with it where a player meets
 ## it (tools/tests/tree_solid.gd).
+## `<model>.sharp.res` is the same for a model whose edges were softened (tools/soften.sh): the model as it was before.
 
 const NO_TOP := -INF
 ## What a model's solid of its own is called, after the model's name without its extension.
 const OWN := ".solid.res"
+## What a softened model was before its edges were taken off.
+const SHARP := ".sharp.res"
 ## The mesh may stick out of its boxes by this much (level_blocks.py, TRIM_REACH), with a margin.
 const TRIM := 0.06
 ## Open air of this height over what the boxes hold, or more, ends it: what is above that hangs over it.
@@ -64,12 +67,13 @@ func cell_middle(i: int, j: int) -> Vector2:
 
 ## The faces that are solid of the model at `glb`: its own solid if it has one (OWN), else the model's.
 static func faces_of(glb: String, scene: PackedScene) -> PackedVector3Array:
-	var own := glb.get_basename() + OWN
-	if ResourceLoader.exists(own):
-		var mesh := load(own) as Mesh
-		if mesh:
-			return mesh.get_faces()
-		push_warning("[level] not a mesh: %s" % own)
+	for kept: String in [OWN, SHARP]:
+		var own := glb.get_basename() + kept
+		if ResourceLoader.exists(own):
+			var mesh := load(own) as Mesh
+			if mesh:
+				return mesh.get_faces()
+			push_warning("[level] not a mesh: %s" % own)
 	return _faces(scene)
 
 
