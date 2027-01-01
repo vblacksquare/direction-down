@@ -28,7 +28,7 @@ func input(p: Player, t: float, _delta: float) -> Array:
 	if t > 0.9 and t < 0.96:
 		pressed.append(ability("wall_leap"))
 	if t > 1.7 and t < 1.8:
-		pressed.append(ability("overrun"))
+		pressed.append(ability("stomp"))
 	if t > 2.6:
 		return fight(p, t, _delta)
 	return frame(p, Vector2.ZERO, see.x, see.y, 0, pressed)

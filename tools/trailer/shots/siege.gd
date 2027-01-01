@@ -36,7 +36,7 @@ func input(p: Player, t: float, delta: float) -> Array:
 		return frame(p)
 	var see := turn(p, foe, delta)
 	var beat := fmod(t + (0.8 if p.player_name == "MIRA" else 0.0), 1.6)
-	return frame(p, Vector2.ZERO, see.x, see.y, 0, [ability("rail_shot" if beat < 0.1 else "twin_guns")])
+	return frame(p, Vector2.ZERO, see.x, see.y, 0, [turret("rail"), ability("twin_guns")] if beat < 0.1 else [ability("twin_guns")])
 
 
 func film(w: World, t: float, _delta: float) -> void:

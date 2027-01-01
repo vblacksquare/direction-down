@@ -72,10 +72,10 @@ func _check_patches() -> void:
 	var info := ModInfo.new()
 	info.id = "t_mod"
 	info.side = "both"
-	ContentPatches.queue(info, "patch", "item", "walker_rail", func(def: ItemDef) -> void: def.stats["armor"] = 7.0)
+	ContentPatches.queue(info, "patch", "item", "walker_guns", func(def: ItemDef) -> void: def.stats["armor"] = 7.0)
 	ContentPatches.queue(info, "remove", "kit", "mage_thirst")
 	ContentPatches.apply(["t_mod"])
-	_check("a patch and a removal", [Content.items.hex_rail.stats.get("armor"), Content.kits.has("ruda_thirst")], [7.0, false])
+	_check("a patch and a removal", [Content.items.hex_guns.stats.get("armor"), Content.kits.has("ruda_thirst")], [7.0, false])
 
 
 func _check(what: String, got: Variant, want: Variant) -> void:

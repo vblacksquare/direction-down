@@ -43,12 +43,12 @@ func input(p: Player, t: float, delta: float) -> Array:
 	var pressed: Array = [ability("twin_guns")]
 	var way := WAY.orthogonal() * sin(t * 0.8) - WAY * 0.35
 	if absf(t - 1.8) < 0.05 or absf(t - 5.2) < 0.05:
-		pressed = [ability("rail_shot")]
+		pressed = [turret("rail"), ability("twin_guns")]
 	if t > 2.7 and t < 3.9:
 		see = turn(p, on_ground(p.world, Vector2(p.position.x, p.position.z) + WAY * 19.0, 0.3), delta, 9.0)
-		pressed = [ability("mortar_shot")] if t > 3.2 and t < 3.3 else []
+		pressed = [turret("mortar"), ability("twin_guns")] if t > 3.2 and t < 3.3 else []
 	if t > 6.2:
 		way = WAY * (0.8 if t < 7.6 else 0.2) + WAY.orthogonal() * sin(t * 0.7) * 0.7
 	if absf(t - 7.6) < 0.05:
-		pressed = [ability("overrun")]
+		pressed = [ability("stomp"), turret("rotary")]
 	return frame(p, stick(way.limit_length(1.0), see.x), see.x, see.y, 0, pressed)

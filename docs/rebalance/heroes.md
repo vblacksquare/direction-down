@@ -23,6 +23,25 @@ Hex is still the best on a lone enemy. In a crowd (twice the average less the lo
 29.3. Hex's 68.9 and 17.9 are near the
 upper end of their tolerances (70 and 18).
 
+## Hex: a new kit (1 January 2027)
+
+The tables below are Hex as the rebalance of 27 December left it. Since then its rail and mortar have gone into the
+ultimate, which changes the guns for one of three turrets for 10 s; the blow of its legs, once part of the ultimate, is an
+ability of its own; the overdrive is gone.
+
+| Row | 27 December | Now | Calculation now |
+|---|---|---|---|
+| Guns | 12.0 | 12.0 | unchanged |
+| Stomp | | 12.5 | (30 x 8 / 150 + 2) x 3.47 |
+| Ultimate | 9.3 | 6.2 | the mean of 10.1, 10.3 and 10.3, less the guns' 12.0 x 20 s of 60 |
+| Rail, mortar, overdrive | 14.2 | | in the ultimate or gone |
+| Walls, leap, body | 33.3 | 33.3 | unchanged |
+| **All** | **68.9** | **64.0** | |
+
+Hits x `proc` a minute: guns 360 x 0.125, stomp 8 x 1, and in the 20 s of a turret the rail's 20 x 0.75 or the rotary's
+360 x 0.125 / 3 in the place of 120 of the guns'. None of it was played: the cooldowns and the stomp's reach are only
+counted.
+
 ## Hex: numbers
 
 | Number | Before | After |
@@ -225,7 +244,7 @@ Ten levels, on average: Navij 7.1, Ruda 8.0, Hex 7.5.
 - A level of the stun time is worth its share of the stun's price, though the ruler prices a stun the same however long it
   is. A level of an ultimate's cooldown is taken as more casts.
 - A level of the field's strength is worth its share of the legendary card the field is priced at.
-- Each of Hex's rail, mortar and ultimate is priced with the starting mana to itself, as in balance-units.md; with the
+- Each of Hex's former rail, mortar and ultimate is priced with the starting mana to itself, as in balance-units.md; with the
   mana the guns bring, one pool pays for all three.
 
 ## Unsure

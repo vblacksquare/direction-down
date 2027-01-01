@@ -82,7 +82,6 @@ An ability that deals damage of its own and puts an effect as well is worth both
 
 | Ability | Effect | The same in base cards | Value |
 |---|---|---|---|
-| Hex's overdrive | +30% attack speed, 36 s of the minute (18 shots of 2 s) | 3 of 10% attack speed, 60% of the time | 1.8 |
 | Navij's ghostliness | -30% physical resistance of the enemy from the third hit on | 3 of 10% damage | 3 |
 
 ## 5. No damage and no card like it
@@ -151,7 +150,7 @@ locusts. Its own blow decides whether it flies on; the lightning of a full charg
 |---|---|---|---|
 | Ruda's fire, 10 m | 320 DPM, the burning in it: 2.13 | 3.83 | 8.2 |
 | Navij's lightning | 520 DPM: 3.47 | 1.27 | 4.4 |
-| Hex's rail | 550 DPM: 3.67 | 1.54 | 5.6 |
+| Hex's rail, 20 s of the minute | 1000 DPM: 6.67 | 1.54 | 10.3 |
 | Navij's spear, 14 full charges a minute | 840 DPM of the spear: 5.6 | 1.21 | 6.8 |
 | and the lightning of its charge | 560 DPM: 3.73 | 1.27 | 4.7 |
 
@@ -167,13 +166,13 @@ enemies to 11, so that 2 to 6 are alive on average while a wave is being killed,
 A hero is worth the sum of its abilities and passives, each by the rules above, and of its body, counted from the reference
 in base cards: 25 health, 0.7 m/s (14% of an ordinary hero's 5 m/s) or 1.2 m of jump is 1, and so is 1 health a second (the
 archived `nanobots`). Mana is not counted: it is in the DPM of what it pays for. The numbers are those of the rebalance
-of 27 December 2026 ([rebalance/heroes.md](rebalance/heroes.md)).
+of 27 December 2026 ([rebalance/heroes.md](rebalance/heroes.md)), Hex's those of 1 January 2027.
 
 | | Navij | Ruda | Hex |
 |---|---|---|---|
-| **All** | **64.9** | **66.4** | **68.9** |
-| of it damage | 24.2 | 25.8 | 23.6 |
-| damage on a lone enemy | 13.6 | 11.8 | 17.9 |
+| **All** | **64.9** | **66.4** | **64.0** |
+| of it damage | 24.2 | 25.8 | 23.7 |
+| damage on a lone enemy | 13.6 | 11.8 | 18.0 |
 
 | Navij | How it is counted | Value |
 |---|---|---|
@@ -206,17 +205,23 @@ The hoard goes on growing, by about 0.8 a minute of fighting.
 | Hex | How it is counted | Value |
 |---|---|---|
 | Guns | see 3 | 12.0 |
-| Ultimate, 2 a minute | slam of 5 m with a stun: (0.4 + 2) * 3.08 = 7.4; the rotary's 60 DPM over the guns' 0.4; 20 armor less for 18 s 1.5 | 9.3 |
-| Mortar, 5 m, 7 a minute | 210 DPM 1.4, 40% less speed and 30% less attack speed for 8.4 s 0.82; both * 3.08 | 6.8 |
+| Stomp, 7 m, 8 a minute | 240 DPM 1.6, a stun 2; both * 3.47 | 12.5 |
+| Ultimate, 2 a minute | the mean of its three turrets, 20 s of the minute each, less the guns' 4.0 in that time | 6.2 |
 | Walls | no such card 9; 5% damage from up there 0.5 | 9.5 |
 | Leap | no such card | 9 |
-| Rail, 11 a minute | see 6 | 5.6 |
-| Overdrive | see 4 | 1.8 |
 | Body | 100 health 4.0, 6 m/s 8.6, 1 health a second 1, a jump of 1.5 m 1.25 | 14.8 |
-| **All** | | **68.9** |
+| **All** | | **64.0** |
 
-Rail, mortar and ultimate are paid from the same mana. Each is counted above as if it had the starting mana to itself; the
-mana the guns bring pays for all of them together: 254 in a minute against 255.
+The turrets of the ultimate are made to be worth the same, so that the fight decides between them:
+
+| Turret | DPM of a minute with 20 s of it | How it is counted | Value |
+|---|---|---|---|
+| Rotary | 3.5 * 18 a second: 1260 | 8.4; 20 armor less for a third of the minute 1.7 | 10.1 |
+| Rail | 50 a second: 1000 | 6.67 * 1.54 | 10.3 |
+| Mortar, 5 m | 25 a second: 500 | 3.33 * 3.08 | 10.3 |
+
+On a lone enemy Hex is worth 18.0 with the rotary: the guns' 12.0 and the stomp's 1.6, and 4.4 that the rotary's damage is over
+the guns'. The stomp and the ultimate ask for 160 mana in the minute and the leap for 110; the guns bring 144.
 
 ### A hero who fights hand to hand
 
@@ -259,7 +264,7 @@ A hero's total (`Power.of_hero`, `src/shared/power.gd`) is the body, plus every 
 unit for each further copy (a level card of 1, 2, 4 or 10 points adds 0.5, 1, 2 or 5), plus every card times its copies.
 An inborn item of a mod written for an API before 1.32 adds a whole unit a copy: its copies are whole levels. An ability
 is counted once, by the item that gives it. Copies past a card's most or past the end of its numbers add nothing; an item
-of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.5 for Ruda and 68.8 for Hex.
+of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.5 for Ruda and 64.0 for Hex.
 
 Each ability is shown with what the hero's cards add to it (`Power.of_grown`): its own number, plus the part of every
 card's value that is of use to it. That part is the card's stats by section 2 and, if its behaviour concerns the ability,

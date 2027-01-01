@@ -444,7 +444,7 @@ func _check_lessons() -> void:
 	_check("a death is noted", foe.lessons._deaths.size(), known + 1)
 	_world.set_character(_p, "hex")
 	_ticks(2)
-	_check("another hero is learnt anew", [_foe().lessons._deaths.size(), _foe().profile.answers], [0, ["mortar_shot"]])
+	_check("another hero is learnt anew", [_foe().lessons._deaths.size(), _foe().profile.answers], [0, ["stomp"]])
 
 
 func _check_dodge() -> void:

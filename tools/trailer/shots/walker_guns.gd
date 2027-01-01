@@ -1,5 +1,5 @@
 extends TrailerShot
-## The Walker at work on the plain: guns, a rail through a column, the mortar, and the slam with the rotary guns.
+## The Walker at work on the plain: guns, a rail through a column, the mortar, and the stomp with the rotary guns.
 
 const HOME := Vector2(-20.0, 0.0)
 
@@ -29,14 +29,14 @@ func input(p: Player, t: float, delta: float) -> Array:
 		pressed.append(ability("twin_guns"))
 	elif t < 5.0:
 		if fmod(t - 2.4, 1.3) < 0.1:
-			pressed.append(ability("rail_shot"))
+			pressed.append_array([turret("rail"), ability("twin_guns")])
 	elif t < 7.0:
 		see = turn(p, ahead(p, 20.0), delta, 7.0)
 		if fmod(t - 5.0, 0.7) < 0.1:
-			pressed.append(ability("mortar_shot"))
+			pressed.append_array([turret("mortar"), ability("twin_guns")])
 	else:
 		if t < 7.1:
-			pressed.append(ability("overrun"))
+			pressed.append_array([ability("stomp"), turret("rotary")])
 		pressed.append(ability("twin_guns"))
 	return frame(p, Vector2(-0.5 if t < 5.0 else 0.0, 0.0), see.x, see.y, 0, pressed)
 

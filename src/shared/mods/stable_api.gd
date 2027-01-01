@@ -149,6 +149,8 @@ const LIST := {
 		"items": "Item id -> count; change it with `world.give_item`",
 		"packs_off": "Since API 1.24: the card packs this player leaves out for themself (ids); a client has its own player's only",
 		"stats": "Stat id -> value, computed",
+		"choice_of": "Since API 1.38: which of an ability's `choices` it was used as last, from 0 on; on the server and for a client's own player",
+		"end_effect": "Server, since API 1.38: takes an effect (`Effects.index_of(id)`) off before its time",
 		"modifiers": "Since API 1.18: source -> {stat: value}, what `world.set_modifier` added; change it with that",
 		"motor": "State of the movement, see Movement",
 		"ability_state": "Ability id -> its charges and cooldown",

@@ -206,6 +206,8 @@ Client: visual effects by id, see `api.vfx`.
 | `var items: Dictionary` | Item id -> count; change it with `world.give_item` |
 | `var packs_off: Array` | Since API 1.24: the card packs this player leaves out for themself (ids); a client has its own player's only |
 | `var stats: Dictionary` | Stat id -> value, computed |
+| `func choice_of(ability: String) -> int` | Since API 1.38: which of an ability's `choices` it was used as last, from 0 on; on the server and for a client's own player |
+| `func end_effect(e: int) -> void` | Server, since API 1.38: takes an effect (`Effects.index_of(id)`) off before its time |
 | `var modifiers: Dictionary` | Since API 1.18: source -> {stat: value}, what `world.set_modifier` added; change it with that |
 | `var motor` | State of the movement, see Movement |
 | `var ability_state: Dictionary` | Ability id -> its charges and cooldown |

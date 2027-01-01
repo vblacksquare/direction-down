@@ -25,12 +25,12 @@ func _kits() -> void:
 	api.kit({"id": "cyborg_salvaged", "character": "cyborg", "items": {"pistol": 1, "arm_knives": 1}})
 	# The ghost hand traded for the beam.
 	api.kit({"id": "archer_cold", "character": "archer", "items": {"bow": 1, "heat_ray": 1}})
-	# The mortar traded for a second leap and a charge left wherever it leaps from: it lures and runs.
+	# The stomp traded for a second leap and heavy charges left wherever it leaps from: it lures and runs.
 	api.item({"id": "hex_second_leap", "rarity": "innate", "hidden": true, "droppable": false, "charges": {"wall_leap": 1},
-		# Half of what the leap itself is worth: it takes the mortar's place.
+		# Half of what the leap itself is worth: it takes the stomp's place, with the charges.
 		"power": 4.5})
-	api.kit({"id": "hex_trapper", "character": "hex", "items": {"hex_guns": 1, "hex_rail": 1, "hex_leap": 1, "hex_second_leap": 1,
-		"surface_grip": 1, "hot_swap": 1, "hex_overrun": 1, "tripwire": 1}})
+	api.kit({"id": "hex_trapper", "character": "hex", "items": {"hex_guns": 1, "hex_leap": 1, "hex_second_leap": 1,
+		"surface_grip": 1, "hex_overrun": 1, "tripwire": 4}})
 	# No mana gathered from the burnt; her blood and fire feed her health instead, of which she has less.
 	api.kit({"id": "ruda_thirst", "character": "ruda", "items": {"ruda_beam": 1, "ruda_fire": 1, "ruda_levitation": 1,
 		"ruda_defilement": 1, "ruda_field": 1, "ruda_sea": 1, "vow_blood": 1}})

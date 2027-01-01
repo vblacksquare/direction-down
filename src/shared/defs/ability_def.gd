@@ -57,6 +57,10 @@ var reach := 0.0
 ## > 0: it goes off in a circle of this radius, metres, that the player lays on the ground within `reach` first: the key
 ## shows the circle, the left button uses the ability there (ZoneAim). `use` finds the place with World.zone_point.
 var zone := 0.0
+## What it can be used as, one of them at a time: {"id", "name_key", "icon"} each, `icon` being the name of a picture among
+## the mod's icons (the id without one). Held, its key opens a wheel of them (ChoiceWheel) and letting it go uses the one
+## pointed at; a short press uses the last one again. `use` and `play` find it with Player.choice_of (since API 1.38).
+var choices: Array[Dictionary] = []
 ## > 0: an enemy that carries the item uses it on its cooldown, at the nearest player within this many metres
 ## (EnemyAttacks). `use` then gets an enemy as its caster; the rest here is for players.
 var enemy_range := 0.0
@@ -136,6 +140,13 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	reach = float(d.get("reach", reach))
 	zone = float(d.get("zone", zone))
 	enemy_range = float(d.get("enemy_range", enemy_range))
+	for choice: Variant in d.get("choices", []):
+		if choice is Dictionary and str(choice.get("id", "")) != "":
+			var own := str(choice.id)
+			choices.append({"id": own, "name_key": str(choice.get("name_key", "ABILITY_%s_%s_NAME" % [id.to_upper(), own.to_upper()])),
+				"icon": str(choice.get("icon", own))})
+		else:
+			push_error("[abilities] '%s': a choice needs an id: %s" % [id, choice])
 	can_use = d.get("can_use", Callable())
 	predict = d.get("predict", predict)
 	tick = d.get("tick", Callable())
