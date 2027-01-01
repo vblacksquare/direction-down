@@ -1,7 +1,7 @@
 extends RefCounted
 ## The first planet's boss, the Rotten Tree: a dead tree that nobody could fell, grown into the ground and growing still.
 ## Two attacks that work together. It falls on a hero at its full length, and lies there a while to be beaten; and its
-## roots come up where the hero has just been, and stand. Fallen on enough of them, it runs itself through. Out of its
+## roots come up in the hero's way, and stand. Fallen on enough of them, it runs itself through. Out of its
 ## reach nobody is for long: it goes under the ground and grows up again beneath them.
 ## How it fights, and what answers it: docs/bosses/rotten_treant.md.
 
@@ -31,7 +31,7 @@ const FALL := 2.4
 const LIES_AT := 1.4
 const THICK := 1.75
 ## Seconds it lies; and run through, by how many roots, and what share of its health that costs it.
-const LIES := 3.0
+const LIES := 2.0
 const PINNED := 6.0
 const PINNED_BY := 3
 const PINNED_COSTS := 0.05
@@ -46,9 +46,10 @@ const ROOT_SIZE := Vector3(1.9, 9.0, 1.9)
 const ROOT_HIGH := 17.0
 const ROOT_STANDS := 20.0
 const MOST_ROOTS := 26
-## Every so many a root comes up ahead of one who runs, by this many seconds of their way.
-const AHEAD_EACH := 3
-const AHEAD := 0.9
+## A root comes up ahead of one who runs, by this many seconds of their way: as long as it takes to break out. Every so
+## many comes up right where they are instead, for one who doubles back.
+const AHEAD := 0.8
+const HERE_EACH := 3
 
 ## Under the ground: how deep it is then (all of it, at its largest), how fast it comes, m/s, how long at most, and how
 ## near it comes up.
@@ -137,7 +138,8 @@ func _sounds() -> void:
 
 ## The fall, the roots and what goes on under the ground: what no shape of the game's does.
 func _shapes() -> void:
-	api.attack_shape({"id": "treant_fall", "outline": _tree, "strike": _felled, "hold": _lies, "drape": true})
+	api.attack_shape({"id": "treant_fall", "outline": _tree, "aim": _aim_fall, "strike": _felled, "hold": _lies,
+		"drape": true})
 	api.attack_shape({"id": "treant_roots", "outline": _nothing, "strike": _send_roots, "hold": _keeps})
 	api.attack_shape({"id": "treant_hunt", "outline": _nothing, "hold": _hunt})
 	api.attack_shape({"id": "treant_root", "outline": _disc, "aim": _aim_root, "strike": _root_stands})
@@ -299,6 +301,35 @@ static func _disc(telegraph: Dictionary) -> Array:
 # ---------------------------------------------------------------- the fall
 
 
+## It falls where its prey is going to be, the whole windup ahead of them: further than a boss's own foresight
+## (BossMind.MOST_AHEAD) goes, which one who runs outpaces before so long a lean is over. One who runs on, straight or
+## round it, is under it; one who turns is not.
+static func _aim_fall(world: World, t: Dictionary) -> void:
+	var foot: Vector3 = t.points[0]
+	var aimed := PlayerMotor.aim_dir(float(t.yaw), 0.0)
+	var peer := 0
+	var nearest := INF
+	# Whom it was aimed at: the one its turn points closest to, as it was foreseen.
+	for target: Array in world.enemy_attacks.aims_at():
+		var way: Vector3 = target[1] - foot
+		var off := Vector2(aimed.x, aimed.z).angle_to(Vector2(way.x, way.z))
+		if target[0] > 0 and absf(off) < nearest:
+			nearest = absf(off)
+			peer = target[0]
+	var p: Player = world.players.get(peer)
+	# One who flies is left to the boss's own foresight: there is nowhere for them to learn that it leads them further.
+	if p == null or world.enemy_attacks.is_up(p.position):
+		return
+	var arm := Vector3(p.position.x - foot.x, 0.0, p.position.z - foot.z)
+	var run := Vector3(p.velocity.x, 0.0, p.velocity.z).limit_length(12.0) * float(t.windup)
+	if run.length() < 1.0 or arm.length() < 2.0:
+		return
+	# So far out or in, and so far round: going round it is not going off on a straight line.
+	var out := arm.normalized()
+	var to := (out * maxf(arm.length() + run.dot(out), 2.0)).rotated(Vector3.UP, -run.dot(out.cross(Vector3.UP)) / arm.length())
+	t.yaw = atan2(-to.x, -to.z)
+
+
 ## The tree as it lies: the trunk from its foot, and the crown with both arms thrown out.
 static func _tree(telegraph: Dictionary) -> Array:
 	return [PackedVector2Array(tree_outline(float(telegraph.length) / LENGTH))]
@@ -444,7 +475,8 @@ static func _hunt(world: World, t: Dictionary, _slot: int, dt: float) -> bool:
 		return false
 	v.count = count + 1
 	var at := p.position
-	if count % AHEAD_EACH == AHEAD_EACH - 1:
+	# Under one who flies it is the other way round: only every third is ahead of them.
+	if (count % HERE_EACH == HERE_EACH - 1) == world.enemy_attacks.is_up(at):
 		var run := world.enemy_attacks.velocity_of(p.peer_id)
 		at += Vector3(run.x, 0.0, run.z).limit_length(12.0) * AHEAD
 	at = world.level.clamp_inside(at)

@@ -98,8 +98,8 @@ func _check_fall() -> void:
 	_until_struck()
 	_check("it falls on who is in its way", [_hurt(_a), _hurt(_b)], [true, false])
 	_check("... and lies there", _world.enemies.laid.has(_boss), true)
-	_go(2.8)
-	_check("... for three seconds", _world.enemies.laid.has(_boss), true)
+	_go(1.8)
+	_check("... for two seconds", _world.enemies.laid.has(_boss), true)
 	_go(0.4)
 	_check("... and no longer", _world.enemies.laid.has(_boss), false)
 	# A step aside is enough; running straight away from it is not.
@@ -109,6 +109,15 @@ func _check_fall() -> void:
 	_place(_b, _at + Vector3(19.0, 0.0, 0.0))
 	_until_struck()
 	_check("sideways one gets away, straight back not", [_hurt(_a), _hurt(_b)], [false, true])
+	# Aimed where one who runs is going: on round it at the same pace is under it, having stopped is not.
+	_fresh(Vector3(14.0, 0.0, 0.0), Vector3(-30.0, 0.0, 0.0))
+	_a.velocity = Vector3(0.0, 0.0, 6.5)
+	_cast("treant_fall")
+	var turned := Boss.FALL * 6.5 / 14.0
+	_place(_a, _at + Vector3(14.0 * cos(turned), 0.0, 14.0 * sin(turned)))
+	_place(_b, _at + Vector3(14.0, 0.0, 0.0))
+	_until_struck()
+	_check("it leads a runner round it, and misses where they were", [_hurt(_a), _hurt(_b)], [true, false])
 
 
 ## Who is up in the air is met by the trunk as it comes down, and only once; above the crown nobody is.
