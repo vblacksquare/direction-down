@@ -2,9 +2,8 @@
 
     uv run --python 3.14 --with numpy --with scipy python tools/sounds/fields.py
 
-Writes mods/core/sounds/enemies/fields_*.wav. The first two warn of something: the locust's dry chirr before its leap,
-the cockerel's cracked crow that hurries those round it if it is let finish. The rest are the Last Sower's: dry wood,
-straw and torn earth, and one low hollow voice.
+Writes mods/core/sounds/enemies/fields_*.wav. The first warns of something: the locust's dry chirr before its leap.
+The rest are the Last Sower's: dry wood, straw and torn earth, and one low hollow voice.
 """
 import os
 import sys
@@ -14,7 +13,7 @@ import zlib
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from synth import (SR, band, decay, drive, finish, glide, grains, highpass, layers, lowpass, moving,  # noqa: E402
+from synth import (SR, band, decay, drive, finish, glide, grains, layers, moving,  # noqa: E402
     noise, points, room, sine, swell, thump, voice, wander)
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "mods", "core", "sounds", "enemies")
@@ -29,25 +28,6 @@ def chirr(rng, i):
     under = band(noise(rng, s), 700, 1500) * teeth * points(s, (0, 0.0), (0.6, 0.6), (s, 0.3))
     snap = band(noise(rng, 0.06), 900, 5000) * decay(0.06, 0.012)
     return room(rng, layers((rasp, 1.0), (under, 0.45), (snap, 0.7, 0.66)), 0.35, 0.12)
-
-
-def crow(rng, i):
-    """A breath drawn, two cracked barks, then one long falling call, rough and low: a cockerel's shape, nobody's
-    farmyard. The crow takes hold 1.45 s after it begins, in the middle of the long note."""
-    low = 1.0 - 0.06 * i
-    formants = [(720, 260, 1.0), (1350, 320, 0.75), (2650, 600, 0.35)]
-    breath = band(noise(rng, 0.5, -3.0), 350, 1700) * swell(0.5, 0.4, 2.0, 1.5)
-
-    def cry(seconds, shape, growl):
-        pitch = glide(seconds, *[(at * seconds, hz * low) for at, hz in shape])
-        return voice(rng, pitch, seconds, formants, growl, 0.12) * swell(seconds, seconds * 0.18, 0.7, 0.8)
-
-    first = cry(0.14, [(0, 250), (0.5, 345), (1, 300)], 0.55)
-    second = cry(0.15, [(0, 290), (0.5, 410), (1, 340)], 0.55)
-    long = cry(0.86, [(0, 330), (0.18, 520), (0.55, 470), (1, 215)], 0.5)
-    x = layers((breath, 0.25), (first, 0.7, 0.72), (second, 0.8, 0.93), (long, 1.0, 1.14))
-    x = drive(highpass(x, 160.0) / np.max(np.abs(x)), 2.2)
-    return room(rng, lowpass(x, 5200.0), 0.9, 0.22)
 
 
 def creak(rng, seconds, low, high):
@@ -145,7 +125,6 @@ def sower_death(rng, i):
 # Name -> how many variants, and the recipe. tools/ci/check_sounds.py reads the names here.
 MAKES = {
     "fields_chirr": (3, chirr),
-    "fields_crow": (2, crow),
     "fields_sower_call": (1, sower_call),
     "fields_sower_roar": (2, sower_roar),
     "fields_sower_warn": (2, sower_warn),
