@@ -7,6 +7,9 @@ render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_dis
 uniform float map_half = 200.0;
 uniform float density = 0.056;
 uniform int steps = 14;
+// So much of the fog is gone round opened_at (x, z), 0 to 1 (Level.clear_fog).
+uniform float opened = 0.0;
+uniform vec2 opened_at = vec2(0.0);
 uniform vec3 color : source_color = vec3(0.62, 0.67, 0.72);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
@@ -19,6 +22,8 @@ const float UNEVEN = 36.0;
 // It thins out upward between these heights, metres.
 const float TOP_FROM = 0.0;
 const float TOP = 48.0;
+// Round a cleared place there is none of it within the first of these, metres, and all of it from the second.
+const vec2 CLEARED = vec2(22.0, 40.0);
 // Beyond this many metres of fog nothing is seen anyway.
 const float REACH = 180.0;
 
@@ -78,6 +83,7 @@ void fragment() {
 				float n = billow(p, TIME);
 				float body = smoothstep(BEGIN, FULL, past + (n - 0.5) * UNEVEN);
 				body *= 1.0 - smoothstep(TOP_FROM, TOP, p.y + (n - 0.5) * UNEVEN);
+				body *= 1.0 - opened * (1.0 - smoothstep(CLEARED.x, CLEARED.y, distance(p.xz, opened_at)));
 				float hidden = 1.0 - exp(-body * density * (after - before));
 				glow += left * hidden * color * mix(0.86, 1.06, smoothstep(0.25, 0.75, n));
 				left *= 1.0 - hidden;

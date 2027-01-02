@@ -3230,7 +3230,7 @@ func _process(delta: float) -> void:
 			if border_words == null:
 				border_words = BorderWords.new(self)
 				add_child(border_words)
-			border_words.follow(level.distance_outside(view_player().position), delta)
+			border_words.follow(level.distance_outside(view_player().position), delta, view_player().position)
 	elif _entrance and not _building:
 		level.update_local(_entrance.place(), delta, run_time, planet_left())
 	if not is_server and not is_bot:

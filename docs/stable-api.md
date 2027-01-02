@@ -328,6 +328,9 @@ Client: visual effects by id, see `api.vfx`.
 | `func player_spawn_point(r: RandomNumberGenerator) -> Vector3` |  |
 | `func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3` |  |
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
+| `func light_fog(times: float) -> void` | Since 1.37: client: the fog past the border and the haze so many times as light as the planet's own; 1 puts it back |
+| `func tint_picture(color: Color) -> void` | Since 1.37: client: the picture of the scene, sky too, multiplied by a colour; white puts it back |
+| `func clear_fog(share: float, at: Vector3 = Vector3.ZERO) -> void` | Since 1.37: client: so much of the fog, 0 to 1, gone for the player, and of that past the border round `at`; 0 puts it back |
 | `var weather: WeatherClock` | WeatherClock |
 | `func in_roof(p: Vector3) -> bool` | Whether a point is inside something overhead: a roof, another box that is not walkable, or the vault |
 | `func ceiling(x: float, z: float, tall: float) -> float` | Where the roof or vault over (x, z) begins for a body so tall to stay under; `INF` with none |

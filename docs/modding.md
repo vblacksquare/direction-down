@@ -3452,7 +3452,8 @@ blood (health for currency, sometimes an item), chance (currency for a chance at
 | `per_player` | The item is thrown out once for every living player |
 | `params` | Numbers of your own for your functions |
 | `can_use` | `func(world, player, object) -> String`, server: a text key why it refuses, `""` to go on. For a price of your own, check it here and take it in `on_use`. Of an object with `choose` it is asked again at every choice |
-| `hint` | `func(world, player, object) -> String`, client: the line after the interact key. Say the price and the reward with numbers |
+| `words`, `words_reach` | Since API 1.37. `func(world, object) -> String`, client: words over the picture of everybody within `words_reach` metres (default 30), slow to come and go like those of the fog past the border of the map, and instead of them. `""`: none for now, and the fog round it says nothing either |
+| `hint` | `func(world, player, object) -> String`, client: the line after the interact key. Say the price and the reward with numbers. `""`: no line at all |
 | `report` | `func(world, player, object, result) -> Array`, server: `[text key, values...]` the player is told after a try (`result`: `won, cost, health, gold, item, spent`) |
 | `bot` | `false`: test bots leave it alone |
 
