@@ -27,6 +27,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 
@@ -99,7 +100,7 @@ TURNS = math.cos(math.radians(62.0))  # across an edge that turns less than this
 BROAD = math.cos(math.radians(34.0))  # ... where both its faces are broad: over more, light would smear in wedges
 PLACE = 1e4  # vertices this close (1 / m) are one
 
-COUNTS = {"rounded": 0, "rolled": 0, "parts": 0, "in places": 0, "given up": 0}
+COUNTS = {"rounded": 0, "rolled": 0, "parts": 0, "in places": 0, "given up": 0, "closed": 0, "torn": 0}
 
 KINDS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -593,9 +594,6 @@ def _rolled(points, faces, corners, wide, joints=(), touching=False, against=())
     for face in made.faces:
         for loop in face.loops:
             loop[light] = [*ways[loop.vert.index], 0.0]
-    for cap in caps:
-        bmesh.ops.bisect_plane(made, geom=made.verts[:] + made.edges[:] + made.faces[:], plane_co=cap[0] * cap[1],
-                               plane_no=cap[0], clear_outer=True)
     for seam in seams:
         cut = bmesh.ops.bisect_plane(made, geom=made.verts[:] + made.edges[:] + made.faces[:], plane_co=seam[0] * seam[1],
                                      plane_no=seam[0], clear_outer=True)["geom_cut"]
@@ -605,6 +603,28 @@ def _rolled(points, faces, corners, wide, joints=(), touching=False, against=())
                 face.normal_flip()
             for loop in face.loops:
                 loop[light] = [*seam[0], 0.0]
+    # The open sides last: a seam that reaches one could not be closed after it.
+    for cap in caps:
+        bmesh.ops.bisect_plane(made, geom=made.verts[:] + made.edges[:] + made.faces[:], plane_co=cap[0] * cap[1],
+                               plane_no=cap[0], clear_outer=True)
+    # Two seams close to one plane, or one along an edge, may leave a side open still: it is closed here, or the stone is
+    # not made this way.
+    def torn():
+        return [e for e in made.edges if e.is_boundary
+                and not any(all(abs(v.co.dot(cap[0]) - cap[1]) < 1e-3 for v in e.verts) for cap in caps)]
+    bmesh.ops.remove_doubles(made, verts=made.verts[:], dist=1e-4)
+    if torn():
+        COUNTS["closed"] += 1
+        for face in bmesh.ops.holes_fill(made, edges=torn(), sides=0)["faces"]:
+            face.normal_update()
+            if face.normal.dot(face.calc_center_median() - Vector(inner.mean(axis=0))) < 0.0:
+                face.normal_flip()
+            for loop in face.loops:
+                loop[light] = [*face.normal, 0.0]
+    if torn():
+        COUNTS["torn"] += 1
+        made.free()
+        return _rolled(points, faces, corners, asked * 0.6, joints, touching, against) if asked > 0.05 else None
     # The colours run over the old corners: cuts at the heights where it had some keep the grime at its foot.
     level, heights = -math.inf, []
     for y in np.unique(np.round(points[:, 1], 2)):
