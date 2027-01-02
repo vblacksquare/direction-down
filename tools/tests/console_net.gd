@@ -53,6 +53,8 @@ func _run() -> void:
 	_lobby.send_join("", Net.host_secret_for("127.0.0.1:%d" % _port))
 	await _until(func() -> bool: return _world != null and _world.local_player != null)
 	await _say("resume")  # the stranger's leaving has paused the match
+	_check("players can die in a local game", "undying false" in str((await _say("status"))[0]), true)
+	await _say("undying on")  # what follows is not about dying
 	await _say("director off")
 	await _say("gold 500")
 	# About that much: the bot plays on meanwhile, and a crate it breaks or a chest it opens counts too.

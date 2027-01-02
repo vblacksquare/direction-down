@@ -58,7 +58,7 @@ func _begin() -> bool:
 		_port = 28660
 	Net.player_name = "Host"
 	_check("server", Net.launch_local_server(_port,
-		["--test-boss=0.02", "--seed=1", "--max-enemies=15", "--quit-after-sec=270"]), true)
+		["--test-boss=0.02", "--seed=1", "--max-enemies=15", "--invulnerable", "--quit-after-sec=270"]), true)
 	_check("connects", await _connect(), true)
 	await _join()
 	await _say("director off")

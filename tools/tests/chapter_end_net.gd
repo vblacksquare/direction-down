@@ -73,8 +73,6 @@ func _begin(name_here: String) -> bool:
 	await _join()
 	_check("the hero is in, on the Threshold", [_world != null and _world.local_player != null,
 		_world.level_info().get("planet")], [true, "threshold"])
-	# A local game lets nobody die, and the end of this one is about who does.
-	await _say("eval world.set(\"invulnerable\", false)")
 	await _say("director off")
 	var own: Dictionary = Content.enemies.get(HOLDER).boss.get("evacuation", {})
 	_check("the chapter's boss asks for this way off", [own.get("at"), own.get("leaves"), own.get("end"),
