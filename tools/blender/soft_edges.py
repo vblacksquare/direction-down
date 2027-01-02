@@ -702,10 +702,11 @@ def soften_part(points, faces, corners, bevel, rounded=False, worn=False, loose=
             if 1 < len(stones) <= MOST_STONES and all(len(mine) >= 8 or _flat(points[np.asarray(faces)[mine]]) for mine, _ in stones):
                 bm.free()
                 got = [[], [], []]
-                for mine, shared in stones:
+                touch = _touching(points, [np.asarray(faces)[mine] for mine, _ in stones])
+                for (mine, shared), beside in zip(stones, touch):
                     used, own = np.unique(np.asarray(faces)[mine], return_inverse=True)
                     row = soften_part(points[used], own.reshape(-1, 3), corners[mine], bevel, False, worn, loose, False,
-                                      () if worn else shared, False, against)
+                                      () if worn else shared, False, [*beside, *against])
                     for all_, its in zip(got, row):
                         all_ += its
                 return tuple(got)
@@ -1054,8 +1055,8 @@ def soften(path, normals_only=False, again=False):
                for _, places, index, spikes, _, _ in hanging]
         for m in doc["meshes"]:
             for p in m["primitives"]:
-                if not doc["materials"][p["material"]]["name"].startswith(("snow", "ice", "eye", "shade")) or \
-                        doc["materials"][p["material"]]["name"].startswith("ice_"):
+                name = doc["materials"][p["material"]]["name"] if "material" in p else ""
+                if not name.startswith(("snow", "ice", "eye", "shade")) or name.startswith("ice_"):
                     was.append(values(doc, chunk, p["attributes"]["POSITION"])[values(doc, chunk, p["indices"])[:, 0].astype(np.int64)])
         was = np.concatenate(was).astype(float)
         old = BVHTree.FromPolygons(was.tolist(), np.arange(len(was)).reshape(-1, 3).tolist())
