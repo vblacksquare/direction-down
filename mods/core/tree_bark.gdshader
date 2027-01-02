@@ -1,7 +1,8 @@
 shader_type spatial;
 // The wood of the trees and roots: the bark of tools/textures/trees.py laid along each limb (UV.x round it,
 // UV.y along it, in tiles), moss on what faces up and creeping from the ground, shade in the furrows. Three users:
-// the pieces built with the tree kit (COLOR.r: shade, COLOR.g: how near the ground, COLOR.b: a tone of its own), the
+// the pieces built with the tree kit (COLOR.r: shade, COLOR.g: how near the ground, COLOR.b: a tone of its own, 1 - COLOR.a:
+// how much of the bark laid along UV2, of the limb that is met there, tools/blender/soft_wood.py), the
 // roots the game grows itself (`of_roots`: COLOR.r near the ground, COLOR.g how much light its cracks carry,
 // COLOR.b tone, COLOR.a shade), and wood with no UVs (`triplanar`: COLOR is the model's own tint).
 
@@ -51,10 +52,24 @@ void vertex() {
 	mist = low_mist_at(world_pos, CAMERA_POSITION_WORLD);
 }
 
+// The bumps of the bark, on whatever way the surface and its UVs run (no tangents are needed).
+vec3 bump(vec2 uv, vec2 d1, vec2 d2, vec3 side1, vec3 side2, vec3 nrm, float facing, float depth) {
+	vec3 t = (side1 * d1.x + side2 * d2.x) * facing;
+	vec3 b = (side1 * d1.y + side2 * d2.y) * facing;
+	float most = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
+	// Only the two first channels are kept in a compressed normal map: the third follows from them.
+	vec2 m = textureGrad(bark_normal, uv, d1, d2).rg * 2.0 - 1.0;
+	return normalize(t * most * m.x * depth - b * most * m.y * depth + nrm * sqrt(max(1.0 - dot(m, m), 0.04)));
+}
+
 void fragment() {
 	vec3 nrm = normalize(world_nrm);
 	vec2 uv = UV;
 	vec4 alb;
+	// Where two limbs meet: the plates of the one reach between those of the other.
+	float met = 0.0;
+	vec2 met_d1 = dFdx(UV2);
+	vec2 met_d2 = dFdy(UV2);
 	if (triplanar) {
 		vec3 w = pow(abs(nrm), vec3(6.0));
 		w /= w.x + w.y + w.z;
@@ -63,6 +78,11 @@ void fragment() {
 				+ texture(bark_albedo, world_pos.xy * vec2(1.0, -1.0) / size) * w.z;
 	} else {
 		alb = texture(bark_albedo, uv);
+		if (!of_roots && COLOR.a < 0.999) {
+			vec4 second = textureGrad(bark_albedo, UV2, met_d1, met_d2);
+			met = smoothstep(0.38, 0.62, 1.0 - COLOR.a + (second.a - alb.a) * 0.35 * (1.0 - abs(1.0 - 2.0 * COLOR.a)));
+			alb = mix(alb, second, met);
+		}
 	}
 	float height = alb.a;
 	// A great limb is seen whole: its grain is drawn softer, or it reads as stripes.
@@ -96,7 +116,6 @@ void fragment() {
 	}
 	col *= mix(0.42, 1.0, shade);
 
-	// The bumps of the bark, on whatever way the surface and its UVs run (no tangents are needed).
 	float relief = 0.0;
 	vec3 bumped = NORMAL;
 	if (!triplanar) {
@@ -107,14 +126,11 @@ void fragment() {
 		vec3 side1 = cross(dp2, NORMAL);
 		vec3 side2 = cross(NORMAL, dp1);
 		float facing = sign(dot(dp1, side1));
-		vec3 t = (side1 * d1.x + side2 * d2.x) * facing;
-		vec3 b = (side1 * d1.y + side2 * d2.y) * facing;
-		float most = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
-		// Only the two first channels are kept in a compressed normal map: the third follows from them.
-		vec2 m = texture(bark_normal, uv).rg * 2.0 - 1.0;
-		float up = sqrt(max(1.0 - dot(m, m), 0.04));
 		float depth = normal_depth * (of_roots ? 0.6 : 1.0);
-		bumped = normalize(t * most * m.x * depth - b * most * m.y * depth + NORMAL * up);
+		bumped = bump(uv, d1, d2, side1, side2, NORMAL, facing, depth);
+		if (met > 0.0) {
+			bumped = normalize(mix(bumped, bump(UV2, met_d1, met_d2, side1, side2, NORMAL, facing, depth), met));
+		}
 		relief = 1.0;
 	}
 
