@@ -265,6 +265,7 @@ func _register_sounds() -> void:
 	s.call("hex_mortar", "hex", 2, -3.5, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_HEX_MORTAR"})
 	s.call("hex_leap", "hex", 2, -8.0, {"subtitle": "CAPTION_HEX_LEAP"})
 	s.call("hex_overrun", "hex", 1, -3.0, {"priority": 1, "max_distance": 70.0, "subtitle": "CAPTION_HEX_OVERRUN"})
+	s.call("hex_swap", "hex", 1, -6.0, {"subtitle": "CAPTION_HEX_SWAP"})
 	s.call("hex_step", "hex", 6, -15.0, {"pitch_random": 0.08, "max_voices": 6})
 	s.call("ruda_fire", "ruda", 3, -5.0, {"max_voices": 4, "subtitle": "CAPTION_RUDA_FIRE"})
 	s.call("ruda_spread", "ruda", 2, -7.0, {"max_voices": 3})

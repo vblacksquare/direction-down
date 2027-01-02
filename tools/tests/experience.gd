@@ -304,9 +304,9 @@ func _check_rarities() -> void:
 	var jump: ItemDef = Content.items.skill_jump
 	_check("what would be cut by its end is not offered", StatLevels.rarities(jump, 1, {}, 20), ["white", "green", "epic"] as Array[String])
 	_check("... such a card comes a rarity lower", _world.experience._fitted(p, "skill_jump", "red"), "epic")
-	var rain: ItemDef = Content.items.swap_rain
+	var wave: ItemDef = Content.items.stomp_wave
 	_check("nor what a whole number would lose in rounding down", [1, 2, 4].map(func(n: int) -> bool:
-		return StatLevels.takes(rain, "count", 1, n)), [false, false, true])
+		return StatLevels.takes(wave, "count", 1, n)), [false, false, true])
 	for rarity: String in ["white", "green", "epic"]:
 		Dials.set_rule("upgrade_%s_weight" % rarity, 0.0)
 	p.items.spear = 1

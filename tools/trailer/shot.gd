@@ -97,7 +97,7 @@ func fight(p: Player, t: float, delta: float, post := Vector2.INF, least := 0.0)
 		if absf(angle_difference(see.x, off.x)) < 0.15:
 			var beat := fmod(t + p.peer_id % 7 * 0.21, 3.0)
 			if p.character == "hex":
-				pressed.append(ability("rail_shot" if beat < 0.1 else "twin_guns"))
+				pressed.append_array([turret("rail"), ability("twin_guns")] if beat < 0.1 else [ability("twin_guns")])
 			elif beat < 0.5:
 				pressed.append(ability("spear_throw"))
 			elif fmod(beat, 0.6) < 0.1:
@@ -188,6 +188,12 @@ func hang(w: World, name: String, from: Vector3, to: Vector3) -> void:
 
 func ability(id: String) -> int:
 	return Abilities.index_of(id)
+
+
+## Hex's ultimate with this turret: "rotary", "rail" or "mortar".
+func turret(id: String) -> int:
+	var names := (Content.abilities.overrun as AbilityDef).choices.map(func(c: Dictionary) -> String: return c.id)
+	return Abilities.chosen("overrun", names.find(id))
 
 
 static func yaw_of(dir: Vector2) -> float:

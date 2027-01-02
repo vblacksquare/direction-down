@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bj32onn8yi4nw"
-path="res://.godot/imported/hex_mortar.png-75e33e3e9b0c58c181837c70b9ea273c.ctex"
+uid="uid://cifnyheij73dk"
+path="res://.godot/imported/effect_hex_rail_up.png-366d964be2e19745adddd2ef52454d12.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/hex_mortar.png"
-dest_files=["res://.godot/imported/hex_mortar.png-75e33e3e9b0c58c181837c70b9ea273c.ctex"]
+source_file="res://mods/core/icons/effect_hex_rail_up.png"
+dest_files=["res://.godot/imported/effect_hex_rail_up.png-366d964be2e19745adddd2ef52454d12.ctex"]
 
 [params]
 

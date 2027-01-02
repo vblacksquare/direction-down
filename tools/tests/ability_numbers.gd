@@ -46,7 +46,7 @@ func _physics_process(_delta: float) -> void:
 		_world.enemies.clear()
 		_world.projectiles.clear()
 		_world.events.clear()
-	_check_rotary()
+	_check_turrets()
 	_check_bonus()
 	print("[test] ability_numbers: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -73,6 +73,8 @@ func _check_ability(item: ItemDef) -> void:
 	var listed := def.damages()
 	var text := " ".join(Describe.ability_stats(def, 1))
 	_check("%s: the tip tells its numbers" % def.id, text != "", true)
+	if not def.choices.is_empty():
+		return  # a turret for the guns' button: _check_turrets
 	_dealt.clear()
 	if def.weapon and def.weapon.charge_time > 0.0:
 		_use(item, def, def.weapon.charge_time + 0.6)
@@ -152,28 +154,30 @@ func _tick(p: Player, pressed: Array) -> void:
 	p.velocity = Vector3.ZERO
 
 
-## The ultimate changes what the guns deal: its tip has to tell that blow too.
-func _check_rotary() -> void:
-	_world.enemies.clear()
-	_peers += 1
-	var p := _world._create_player(_peers, "T%d" % _peers, false, SKY)
-	p.items = {"hex_guns": 1, "hex_overrun": 1}
-	p.recompute_stats()
-	p.stats["crit_chance"] = 0.0
-	p.mana = float(p.stats.max_mana)
-	_tick(p, ["overrun"])
-	for i in roundi(1.5 / DT):
-		_tick(p, [])
-	var slot := _world.enemies.spawn("spider", SKY, {}, 100.0)
-	_world.enemies.hp[slot] = 100000.0
-	_world.enemies.pos[slot] = p.eye() + Vector3(0.0, -0.35, -10.0)
-	_dealt.clear()
-	for i in roundi(0.5 / DT):
-		_world.enemies.vel[slot] = Vector3.ZERO
-		_tick(p, ["twin_guns"])
-	var listed: Array[float] = Content.abilities["overrun"].damages()
-	_check("the rotary turret's blow is in the ultimate's tip (%d dealt)" % _dealt.size(),
-		[_dealt.size() > 0, _dealt.all(func(v: float) -> bool: return v in listed)], [true, true])
+## The ultimate changes what the guns deal: its tip has to tell the blow of every turret.
+func _check_turrets() -> void:
+	var def: AbilityDef = Content.abilities["overrun"]
+	for choice in def.choices.size():
+		_world.enemies.clear()
+		_peers += 1
+		var p := _world._create_player(_peers, "T%d" % _peers, false, SKY)
+		p.items = {"hex_guns": 1, "hex_overrun": 1}
+		p.recompute_stats()
+		p.stats["crit_chance"] = 0.0
+		p.mana = float(p.stats.max_mana)
+		p.last_choice["overrun"] = choice
+		_tick(p, ["overrun"])
+		var slot := _world.enemies.spawn("spider", SKY, {}, 100.0)
+		_world.enemies.hp[slot] = 100000.0
+		_world.enemies.pos[slot] = p.eye() + Vector3(0.0, -0.35, -10.0)
+		_dealt.clear()
+		for i in roundi(0.5 / DT):
+			_world.enemies.vel[slot] = Vector3.ZERO
+			_tick(p, ["twin_guns"])
+		var listed := def.damages()
+		var flies: bool = def.choices[choice].id == "mortar"  # its shell is hex_kit.gd's
+		_check("the blow of the %s is in the ultimate's tip (%d dealt)" % [def.choices[choice].id, _dealt.size()],
+			[_dealt.size() > 0 or flies, _dealt.all(func(v: float) -> bool: return v in listed)], [true, true])
 
 
 func _check_bonus() -> void:

@@ -103,7 +103,7 @@ count: none past its end, and a whole number moves (a step of half a jump is nev
 
 ## Hex
 
-8 abilities, 31 upgrades, 15 of them new. Ten levels are worth 10.0 on average.
+6 abilities, 22 upgrades; the stomp and the ultimate are those of 1 January 2027.
 
 | Ability | Upgrade | A level | Ends at | Worth | How it is counted |
 |---|---|---|---|---|---|
@@ -111,37 +111,28 @@ count: none past its end, and a whole number moves (a step of half a jump is nev
 | Jump | jump in the air, new | +1 (0) | 2 | 1.25 | 1.5 m once more |
 | Jump | speed in the air, new | +35% (0) | 105% | 1.00 | in the air 40% of the time |
 | Guns | damage | +0.4 (5) | none | 0.96 | 360 shots |
-| Guns | mana for a hit | +0.05 (0.4) | none | 0.92 | 18 mana a minute, 1.8 rails |
+| Guns | mana for a hit | +0.05 (0.4) | none | 0.92 | 18 mana a minute |
 | Guns | shot through, new | +15% to those behind (0) | 60% | 0.96 | 1.07 more enemies on the line, crowd only |
-| Rail | damage | +9 (50) | none | 1.02 | 11 rails |
-| Rail | mana cost, new | -1.5 (10) | 5.5 | 1.00, 1.42, 2.20 | more rails |
-| Rail | for each enemy gone through, new | +35% (0) | none | 0.84 | 1.4 such steps on average in a crowd |
-| Rail | mark, new | +8% damage taken, 4 s (0) | none | 0.90 | 44 s of the minute |
-| Mortar | damage | +7 (30) | none | 1.01 | 7 shells, 5 m |
-| Mortar | radius | +2.5 m (5) | 10 m | 1.01, 0.66 | 2.22 on one enemy |
-| Mortar | slow time | +0.5 s (1.2) | 4.2 s | 1.05 | 0.82 for 1.2 s |
-| Mortar | mana cost, new | -2 (15) | 9 | 1.05, 1.43, 2.06 | more shells |
+| Stomp | damage | +5 (30) | none | 0.93 | 8 blows, 7 m |
+| Stomp | radius | +2 m (7) | 11 m | 0.90, 0.72 | 3.6 on one enemy |
+| Stomp | stun time | +0.2 s (1.5) | 2.5 s | 0.93 | its share of the stun |
+| Stomp | cooldown | -0.6 s (8) | 5 s | 1.01, 1.19, 1.42 | more blows |
 | Leap | distance | +3.6 m (14.4) | 25.2 m | 0.94 | 11 leaps a minute, 0.66 m/s |
 | Leap | mana cost, new | -2 (10) | 4 | 1.13 | 22 mana a minute |
 | Leap | shield, new | +10 for 3 s (0) | none | 0.92 | as Navij's dash |
 | Leap | blow on landing, new | +6 in 3 m (0) | none | 1.09 | 11 landings |
-| Ultimate | slam damage | +25 (30) | none | 1.03 | 2 slams |
-| Ultimate | slam radius | +2 m (5) | 9 m | 0.94, 0.59 | 2.4 on one enemy |
-| Ultimate | stun time | +0.25 s (1.5) | 3 s | 1.03 | a sixth of the stun |
-| Ultimate | round damage | +0.8 (2) | none | 0.96 | as before |
-| Ultimate | cooldown | -3 s (30) | 18 s | 1.03, 1.29, 1.66, 2.21 | more casts |
+| Ultimate | damage of every turret, new | +10% (0) | none | 1.02 | 10.2 is the mean of the three |
+| Ultimate | time | +1.6 s (10) | 14 s | 0.99 | 3.2 s a minute more |
+| Ultimate | armor while a turret is up, new | +12 (0) | 60 | 1.00 | 3 cards, a third of the minute |
+| Ultimate | cooldown | -4 s (30) | 18 s | 0.95, 1.30, 1.88 | more casts |
 | Walls | damage up there | +10% (5) | none | 1.00 | a card, if it is always up there |
 | Walls | speed | +14% (20) | 160% | 1.00 | a card |
 | Walls | armor up there, new | +4 (0) | none | 1.00 | a card, if it is always up there |
 | Walls | mana up there, new | +0.4/s (0) | none | 1.23 | 24 mana a minute |
-| Overdrive | time | +1.1 s (2) | 3.1 s | 0.99 | 18 heavy shots a minute, 3 cards |
-| Overdrive | attack speed, new | +15% (30) | none | 0.90 | 36 s of the minute |
-| Overdrive | speed, new | +22% (0) | none | 0.94 | 36 s of the minute |
-| Overdrive | mana for a heavy shot, new | +1 (0) | 3, half the shot's cost | 0.92 | 18 mana a minute |
 
 ## Assumptions
 
-- Mana is priced by what it buys: 1 mana is 0.042 for Navij (lightning), 0.051 for Hex (the rail), 0.033 for Ruda (the beam).
+- Mana is priced by what it buys: 1 mana is 0.042 for Navij (lightning), 0.051 for Hex (the rail it had until 1 January 2027), 0.033 for Ruda (the beam).
 - Navij runs 60% of the time and is in the air 40% of it; half of a shield is used up by hits; half of the damage a
   hero takes comes from shots. Hex is always on a wall. These were chosen, not measured.
 - Dash and leap are used as often as the mana lets them, 11 times a minute.

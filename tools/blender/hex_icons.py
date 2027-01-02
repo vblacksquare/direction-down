@@ -145,7 +145,7 @@ def surface_grip():
     return 0, 0.98, (-1.0, -1.15, 0.6)
 
 
-def hot_swap():
+def weapon_change():
     turret("twin")
     steel = flat("steel", STEEL)
     # Two arrows of steel that chase each other round the socket.
@@ -169,8 +169,8 @@ def hot_swap():
     return 0, 0.98, (-0.6, 0.7, 1.15)
 
 
-def overrun():
-    robot("rotary", tilt=(math.radians(18), 0, 0), at=(0, 0, 0.1))
+def stomp():
+    robot("twin", tilt=(math.radians(18), 0, 0), at=(0, 0, 0.1))
     stone = flat("stone", (0.16, 0.2, 0.24))
     pale = flat("pale", PALE, 0.4)
     ring((0, 0.1, 0.0), 1.5, 0.06, pale)
@@ -190,9 +190,9 @@ def rotary():
 
 # picture -> the ids that use it
 PICTURES = {
-    twin_guns: ["twin_guns", "hex_guns"], rail_shot: ["rail_shot", "hex_rail"],
-    mortar_shot: ["mortar_shot", "hex_mortar"], wall_leap: ["wall_leap", "hex_leap"],
-    surface_grip: ["surface_grip"], hot_swap: ["hot_swap", "effect_overdrive"], overrun: ["overrun", "hex_overrun"],
+    twin_guns: ["twin_guns", "hex_guns"], rail_shot: ["rail_shot", "effect_hex_rail_up"],
+    mortar_shot: ["mortar_shot", "effect_hex_mortar_up"], wall_leap: ["wall_leap", "hex_leap"],
+    surface_grip: ["surface_grip"], weapon_change: ["overrun", "hex_overrun"], stomp: ["stomp", "hex_stomp"],
     rotary: ["effect_rotary"],
 }
 

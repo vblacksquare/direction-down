@@ -71,11 +71,11 @@ func _check_repeat() -> void:
 	_run(p, 0.12)
 	Hooks.off("damage.after", count)
 	_check("its hit sets off less, and is its owner's like any other", procs, [[snappedf(Hex.GUN_PROC, 0.001), _ref(p)], [snappedf(Hex.GUN_PROC * 0.4, 0.001), _ref(p)]])
-	_tick(p, ["rail_shot"])
 	_world.events.clear()
+	_tick(p, ["stomp"])
 	_run(p, 1.0)
 	_check("the other abilities do not repeat",
-		_world.events.filter(func(e: Array) -> bool: return e[0] == "shot").size(), 1)
+		_world.events.filter(func(e: Array) -> bool: return e[0] == "burst").size(), 1)
 	_run(p, 0.3)
 	var before := _lost(target)
 	_tick(p, ["twin_guns"])

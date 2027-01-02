@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dlk4xgfctk4t6"
-path="res://.godot/imported/effect_overdrive.png-7891dbf38b0b02b1fb8161e84122cc27.ctex"
+uid="uid://1wim0pv3cmyb"
+path="res://.godot/imported/effect_hex_mortar_up.png-256eae8362d6e7e5380c6254fbc2ce3d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/effect_overdrive.png"
-dest_files=["res://.godot/imported/effect_overdrive.png-7891dbf38b0b02b1fb8161e84122cc27.ctex"]
+source_file="res://mods/core/icons/effect_hex_mortar_up.png"
+dest_files=["res://.godot/imported/effect_hex_mortar_up.png-256eae8362d6e7e5380c6254fbc2ce3d.ctex"]
 
 [params]
 

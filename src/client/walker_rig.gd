@@ -168,6 +168,12 @@ var stunned := false
 var alive := true
 ## How long, in the animation's time, the barrels still go round by themselves.
 var spin_for := 0.0
+## The turret it goes back to after a shot of another, as long as this names one; "": its first. Told anew, it comes up.
+var resting := "":
+	set(ability):
+		if resting != ability:
+			resting = ability
+			_since_shot = NEVER
 ## Stands about on a pedestal: it looks round now and then.
 var idles := false
 ## Lies down to rest, its legs folded this far (0 to 1), its turret hanging; its lights stay on.
@@ -1206,8 +1212,9 @@ func _step_turrets(delta: float) -> void:
 	spin_for = maxf(spin_for - delta, 0.0)
 	var goal := 34.0 if spin_for > 0.0 else 0.0
 	_spin = lerpf(_spin, goal, 1.0 - exp(-delta * (6.0 if goal > 0.0 else 1.6)))
-	if alive and _next != _first and _since_shot > BACK_TO_FIRST and spin_for <= 0.0:
-		_show(_first)
+	var at_rest := resting if _turrets.has(resting) else _first
+	if alive and _next != at_rest and _since_shot > BACK_TO_FIRST and (spin_for <= 0.0 or at_rest != _first):
+		_show(at_rest)
 	if _swap < 1.0:
 		_swap = minf(_swap + delta / SWAP_TIME, 1.0)
 		if _shown != _next and _swap >= 0.4:

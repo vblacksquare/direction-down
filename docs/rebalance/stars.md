@@ -16,7 +16,7 @@ Spread is the farthest variation from the mean.
 | Wide lines, sectors, capsules | the places they cover, weighted as for a circle |
 | "Up to n nearest" | a chain to n if the blow is split or shared, else at most n of the crowd |
 | Dash and leap that hurt | used all the time, 11 a minute |
-| Heavy shots of Hex | 18 a minute together: 11 of the rail, 7 of the mortar |
+| Turrets of Hex's ultimate | 20 s of the minute: 20 shots of the rail or of the mortar, 360 rounds of the rotary |
 | Ultimates and the sea | casts that start inside the minute, the first at once: 2 for cooldowns of 30 to 59 s |
 | Mana the guns bring | not counted, as the ruler says; the rotary drives the guns for 10 s of the minute |
 | Auras, rings and patches | whoever is near stays in them; patches that overlap all hurt |
@@ -148,25 +148,15 @@ the crowd.
 | `guns_shotgun` | 44.4 | 17.4 | none (another weapon) | damage 7→3, level 1.4→0.2; range level 1→0; proc 1→0.5 |
 | `guns_drone` | 42.0 | 17.1 | none (another weapon) | shot 12→5.5, level 2.4→0.3; count level 0.34→0; range level 1→0; time level 0.8→0; dart proc 0.5→0.125; in the rotary 2x the darts→1.2x |
 
-### Rail: base 5.6, target 8.6 to 11.6 (mean 16.6 → 9.8, spread 64% → 9%)
+### Stomp: base 12.5, target 15.5 to 18.5 (1 January 2027; counted roughly)
 
-| Variation | Before | After | Price | Numbers changed |
-|---|---|---|---|---|
-| `rail_split` | 6.1 | 9.1 | none (another weapon) | damage 55→80, level 11→10; blast 38→60, level 7.6→10; count level 0.5→0; chain_reach level 0.8→0; cooldown level -0.08→0 |
-| `rail_gravity` | 23.9 | 10.1 | none (another weapon) | damage 55→15, level 11→5; radius 6→3, level 0.35→0.5, end 10→6; stun_time level 0.05→0; cooldown level -0.1→0 |
-| `rail_nail` | 22.3 | 10.2 | none (another weapon) | damage 35→25; blast 85→35, level 17→7; radius 4→3, level 0.25→0.75, end 7→6; stun_time level 0.1→0; cooldown level -0.1→0 |
-| `rail_sweep` | 22.9 | 10.7 | none (another weapon) | damage 75→35, level 15→4; range level 1.5→0; cooldown level -0.1→0 |
-| `rail_mark` | 7.8 | 9.1 | none (another weapon) | damage 30→40; share level 4→5; time level 0.4→0; cooldown level -0.05→0 |
-
-### Mortar: base 6.8, target 9.8 to 12.8 (mean 15.8 → 11.4, spread 55% → 4%)
-
-| Variation | Before | After | Price | Numbers changed |
-|---|---|---|---|---|
-| `mortar_cluster` | 7.1 | 11.4 | none (another weapon) | blast 28→45, level 5.6→4; radius level 0.4→0; cooldown level -0.3→0 |
-| `mortar_well` | 20.6 | 11.3 | none (another weapon) | blast 85→35, level 17→7; radius 9→6, level 0.5→1, end 15→10; time level 0.1→0; cooldown level -0.4→0 |
-| `mortar_turret` | 20.5 | 11.2 | none (another weapon) | shot 11→6, level 2.2→0.5; range level 0.8→0; cooldown level -0.4→0; dart proc 0.35→0.1 |
-| `mortar_carpet` | 13.4 | 11.9 | none (another weapon) | blast 45→40, level 9→4; count level 0.67→0.5; cooldown level -0.3→0 |
-| `mortar_frost` | 17.5 | 11.4 | none (another weapon) | blast 35→15, level 7→6; radius 6→5, level 0.4→1, end 11→9; stun_time level 0.15→0; time 5→3, level 0.4→0.6, end 9→6; cooldown level -0.35→0 |
+| Variation | Value | Price | How it is counted |
+|---|---|---|---|
+| `stomp_pulse` | 15.5 | none (another weapon) | 6 blows of 35 and a stun, 12 m: 3.4 x 3.98; the shots it sweeps away taken as 2 |
+| `stomp_frost` | 18.4 | none (another weapon) | the blow as it was; the frozen ground slows for 2.2 s after each freeze |
+| `stomp_well` | 15.8 | none (another weapon) | 8 blows of 35 and a stun, 10 m: 3.87 x 3.83; the gathering taken as 1 |
+| `stomp_wave` | 17.5 | none (another weapon) | 8 waves of 40, each body met 1.6 times, in a strip 7 m wide |
+| `stomp_shield` | 15.5 | -14% move speed | the blow as it was; a barrier at its cap of 4 |
 
 ### Leap: base 9, target 12.0 to 15.0 (mean 20.3 → 13.7, spread 47% → 11%)
 
@@ -188,23 +178,17 @@ the crowd.
 | `grip_sprinter` | 12.7 | 12.7 | -12 armor | haste level 7→10 |
 | `grip_magnet` | 13.1 | 13.1 | -12% attack speed | count level 0.34→0; radius level 0.5→0; barrier level 1→2.5 |
 
-### Swap: base 1.8, target 4.8 to 7.8 (mean 8.1 → 5.4, spread 97% → 44%)
+### Overrun: base 6.2, target 9.2 to 12.2
 
-| Variation | Before | After | Price | Numbers changed |
-|---|---|---|---|---|
-| `swap_double` | 4.0 | 5.8 | +25% dearer abilities (was 20) | share 50→70, level 5→10, end 100→130 |
-| `swap_cooling` | 7.2 | 7.2 | -10% damage | mana level 0.6→1 |
-| `swap_shield` | 3.0 | 3.0 | -10% attack speed | same |
-| `swap_rain` | 16.0 | 5.4 | -14% move speed (was -8) | damage 18→7, level 3.6→1 |
-| `swap_inverse` | 10.4 | 5.4 | +12% longer cooldowns | count level -0.67→0; share 120→70, level 15→7 |
-
-### Overrun: base 9.3, target 12.3 to 15.3 (mean 19.1 → 13.6, spread 96% → 9%)
+The table is that of the rebalance, against a base of 9.3. When the base came down on 1 January 2027 they came down with
+it: `overrun_siege` blast 30→24 (10.8), `overrun_swarm` damage 22→16 (10.7), `overrun_laser` damage 30→25 (10.7),
+`overrun_overload` blast 200→140 (10.4). `overrun_double`, new, fires every shot of the chosen turret again at 45%: 6.2 + 4.6
+for -4 armor, 9.8. `overrun_emp` is `stomp_pulse` now.
 
 | Variation | Before | After | Price | Numbers changed |
 |---|---|---|---|---|
 | `overrun_siege` | 37.5 | 13.4 | none (another weapon) | blast 75→30, level 15→3; radius 4→3, level 0.25→0.4, end 7→6; armor level 5→10 |
 | `overrun_swarm` | 20.1 | 14.7 | none (another weapon) | damage 30→22, level 6→1.5; range level 1.5→0 |
-| `overrun_emp` | 13.5 | 13.5 | none (another weapon) | radius level 1→0; stun_time level 0.2→0 |
 | `overrun_laser` | 12.8 | 12.8 | none (another weapon) | damage level 6→3; range level 1→0 |
 | `overrun_overload` | 11.8 | 13.4 | -25 max health (was -15) | haste level 8→0; share level 5→0; time level 0.6→1.2; blast 160→200, level 32→25; radius level 0.5→2 |
 
@@ -348,8 +332,6 @@ A win brings each of them the same prize as the base duel.
 
 ## For the author
 
-- **Hot swap shield** stays 1.2 units over its base, under the 3 asked, and the swap's spread is 44%: the ruler counts a
-  barrier up to 4 units and it is there already. Numbers cannot close this; it needs a second thing to give.
 - **Hoard of life** (`hoard_life`): the health it gives has no end. A level of it is worth little in one minute and much
   over a planet.
 - **Standing still** carries `tide_still`, `grip_ambush` and `lev_anchor`. If players hold it far more or less than 40%
@@ -361,7 +343,7 @@ A win brings each of them the same prize as the base duel.
   target, and their blasts went down three to six times. If in play the dash is used far less, they are now weak.
 - **Proc**: `spear_sentry`, `spear_storm`, `spear_orbit`, `beam_anchor` and others got a new chance multiplier so that a
   hero stays at 45 to 90 hits x `proc` a minute.
-- **Guns and mana**: the ruler counts no mana, but the guns' mana pays for the rail, the mortar and the ultimate.
+- **Guns and mana**: the ruler counts no mana, but the guns' mana pays for the stomp, the leap and the ultimate.
   `guns_drone` brings none and `guns_shotgun` 34 a minute on one enemy, against 144 of the guns. In play these two
   starve the other turrets; a feed on the drones' darts and a larger one on the shotgun would close it.
 - **Reach from the air**: `beam_orbit` (now 5.5 m, was 13) and `lev_wings` find enemies as her fire does: flat, with
@@ -374,7 +356,8 @@ A win brings each of them the same prize as the base duel.
   nobody on the ground; the same holds for the 10 m burst of `sea_rebirth`.
 - **Toll**: the most uncertain are `debt_respite` (one death spared in 90 s has no unit of its own), `duel_vassal` (it
   is worth what the strongest one near him is worth) and `run_ambush` (counted as a blow out of every ghost run).
-- **No price**: 73 variations take nothing. Of Toll four of the blade (not `blade_leap`), his chain and his duel; of the
-  others 59: all five of the spear, the ghost hand, the grasp, the dash, the guns, the
-  rail, the mortar, the leap, the beam, the fire and the sea, and four of the overrun (not `overrun_overload`). The
+- **No price**: 66 variations take nothing. Of Toll four of the blade (not `blade_leap`), his chain and his duel; of the
+  others 52: all five of the spear, the ghost hand, the grasp, the dash, the guns, the
+  leap, the beam, the fire and the sea, four of the stomp (not `stomp_shield`) and three of the overrun (neither
+  `overrun_overload` nor `overrun_double`). The
   reason is written in `star_prices.gd`: they are "another weapon, not a better one".

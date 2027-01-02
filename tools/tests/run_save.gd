@@ -295,6 +295,23 @@ func _check_files() -> void:
 		_check("Toll of a save with %s has both halves of his debt" % [toll[0]], [loaded_toll.error,
 			RunKeeper.unfit(loaded_toll.save), loaded_toll.save.players.Anna.items, loaded_toll.save.players.Anna.raised],
 			["", "", toll[2], toll[3]])
+	# From before Hex's rail and mortar went into its ultimate (0.9.0): the same.
+	for hex: Array in [
+			[{"hex_guns": 2, "hex_rail": 3, "hex_mortar": 1, "hot_swap": 2, "hex_overrun": 3}, {"hex_rail": {"damage": 2}, "hex_overrun": {"blast": 1, "cooldown": 1}},
+				{"hex_guns": 2, "hex_overrun": 3, "hex_stomp": 4}, {"hex_overrun": {"cooldown": 1, "arms": 1}, "hex_stomp": {"damage": 3}}],
+			[{"rail_split": 1, "mortar_well": 1, "swap_rain": 1}, {}, {"hex_stomp": 1}, {}],
+			[{"hex_rail": 2, "overrun_emp": 3}, {"hex_rail": {"damage": 1}, "overrun_emp": {"damage": 2}}, {"hex_overrun": 3, "stomp_pulse": 2},
+				{"hex_overrun": {"arms": 2}, "stomp_pulse": {"damage": 1}}],
+			[{"hex_rail": 2, "hex_second_leap": 1}, {"hex_rail": {"damage": 1}}, {"hex_second_leap": 1}, {}],
+			[{"hex_stomp": 2, "hex_overrun": 1}, {"hex_stomp": {"radius": 1}}, {"hex_stomp": 2, "hex_overrun": 1}, {"hex_stomp": {"radius": 1}}]]:
+		var save := good.duplicate(true)
+		_put(save, ["players", "Anna", "character"], "hex")
+		_put(save, ["players", "Anna", "items"], hex[0])
+		_put(save, ["players", "Anna", "raised"], hex[1])
+		var loaded_hex := _load(save)
+		_check("Hex of a save with %s has the stomp for them" % [hex[0]], [loaded_hex.error,
+			RunKeeper.unfit(loaded_hex.save), loaded_hex.save.players.Anna.items, loaded_hex.save.players.Anna.raised],
+			["", "", hex[2], hex[3]])
 	var old := good.duplicate(true)
 	old.level.mode = "story"
 	old.level.options.modifiers = ["last_life"]

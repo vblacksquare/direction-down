@@ -1179,28 +1179,25 @@ def hex_shot(rng, i):
 
 @sound("hex", variants=2)
 def hex_rail(rng, i):
-    # The turret comes up for 0.2 s (WalkerRig.SWAP_TIME), then a dull discharge that shakes the frame.
+    # A dull discharge that shakes the frame: the turret is up already.
     j = rng.uniform(-0.5, 0.5)
     return mix(rng, 1.8, *even(
-        (hydraulic(take(i, 3, 7), 0.22, j - 3, 0.03), 0.48),
-        (cut(CHAIN_HIT, 0, 0.15, j - 9, 0.04, lp=2500), 0.3, 0.13),
-        (cut(CANNON, 1, 0.8, j - 5, 0.2, lp=4000), 2.2, 0.2),
-        (cut(ARC, 0, 0.8, j - 7, 0.18, hp=150, lp=3500), 1.0, 0.2),
-        (thump(0.6, 150, 36, 0.05, 0.17), 0.96, 0.2),
-        (cut(IRON, take(i, 8, 9), 0.7, j - 8, 0.2, lp=4000), 0.55, 0.21),
+        (cut(CANNON, 1, 0.8, j - 5, 0.2, lp=4000), 2.2),
+        (cut(ARC, 0, 0.8, j - 7, 0.18, hp=150, lp=3500), 1.0),
+        (thump(0.6, 150, 36, 0.05, 0.17), 0.96),
+        (cut(IRON, take(i, 8, 9), 0.7, j - 8, 0.2, lp=4000), 0.55, 0.01),
         (thump(0.3, 170, 48, 0.03, 0.08), 0.3)), size=0.8, wet=0.15, bass=-6.0)
 
 
 @sound("hex", variants=2)
 def hex_mortar(rng, i):
-    # Rams set the tube, then it thumps the shell out, hollow as a barrel.
+    # It thumps the shell out, hollow as a barrel.
     j = rng.uniform(-0.6, 0.6)
     return mix(rng, 1.6, *even(
-        (hydraulic(take(i, 4, 8), 0.22, j - 6, 0.03), 0.3),
-        (cut(BARREL, take(i, 4, 5), 0.8, j - 6, 0.2, lp=4000), 1.0, 0.2),
-        (cut(CANNON, 0, 0.5, j - 7, 0.12, lp=2200), 0.7, 0.2),
-        (thump(0.7, 130, 42, 0.05, 0.2), 0.65, 0.2),
-        (part(SMOKE, 0, 0.5, j - 5, 0.01, 0.14, lp=2600), 0.4, 0.22)), size=0.6, wet=0.14, bass=-5.0)
+        (cut(BARREL, take(i, 4, 5), 0.8, j - 6, 0.2, lp=4000), 1.0),
+        (cut(CANNON, 0, 0.5, j - 7, 0.12, lp=2200), 0.7),
+        (thump(0.7, 130, 42, 0.05, 0.2), 0.65),
+        (part(SMOKE, 0, 0.5, j - 5, 0.01, 0.14, lp=2600), 0.4, 0.02)), size=0.6, wet=0.14, bass=-5.0)
 
 
 @sound("hex", variants=2)
@@ -1216,19 +1213,25 @@ def hex_leap(rng, i):
 
 @sound("hex")
 def hex_overrun(rng, i):
-    # Up on its hind legs on straining rams, the blow at 0.38 s (WalkerRig.SLAM_AT), then the barrels start to turn.
-    spin = motor(1.1, 48.0, 92.0)
-    rattle = cut(SCRAP, 0, 0.7, -5, 0.3, lp=2400)
+    # Up on its hind legs on straining rams, the blow at 0.38 s (WalkerRig.SLAM_AT).
     return mix(rng, 1.8, *even(
         (hydraulic(5, 0.4, -7, 0.1), 0.4),
         (motor(0.38, 42.0, 75.0), 0.45),
         (cut(BARREL, 1, 1.0, -9, 0.3, lp=3500), 0.8, 0.38),
         (cut(STONE, 1, 1.0, -7, 0.22), 0.36, 0.38),
         (cut(BOOM, 0, 1.2, -2, 0.35), 0.96, 0.38),
-        (thump(1.1, 120, 34, 0.07, 0.3), 0.7, 0.38),
-        (spin, 0.4, 0.5),
-        (rattle, 0.14, 0.55),
-        (rattle, 0.11, 0.9)), size=0.9, wet=0.16, bass=-5.0)
+        (thump(1.1, 120, 34, 0.07, 0.3), 0.7, 0.38)), size=0.9, wet=0.16, bass=-5.0)
+
+
+@sound("hex")
+def hex_swap(rng, i):
+    # Rams lift the heavier turret out of the hull, it locks with a dull clank, and its motor wakes.
+    return mix(rng, 1.3, *even(
+        (hydraulic(3, 0.24, -5, 0.03), 0.6),
+        (cut(CHAIN_HIT, 0, 0.15, -9, 0.04, lp=2500), 0.4, 0.13),
+        (cut(IRON, 8, 0.5, -9, 0.1, lp=3000), 0.7, 0.2),
+        (thump(0.3, 150, 50, 0.03, 0.09), 0.7, 0.2),
+        (motor(0.6, 42.0, 78.0), 0.3, 0.24)), size=0.5, wet=0.1, bass=-5.0)
 
 
 @sound("hex", variants=6)

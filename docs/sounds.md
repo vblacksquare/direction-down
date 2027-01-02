@@ -112,10 +112,11 @@ Hex is steel and hydraulics (all from recordings):
 | Id | When | Sounds like | Files |
 |---|---|---|---|
 | `hex_shot` | its twin guns | a short heavy shot, the barrel's iron, the recoil taken up | 4 |
-| `hex_rail` | the rail shot | the turret rising on a ram, then a dull electric discharge and a heavy blow | 2 |
-| `hex_mortar` | the mortar | a ram, then a hollow barrel thumping the shell out | 2 |
+| `hex_rail` | the rail shot | a dull electric discharge and a heavy blow | 2 |
+| `hex_mortar` | the mortar | a hollow barrel thumping the shell out | 2 |
 | `hex_leap` | the leap | rams letting go and a push of air | 2 |
-| `hex_overrun` | the ultimate | straining rams, a blow at 0.38 s, the barrels beginning to turn | 1 |
+| `hex_overrun` | the leg stomp | straining rams, a blow at 0.38 s | 1 |
+| `hex_swap` | the ultimate: a heavier turret comes up | rams lift it, a dull clank as it locks, its motor waking | 1 |
 | `hex_step` | each foot (`rig.step_sound`) | three dull steel toes and the weight on them | 6 |
 
 ## Hits and the player's body

@@ -112,6 +112,7 @@
 	"hex_mortar": -11.4,
 	"hex_overrun": -10.0,
 	"hex_rail": -11.9,
+	"hex_swap": -14.0,
 	"hex_shot": -14.9,
 	"hex_step": -16.3,
 	"watch_hold": -18.2,

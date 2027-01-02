@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dc8alfs8awn7u"
-path="res://.godot/imported/hot_swap.png-67d5a26b69efa957b24016a732e77c89.ctex"
+uid="uid://d3jma2jp0kqje"
+path="res://.godot/imported/hex_stomp.png-81c6a549fada5d8bd6f12c8296e23f6d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mods/core/icons/hot_swap.png"
-dest_files=["res://.godot/imported/hot_swap.png-67d5a26b69efa957b24016a732e77c89.ctex"]
+source_file="res://mods/core/icons/hex_stomp.png"
+dest_files=["res://.godot/imported/hex_stomp.png-81c6a549fada5d8bd6f12c8296e23f6d.ctex"]
 
 [params]
 

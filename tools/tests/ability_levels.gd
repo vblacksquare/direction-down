@@ -105,7 +105,7 @@ func _check_growth() -> void:
 			for name: String in def.upgrades:
 				var better: bool = (def.upgrade(name, 2) < def.upgrade(name, 1)) == (name in ["cooldown", "reload", "mana_cost", "charge_time"])
 				_check("%s: %s gets better" % [id, name], better, true)
-				if "damage" not in name and name not in ["burn", "mana_share", "mana_hit", "pierce_bonus", "mark", "barrier", "blast",
+				if "damage" not in name and name not in ["burn", "mana_share", "mana_hit", "pierce_bonus", "mark", "barrier", "blast", "arms",
 						"crush", "dash_shield"]:
 					_check("... and stops", def.upgrade(name, FAR), def.upgrade(name, FAR + 1))
 			_check("%s: never at once, however many" % id, Abilities.cooldown_of(def, p.stats, FAR) >= minf(def.cooldown, 0.3), true)
@@ -317,40 +317,22 @@ func _check_hoard() -> void:
 
 func _check_hex() -> void:
 	for level: int in [1, 3]:
-		var p := _player("hex", {"hex_guns": level, "hex_rail": level, "hex_mortar": level, "hex_leap": level, "hex_overrun": level,
-			"hot_swap": level, "surface_grip": level})
+		var p := _player("hex", {"hex_guns": level, "hex_stomp": level, "hex_leap": level, "hex_overrun": level, "surface_grip": level})
 		var more := level - 1
 		p.mana = p.stats.max_mana
 		var e := _enemy(p, 10.0)
 		_tick(p, ["twin_guns"])
 		_check_near("level %d: a round of the guns" % level, _lost(e), 5.0 + 0.2 * more, 0.01)
-		_world.enemies.hp[e] = 1000.0
-		_tick(p, ["rail_shot"])
-		_check_near("... the rail is back in", float(p.ability_state.rail_shot[1]), 1.6, 0.03)
-		_run(p, 0.3)
-		_check_near("... it deals", _lost(e), 50.0 + 4.5 * more, 0.01)
-		_check_near("... and the guns stay faster for", float(p.effects[Effects.index_of("overdrive")][0]), minf(2.0 + 0.55 * more, 3.1), 0.1)
 		_world.enemies.clear()
 
-		p.mana = p.stats.max_mana
-		_ground(p)
-		p.pitch = -0.25
-		var at := _world.zone_point(_ref(p), 45.0)
-		var close := _enemy(p, 5.0)
-		var aside := _enemy(p, 5.0)
-		_world.enemies.pos[close] = at + Vector3(1.0, 0.0, 0.0)
-		_world.enemies.pos[aside] = _on_ground(at + Vector3(5.5, 0.0, 0.0))
-		_tick(p, ["mortar_shot"])
-		_check_near("... the mortar is back in", float(p.ability_state.mortar_shot[1]), 6.0, 0.05)
-		var slowed := 0.0
-		for i in 240:
-			_tick(p)
-			slowed = maxf(slowed, _effect_time(close, "slow"))
-			if _lost(close) > 0.0:
-				break
-		_check_near("... its shell deals", _lost(close), 30.0 + 3.5 * more, 0.01)
-		_check("... as far as the level says", _lost(aside) > 0.0, level > 1)
-		_check_near("... and slows for", slowed, 1.2 + 0.25 * more, 0.05)
+		var by := _enemy(p, 4.0)
+		var off := _enemy(p, 8.5)
+		_tick(p, ["stomp"])
+		_check_near("... the stomp is back in", float(p.ability_state.stomp[1]), 8.0 - 0.3 * more, 0.05)
+		_run(p, 0.42)
+		_check_near("... it deals", _lost(by), 30.0 + 2.5 * more, 0.01)
+		_check("... that far", _lost(off) > 0.0, level > 1)
+		_check_near("... and stuns for", _effect_time(by, "stun"), 1.5 + 0.1 * more, 0.08)
 		_world.enemies.clear()
 
 		p = _player("hex", {"hex_leap": level, "hex_overrun": level, "hex_guns": 1})
@@ -366,23 +348,17 @@ func _check_hex() -> void:
 			gone += from.distance_to(p.position)
 		_check_near("... the lunge goes", gone, 14.4 + 1.8 * more, 1.0)
 		_check_near("... and is back in", Abilities.cooldown_of(Content.abilities.wall_leap, {}, p.level_of("wall_leap")), 4.0, 0.001)
-		p = _player("hex", {"hex_overrun": level})
+
+		p = _player("hex", {"hex_overrun": level, "hex_guns": 1})
 		p.mana = p.stats.max_mana
-		var by := _enemy(p, 4.0)
-		var off := _enemy(p, 6.5)
 		_tick(p, ["overrun"])
-		_check_near("... the stomp is back in", float(p.ability_state.overrun[1]), 30.0 - 1.5 * more, 0.05)
-		_run(p, 1.0)
-		_check_near("... it deals", _lost(by), 30.0 + 12.5 * more, 0.01)
-		_check("... that far", _lost(off) > 0.0, level > 1)
-		_check_near("... the rotary turret stays", float(p.effects[Effects.index_of("rotary")][0]), 5.0, 1.0)
-		_world.enemies.clear()
+		_check_near("... the change of weapon is back in", float(p.ability_state.overrun[1]), 30.0 - 2.0 * more, 0.05)
+		_check_near("... the turret stays", float(p.effects[Effects.index_of("rotary")][0]), 10.0 + 0.8 * more, 0.05)
 		var shot := _enemy(p, 10.0)
 		_tick(p, ["twin_guns"])
 		_run(p, 0.12)
-		var rounds := _lost(shot) / (2.0 + 0.4 * more)
 		# Three rounds, each harder than the last: every one breaks the armor a little more.
-		_check_near("... and its rounds hurt as its own level says", rounds, 3.94, 0.05)
+		_check_near("... and its rounds hurt as its own level says", _lost(shot) / (3.5 * (1.0 + 0.05 * more)), 3.94, 0.05)
 		_world.enemies.clear()
 	var speed := func(level: int) -> float: return _player("hex", {"surface_grip": level}).stats.move_speed_pct
 	_check("the legs run faster", [speed.call(1), speed.call(3)], [20.0, 34.0])
@@ -397,21 +373,14 @@ func _check_hex() -> void:
 	_check_hex_new()
 
 
-## What starts at 0: the shot through, the rail's bonus and its mark, the shield of a leap.
+## What starts at 0: the shot through, the shield of a leap.
 func _check_hex_new() -> void:
-	var p := _player("hex", {"hex_guns": 3, "hex_rail": 3, "hex_leap": 3})
+	var p := _player("hex", {"hex_guns": 3, "hex_leap": 3})
 	var near := _enemy(p, 10.0)
 	var far := _enemy(p, 16.0)
 	_tick(p, ["twin_guns"])
 	_check_near("the guns go through to the one behind", _lost(far), 5.4 * 0.15, 0.01)
-	_world.enemies.hp[near] = 1000.0
-	_world.enemies.hp[far] = 1000.0
-	_tick(p, ["rail_shot"])
-	_run(p, 0.3)
-	_check_near("the rail's second body takes more", _lost(far) - _lost(near), 59.0 * 0.35, 0.01)
-	_world.enemies.hp[near] = 1000.0
-	Combat.deal(_world, _ref(p), {"kind": "enemy", "id": near}, 100.0, "pure", 0.0, {})
-	_check_near("... and the marked take more from everything", _lost(near), 108.0, 0.1)
+	_check_near("... after the one in front", _lost(near), 5.4, 0.01)
 	_world.enemies.clear()
 	_tick(p, ["wall_leap"])
 	_check_near("a leap puts up a shield", p.barrier.reduce(func(sum: float, v: float) -> float: return sum + v, 0.0), 10.0, 0.01)
@@ -419,8 +388,8 @@ func _check_hex_new() -> void:
 
 ## An ability in the hands of an enemy has its level too.
 func _check_enemy() -> void:
-	var id: int = _world.enemies.spawn("spider", SKY, {"hex_rail": 3}, 250.0)
-	_check("the level of an enemy's ability", [_world.ref_level({"kind": "enemy", "id": id}, "rail_shot"),
+	var id: int = _world.enemies.spawn("spider", SKY, {"hex_stomp": 3}, 250.0)
+	_check("the level of an enemy's ability", [_world.ref_level({"kind": "enemy", "id": id}, "stomp"),
 		_world.ref_level({"kind": "enemy", "id": id}, "dash"), _world.ref_level({"kind": "none", "id": 0}, "dash")], [3, 1, 1])
 
 
@@ -481,11 +450,11 @@ func _check_words() -> void:
 
 
 func _check_saved() -> void:
-	var p := _player("hex", {"hex_rail": 4, "hot_swap": 2})
+	var p := _player("hex", {"hex_stomp": 4, "surface_grip": 2})
 	var state := p.save_state()
 	var back := _player("navij")
 	back.restore_state(state)
-	_check("a saved player has his abilities' levels", [back.level_of("rail_shot"), back.items.hot_swap], [4, 2])
+	_check("a saved player has his abilities' levels", [back.level_of("stomp"), back.items.surface_grip], [4, 2])
 
 
 # --- Helpers ---------------------------------------------------------------------------
