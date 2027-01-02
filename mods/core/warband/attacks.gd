@@ -20,14 +20,6 @@ func _init(p_api: ModApi) -> void:
 
 func register() -> void:
 	api.attack_shape({"id": Bosses.HURL, "outline": _nowhere, "strike": _hurl})
-	# --- The Rotting Tree
-	_like("treant_slam", {"id": "warband_roots", "shape": "circle", "at": "players", "count": 1, "radius": 3.2, "damage": 24.0,
-		"windup": 1.35, "cooldown": 7.0, "min_range": 7.0, "max_range": 45.0, "knock": 3.0, "knock_up": 11.0, "shove": false,
-		"height": 0.0, "duration": 0.0, "wave_view": Callable(), "strike_view": _roots_burst})
-	_like("treant_slam", {"id": "warband_boulders", "shape": Bosses.HURL, "damage": 0.0, "cooldown": 5.0, "min_range": 0.0,
-		"max_range": 70.0, "radius": 0.0, "duration": 0.0, "shove": false, "mark": "", "wave_view": Callable(),
-		"strike_view": Callable(), "hit_sound": "golem_throw",
-		"values": {"projectile": "boulder", "speed": 32.0, "damage": 8.0, "shots": 4, "every": 0.18}})
 	# --- The Buoy Keeper
 	_like("keeper_spout", {"id": "warband_cage", "radius": 2.5, "damage": 24.0, "windup": 1.5, "cooldown": 9.0, "min_range": 5.0,
 		"max_range": 45.0, "values": {"radius": 2.5}})
@@ -93,13 +85,3 @@ static func _throw(world: World, values: Dictionary, slot: int, gen: int, k: int
 	if v == Vector3.ZERO:
 		v = from.direction_to(goal) * speed
 	world.projectiles.spawn(def.id, {"kind": "enemy", "id": slot}, from, v, float(values.damage), {Shots.AIMED: true})
-
-
-## Every circle breaks open.
-static func _roots_burst(world: World, t: Dictionary) -> void:
-	for p: Vector3 in t.points:
-		for vfx: Array in [["treant_eruption", {"position": p, "radius": float(t.radius), "force": 0.6}],
-				["treant_cracks", {"position": p, "radius": float(t.radius) + 1.2, "grow": 0.18, "hold": 1.4}]]:
-			Fx.play(vfx[0], world.fx_root(), (vfx[1] as Dictionary).merged({"world": world, "important": true}))
-		world.leave_mark("crater", p, Vector2.ONE * float(t.radius) * 1.6, randf() * TAU)
-	Sfx.play_at("treant_erupt", t.points[0])

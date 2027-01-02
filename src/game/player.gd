@@ -128,6 +128,8 @@ var pitch := 0.0
 var motor := PlayerMotor.new_state()
 ## Ability id -> [charges, recharge time left, max charges], of a weapon two more (WeaponDef). See Abilities.
 var ability_state: Dictionary = {}
+## Ability id -> the number of its last choice (AbilityDef.choices), on the server and on the owning client.
+var last_choice: Dictionary = {}
 ## Clients: AbilityDef.play is called for an attack that goes off again by itself ("extra_rounds"), not for a new one.
 var repeating := false
 ## Ability id -> how far its bow was drawn for the last shot, 0 to 1.
@@ -252,6 +254,8 @@ var _clicked: Dictionary = {}
 var _held := HeldInput.new()
 ## Owning client: the place being chosen for an ability with a zone.
 var zone_aim: ZoneAim
+## And the wheel of an ability with choices, made when one is first used.
+var choice_wheel: ChoiceWheel
 ## A test drives this hero (tools/tests/perf/first_times.gd): returns the frame of input in place of the devices.
 var scripted_input := Callable()
 ## Owning client: how far the camera is turned away from the aim (yaw, pitch). Only a pause lets it.
@@ -325,6 +329,12 @@ func level_of(ability: String, stat: String = "") -> int:
 	if stat == "" or raised.is_empty():
 		return copies
 	return StatLevels.of_stat(ability, stat, copies, items, raised)
+
+
+## Which of its AbilityDef.choices the ability was used as last, from 0 on; before the first use the first one. The other
+## clients are not told.
+func choice_of(ability: String) -> int:
+	return int(last_choice.get(ability, 0))
 
 
 ## The same of an item it has: its copies, or the level of one stat of it (StatLevels).
@@ -898,6 +908,13 @@ func add_effect(e: int, time: float, stacks: int, power: float, source: int) -> 
 	_sync_motor_effects()
 
 
+## Server: the effect is over before its time.
+func end_effect(e: int) -> void:
+	if effects.erase(e):
+		_sync_motor_effects()
+		Effects.expired(world, {"kind": "player", "id": peer_id}, e)
+
+
 func _step_effects(delta: float) -> void:
 	if effects.is_empty():
 		return
@@ -1141,6 +1158,7 @@ func _sample_input(delta: float) -> Array:
 		_clicked.clear()
 		_held.drop()
 		zone_aim.stop()
+		_drop_choice()
 		return [seq, 0.0, 0.0, yaw, pitch, 0, [], 0]
 	if scripted_input.is_valid():
 		return scripted_input.call()
@@ -1188,15 +1206,21 @@ func _sample_input(delta: float) -> Array:
 			if Gamepad.pressed(key.action()) if key.hold else Gamepad.just_pressed(key.action()):
 				buttons |= ActionDef.bit(id)
 		var placed := zone_aim.read_buttons()
+		var put_away := choice_wheel != null and choice_wheel.was_put_away()
 		if zone_aim.active() and not ability_state.has(zone_aim.ability):
 			zone_aim.stop()
 		for id: String in ability_state:
-			if zone_aim.takes(id):
+			if zone_aim.takes(id) or put_away and AbilityBinds.just_pressed(id):
 				continue
 			var def: AbilityDef = Content.abilities[id]
 			if def.zone > 0.0:
 				if _choose_zone(def, placed):
 					pressed.append(Abilities.index_of(id))
+				continue
+			if not def.choices.is_empty():
+				var choice := _choose_use(def)
+				if choice >= 0:
+					pressed.append(Abilities.chosen(id, choice))
 				continue
 			# The click is answered: from here on the throw goes by the button.
 			if def.weapon and def.weapon.winding(ability_state[id]):
@@ -1219,6 +1243,7 @@ func _sample_input(delta: float) -> Array:
 	else:
 		_held.drop()
 		zone_aim.stop()
+		_drop_choice()
 	if InputCapture.holds("actions"):
 		_clicked.clear()
 	if not is_nan(move_yaw):
@@ -1242,6 +1267,28 @@ func _choose_zone(def: AbilityDef, placed: bool) -> bool:
 	else:
 		zone_aim.begin(def.id)
 	return false
+
+
+func _drop_choice() -> void:
+	if choice_wheel:
+		choice_wheel.close()
+
+
+## An ability with choices: which of them it is used as now, -1 for none. A short press is its last one again; held, its
+## key opens the wheel, and letting it go takes what was pointed at.
+func _choose_use(def: AbilityDef) -> int:
+	if choice_wheel == null:
+		choice_wheel = ChoiceWheel.new()
+		add_child(choice_wheel)
+	var mine := choice_wheel.ability == def.id
+	if mine and (AbilityBinds.just_pressed(def.id) if Settings.values.toggle_wheel else not AbilityBinds.pressed(def.id)):
+		return choice_wheel.let_go()
+	if not mine and AbilityBinds.just_pressed(def.id):
+		if _refused(def):
+			Sfx.play("ability_denied")
+		else:
+			choice_wheel.press(def, choice_of(def.id))
+	return -1
 
 
 ## Whether a press of the ability just now does nothing: not allowed, no mana, or no charge left. A held ability is only
@@ -1319,7 +1366,7 @@ func _bot_input(delta: float) -> Array:
 			var full := def.weapon != null and def.weapon.charge_time > 0.0 \
 				and float(ability_state[id][WeaponDef.GAUGE]) >= 1.0
 			if def.reach > 0.0 and dist <= def.reach and not full:  # a drawn bow is let go
-				pressed.append(Abilities.index_of(id))
+				pressed.append(Abilities.index_of(id) if def.choices.is_empty() else Abilities.chosen(id, randi() % def.choices.size()))
 		mv = _bot_move * 0.6
 	else:
 		mv = _bot_move

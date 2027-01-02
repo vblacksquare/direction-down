@@ -5,6 +5,7 @@ extends RefCounted
 const Land := preload("warm_mire_land.gd")
 const Dress := preload("warm_mire_dress.gd")
 const Lights := preload("warm_mire_lights.gd")
+const PlanetLook := preload("planet_look.gd")
 
 const ID := "warm_mire"
 const DIR := "level/warm_mire"
@@ -101,6 +102,14 @@ const AIR := {
 	"paving_grey": 0.2,
 }
 
+## The drawn peat, sedge and silt, and the ancients' courses damp with moss (tools/textures/warm_mire.py).
+const GROUND := {"detail": 0.46, "colourful": 0.2}
+const STONES := {
+	"native_stone": {"tint": Color(1.08, 1.08, 1.06), "detail": 0.85, "normal_strength": 0.5, "colourful": 1.0},
+	"rock": {"detail": 0.8, "normal_strength": 0.3, "colourful": 1.0},
+	"rock_brown": {"detail": 0.8, "normal_strength": 0.3, "colourful": 1.0},
+}
+
 ## What the steam hides: what leaps, what drags under, what crawls. No wisp: a light in this bog is something else.
 const FAUNA := {"spider": 0.6, "golem": 0.1, "coast_hopper": 0.7, "coast_grabber": 0.5}
 
@@ -117,6 +126,7 @@ static func register(api: ModApi) -> void:
 		"weather": {"clear": 4.0, "rain": 3.0, "storm": 0.7}, "shape": Land.shape,
 		"picture": "pictures/warm_mire.webp"})
 	api.level_blocks(DIR + "/scenes", ID)
+	PlanetLook.register(api, ID, GROUND, STONES)
 	_surroundings(api)
 	api.on("level.dressed", Dress.dress)
 	Lights.register(api, ID)

@@ -37,8 +37,8 @@ const KNOWN := {
 		# and once it is thrown and his mana is gone everybody goes in.
 		"screen": true, "fan": 1.2, "front": 6, "jink": 0.5, "patience": 5.5, "volley": 1.3,
 		"sends": {Kind.Role.FRONT: 1.4, Kind.Role.BRUTE: 1.3, Kind.Role.SHOOT: 1.1}},
-	# Guns that never miss what they point at, and a mortar for whoever bunches up. Slow to turn round.
-	"hex": {"answers": ["mortar_shot"], "mana": 0.1, "room": 5.5, "ring": 19.0, "keep": 16.0, "behind": 1.0, "novas": {},
+	# Guns that never miss what they point at, and a stomp that stuns whoever has come close. Slow to turn round.
+	"hex": {"answers": ["stomp"], "mana": 0.1, "room": 5.5, "ring": 19.0, "keep": 16.0, "behind": 1.0, "novas": {"stomp": 7.0},
 		"fields": {}, "instant": true, "trigger": "twin_guns",
 		# Coming one by one before the guns is death: they gather far off, wide apart, and run in together, soon. And he
 		# walks up walls, where only shots reach him.

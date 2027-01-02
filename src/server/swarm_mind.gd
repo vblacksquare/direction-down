@@ -561,7 +561,7 @@ func way_of(s: Swarm, i: int, p: Vector3, to: Vector3, dist: float) -> Vector3:
 
 func _steer(s: Swarm, i: int, p: Vector3, to: Vector3, dist: float) -> Vector3:
 	var numbers: Variant = _kinds[_enemies.etype[i]]
-	if numbers == null:
+	if typeof(numbers) == TYPE_NIL:
 		numbers = _plain[_enemies.etype[i]]
 	var d := maxf(dist, 0.001)
 	var tx := to.x / d

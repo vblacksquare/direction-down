@@ -81,7 +81,7 @@ static func encode_record(level: Level, slot: int, gen: int, type: int, p: Vecto
 	b[3] = type
 	b.encode_s16(4, qx)
 	b.encode_s16(6, qz)
-	b[8] = int(fposmod(yaw, TAU) / TAU * 256.0) % 256
+	b[8] = int(fposmod(yaw, TAU) / TAU * 256.0) & 255
 	b[9] = (attacks & 3) << ATTACK_SHIFT | roundi(clampf(health, 0.0, 1.0) * HEALTH_MAX)
 	if has_y:
 		b.encode_s16(10, quantize(p.y))
@@ -148,7 +148,7 @@ static func encode_slots(e: EnemyWorld, level: Level, from: int, to: int, by_cal
 			b[3] = types[i]
 			b.encode_s16(4, qx)
 			b.encode_s16(6, qz)
-			b[8] = int(fposmod(yaw[i], TAU) / TAU * 256.0) % 256
+			b[8] = int(fposmod(yaw[i], TAU) / TAU * 256.0) & 255
 			b[9] = (attacks[i] & 3) << ATTACK_SHIFT | roundi(clampf(hp[i] / maxf(max_hp[i], 0.001), 0.0, 1.0) * HEALTH_MAX)
 			if has_y:
 				b.encode_s16(10, clampi(roundi(p.y * SCALE), -32768, 32767))
@@ -166,7 +166,7 @@ static func write_move(b: PackedByteArray, o: int, slot: int, dx: int, dz: int, 
 		b.encode_u16(o, slot | HAS_Y)
 		b.encode_s16(o + MOVE_SIZE, quantize(y))
 	b.encode_u32(o + 2, (dx + MOVE_RANGE) | (dz + MOVE_RANGE) << 12
-		| (int(fposmod(yaw, TAU) / TAU * 32.0) % 32) << 24 | (gen & 7) << 29)
+		| (int(fposmod(yaw, TAU) / TAU * 32.0) & 31) << 24 | (gen & 7) << 29)
 
 
 ## Returns {"mask": PackedByteArray (empty if the packet has none), "has_mask": bool, "mask_from": its offset in the

@@ -887,7 +887,7 @@ func _stepper(key: String, title: String, step: int, low: int, high: int) -> Con
 	return row
 
 
-## A player: name, character, host, ready or not. `compact`: all of it on one line, so a full lobby is seen at once.
+## A player: portrait, name, character, host, ready or not. `compact`: all of it on one line, so a full lobby is seen at once.
 func _player_row(row: Array, own: bool, compact: bool) -> Control:
 	var ready: bool = row[3]
 	var panel := PanelContainer.new()
@@ -898,6 +898,10 @@ func _player_row(row: Array, own: bool, compact: bool) -> Control:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 8)
 	panel.add_child(line)
+	var def := Content.character(row[2])
+	var portrait := HudStyle.portrait(def, 24.0 if compact else 46.0)
+	if portrait:
+		line.add_child(portrait)
 	var column := BoxContainer.new()
 	column.vertical = not compact
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -910,7 +914,6 @@ func _player_row(row: Array, own: bool, compact: bool) -> Control:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_stretch_ratio = 1.6
 	column.add_child(title)
-	var def := Content.character(row[2])
 	var facts := Describe.label(def.name_key, def.id) if def else str(row[2])
 	if row[4]:
 		facts += " · " + tr("LOBBY_HOST")

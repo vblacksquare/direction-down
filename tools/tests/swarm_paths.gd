@@ -19,6 +19,7 @@ var _failed := 0
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	Mods.load_all("server")
+	preload("res://tools/tests/lib/walking_boss.gd").install()
 	# A small melee walker: the base game's melee enemies all climb.
 	Content.register_enemy(EnemyDef.new({"id": "test_walker", "speed": 4.0, "radius": 0.4, "height": 0.8}, "test"))
 	_world = World.new()
@@ -68,7 +69,7 @@ func _check_wide_bodies_and_gaps() -> void:
 	run = _chase("golem", Vector3(0.0, 0.0, -4.0), Vector3(0.0, 0.0, 34.0), 40.0)
 	_check("a golem gets to a player past it", run.reached, true)
 	_check("... round the end, not through the gap", run.widest > 12.0, true)
-	run = _chase("rotten_treant", Vector3(0.0, 0.0, -4.0), Vector3(0.0, 0.0, 26.0), 40.0)
+	run = _chase("walker", Vector3(0.0, 0.0, -4.0), Vector3(0.0, 0.0, 26.0), 40.0)
 	_check("the boss walks round a wall to a player", run.reached, true)
 	_check("... round its end", run.widest > 12.0, true)
 

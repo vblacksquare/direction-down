@@ -1385,9 +1385,11 @@ func on_killed(attacker: Dictionary, target: Dictionary, ctx: Dictionary) -> voi
 		var elite := enemies.elite_of(target.id)
 		if pays:
 			counters.kills += 1
-			# One the waves or an alarm sent pays less, in gold and experience, the bigger the crowd.
-			var share := director.wave_pay() if enemies.paced.has(target.id) else 1.0
-			var worth := def.gold * (elite.gold_mult if elite else 1.0) * pow(difficulty, Dials.of("kill_gold_exponent")) * share
+			# One the waves or an alarm sent brings less experience the bigger the crowd; its gold is not cut by it.
+			var paced: bool = enemies.paced.has(target.id)
+			var share := director.wave_pay() if paced else 1.0
+			var worth := def.gold * (elite.gold_mult if elite else 1.0) * pow(difficulty, Dials.of("kill_gold_exponent")) \
+				* (director.wave_gold_pay() if paced else 1.0)
 			_share_gold(worth, Vector3.INF, teams.of_body(killer))
 			experience.killed(def, elite, teams.of_body(killer), share)
 		Hooks.emit("enemy.killed", {"world": self, "attacker": killer, "enemy": target.id,
@@ -3048,6 +3050,9 @@ func _client_event(e: Array) -> void:
 				if tracks:
 					tracks.leave("crater", e[1], Vector2.ONE * GhostGrasp.CRATER, randf() * TAU, "grasp", GhostGrasp.FALL)
 			Sfx.play_at("ghost_grasp", e[1])
+		"laid":
+			if enemy_view:
+				enemy_view.lay(e)
 		"seized":
 			if not is_bot:
 				for from: Vector3 in e[2]:
@@ -3228,7 +3233,7 @@ func _process(delta: float) -> void:
 			if border_words == null:
 				border_words = BorderWords.new(self)
 				add_child(border_words)
-			border_words.follow(level.distance_outside(view_player().position), delta)
+			border_words.follow(level.distance_outside(view_player().position), delta, view_player().position)
 	elif _entrance and not _building:
 		level.update_local(_entrance.place(), delta, run_time, planet_left())
 	if not is_server and not is_bot:

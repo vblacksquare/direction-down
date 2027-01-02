@@ -250,6 +250,8 @@ var rooted := PackedFloat32Array()
 var hold_time := PackedFloat32Array()
 var hold_at := PackedVector3Array()
 var hold_pull := PackedFloat32Array()
+## Those that lie stretched out on the ground (lay): where their bodies are then.
+var laid: Dictionary[int, LaidBody] = {}
 ## An enemy flung through the air (toss(), throw_at(), a blow): 0 for none, or TOSSED, THROWN, BLOWN. Of one thrown hold_at is where its
 ## feet come down and hold_pull the seconds until then.
 var tossed := PackedByteArray()
@@ -801,6 +803,7 @@ func kill(i: int) -> void:
 	if alive[i] == 0:
 		return
 	alive[i] = 0
+	laid.erase(i)
 	appearing[i] = 0.0
 	_rerank(i, 255)
 	modifiers.erase(i)
@@ -838,6 +841,7 @@ func clear() -> void:
 	for i in size:
 		if alive[i] == 1:
 			kill(i)
+	laid.clear()
 
 
 ## One step of the enemies: `dt` seconds for each. share: -1 all of them; else one of NetConst.ENEMY_TICK_EVERY shares
@@ -1093,13 +1097,13 @@ func _shape_horde() -> void:
 ## Whether the player stands on an enemy's back, not on a ledge that happens to be as high.
 func _on_a_back(peer: int) -> bool:
 	var rider: Player = world.players.get(peer)
-	return rider != null and bool(rider.motor.get("on_back", false))
+	return is_instance_valid(rider) and bool(rider.motor.get("on_back", false))
 
 
 ## Whether feet at `p` are in water: the tide over them, or a pool or river.
 func wet_at(p: Vector3) -> bool:
 	var level := world.level
-	return (level.tide != null and level.tide.depth_at(p) > WET_DEPTH) \
+	return (is_instance_valid(level.tide) and level.tide.depth_at(p) > WET_DEPTH) \
 		or (level.is_water(p.x, p.z) and p.y < level.layout.water_at(p.x, p.z) - WET_DEPTH)
 
 
@@ -1181,7 +1185,7 @@ func _look(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3, peer: int) ->
 	if _step_count >= look_at[i]:
 		# One of a swarm looks a third as often while none of it has found anything in the way.
 		var swarm: SwarmMind.Swarm = mind.swarms.get(mind.of[i]) if mind.of[i] >= 0 else null
-		look_at[i] = _step_count + (LOOK_EVERY * 3 if swarm != null and not swarm.blocked else LOOK_EVERY)
+		look_at[i] = _step_count + (LOOK_EVERY * 3 if is_instance_valid(swarm) and not swarm.blocked else LOOK_EVERY)
 		# A climber on a wall keeps the way that took it there until it is off it: what is in the way of one at the foot
 		# is not in the way of one half up, and going by each in turn it would climb up and down for ever.
 		if not def.climbs or carrier[i] >= 0 or p.y <= world.level.height_at(p.x, p.z) + STEP_UP:
@@ -1205,7 +1209,7 @@ func _stalled(i: int, def: EnemyDef, p: Vector3, target_pos: Vector3) -> bool:
 	elif _clock - _since[i] >= _stall_time:
 		_best[i] = d
 		_since[i] = _clock
-		_tries[i] = (_tries[i] + 1) % 3
+		_tries[i] = posmod(_tries[i] + 1, 3)
 	return _tries[i] == 1
 
 
@@ -1597,7 +1601,7 @@ func backs_near(at: Vector3, peer: int) -> BackField:
 
 
 func _add_near(j: int, at: Vector3, seen: bool) -> void:
-	if alive[j] == 0:
+	if alive[j] == 0 or (not laid.is_empty() and laid.has(j)):
 		return
 	var reach := _radius[j] + BACK_MARGIN
 	var p := pos[j]
@@ -1613,11 +1617,49 @@ func _add_near(j: int, at: Vector3, seen: bool) -> void:
 
 
 func center_of(i: int) -> Vector3:
+	if not laid.is_empty() and laid.has(i):
+		return laid[i].middle()
 	return pos[i] + Vector3(0.0, height_of(i) * 0.5, 0.0)
 
 
+## Enemy i has fallen and lies at full length from one point to another, `thick` metres in radius: shots, rays and blows
+## meet it there until it stands up again. The clients are told.
+func lay(i: int, from: Vector3, to: Vector3, thick: float) -> void:
+	laid[i] = LaidBody.new(gen[i], from, to, thick)
+	world.push_event(["laid", i, gen[i], from, to, thick])
+
+
+func stand_up(i: int) -> void:
+	if laid.erase(i):
+		world.push_event(["laid", i, gen[i]])
+
+
+## The point of the axis of enemy i nearest to `p`, whether it stands or lies.
+func body_at(i: int, p: Vector3) -> Vector3:
+	if not laid.is_empty() and laid.has(i):
+		return laid[i].core(p)
+	return EnemyBody.core(pos[i], height_of(i), radius_of(i), p.y)
+
+
+## How far its body reaches from that axis.
+func thick_of(i: int) -> float:
+	if not laid.is_empty() and laid.has(i):
+		return laid[i].thick
+	return radius_of(i) * EnemyBody.THICK
+
+
+## How far along a ray it passes the body of enemy i, or -1 (EnemyBody.along).
+func ray_at(i: int, from: Vector3, dir: Vector3, far: float, wide: float = 0.0) -> float:
+	if not laid.is_empty() and laid.has(i):
+		return laid[i].along(from, dir, far, wide)
+	return EnemyBody.along(from, dir, far, pos[i], height_of(i), radius_of(i), wide)
+
+
 ## Where a blow or a shot at the height `y` meets the body of enemy i: the point of its axis nearest to it (EnemyBody).
+## Who knows where the blow is asks body_at, which knows one that lies as well.
 func core_at(i: int, y: float) -> Vector3:
+	if not laid.is_empty() and laid.has(i):
+		return laid[i].core(Vector3(laid[i].middle().x, y, laid[i].middle().z))
 	return EnemyBody.core(pos[i], height_of(i), radius_of(i), y)
 
 
@@ -1640,7 +1682,8 @@ func _raycast(origin: Vector3, dir: Vector3, max_dist: float, seen: PackedVector
 			continue
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
-		var t := EnemyBody.along(origin, dir, best_t, pos[i] if seen.is_empty() else seen[i], height_of(i), radius_of(i), wide)
+		var t := ray_at(i, origin, dir, best_t, wide) if seen.is_empty() or laid.has(i) else \
+			EnemyBody.along(origin, dir, best_t, seen[i], height_of(i), radius_of(i), wide)
 		if t >= 0.0:
 			best = i
 			best_t = t
@@ -1851,7 +1894,8 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 			continue
 		if not seen.is_empty() and seen[i] == LagCompensation.UNSEEN:
 			continue
-		var d := EnemyBody.core(pos[i] if seen.is_empty() else seen[i], height_of(i), radius_of(i), origin.y) - origin
+		var d := (body_at(i, origin) if seen.is_empty() or laid.has(i) else \
+			EnemyBody.core(seen[i], height_of(i), radius_of(i), origin.y)) - origin
 		var dist := d.length()
 		if dist > reach + radius_of(i):
 			continue
@@ -1870,6 +1914,9 @@ func nearest(p: Vector3, radius: float, count: int, exclude: Array = [], with_al
 		if alive[i] == 0 or i in exclude or (spare and sides.side[i] == EnemySides.PLAYERS and sides.spared(i)):
 			continue
 		var d2 := pos[i].distance_squared_to(p)
+		if not laid.is_empty() and laid.has(i):
+			# One that lies is as near as the nearest of its length.
+			d2 = pow(maxf(laid[i].core(p).distance_to(p) - laid[i].thick, 0.0), 2.0)
 		if d2 <= radius * radius:
 			found.append([d2, i])
 	found.sort()  # by distance, then by slot: no script call for every pair, which a horde paid for

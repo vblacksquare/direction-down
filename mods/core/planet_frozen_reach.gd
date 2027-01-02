@@ -1,9 +1,10 @@
 extends RefCounted
 ## A planet of the base game, the Frozen Reach: a planet that did not die but stopped, ice over everything the ancients
-## left. Its pieces, textures, scatter and far scenery are in level/frozen_reach (tools/blender/frozen_blocks.py and
-## frozen_textures.py); the land is the generator's, then laid over by frozen_geography.gd: dunes, lakes of ice between
+## left. Its pieces, textures, scatter and far scenery are in level/frozen_reach (tools/blender/frozen_blocks.py; the
+## drawn ground and stone by tools/textures/frozen_reach.py); the land is the generator's, then laid over by frozen_geography.gd: dunes, lakes of ice between
 ## banks with a few passes, long walls of black rock.
 
+const PlanetLook := preload("planet_look.gd")
 const Geography := preload("frozen_geography.gd")
 const View := preload("frozen_view.gd")
 const Chest := preload("frozen_chest.gd")
@@ -109,6 +110,14 @@ const AIR := {
 	"paving_reach": 0.0,
 }
 
+## The drawn snow and the ancients' courses with rime in them (tools/textures/frozen_reach.py).
+const GROUND := {"detail": 0.9, "colourful": 0.75}
+const STONES := {
+	"native_stone": {"tint": Color(1.15, 1.15, 1.15), "detail": 0.85, "normal_strength": 0.5, "colourful": 1.0},
+	"rock": {"detail": 0.65, "normal_strength": 0.3, "colourful": 1.0},
+	"rock_brown": {"detail": 0.65, "normal_strength": 0.3, "colourful": 1.0},
+}
+
 ## Who lives here, of the game's own: what walks, what climbs, what drifts, and what waits under the snow.
 const FAUNA := {"golem": 0.15, "wisp": 0.17, "spider": 0.6, "coast_grabber": 0.35}
 
@@ -128,6 +137,7 @@ static func register(api: ModApi) -> void:
 		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista",
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA, "weather": WEATHER,
 		"shape": Geography.shape, "picture": "pictures/frozen_reach.webp"})
+	PlanetLook.register(api, ID, GROUND, STONES)
 	View.register(api, ID)
 	Chest.register(api, ID)
 	Air.register(api, ID)

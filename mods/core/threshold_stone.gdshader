@@ -3,6 +3,7 @@ shader_type spatial;
 // the walls, pale dust lies on what faces up, and what hangs under the decks goes into the dark the deeper it is.
 render_mode cull_back;
 
+#define SOFT_LIGHT
 #include "res://src/client/painted_light.gdshaderinc"
 
 uniform vec4 albedo : source_color = vec4(0.45, 0.47, 0.51, 1.0);

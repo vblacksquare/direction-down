@@ -9,7 +9,7 @@ const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1536, 648), Vector
 ## The packs chests draw from, in the order of the browser.
 const FOUND_PACKS := ["base", "harvest", "brink", "arsenal", "requiem", "bastion", "relics", "vows", "chancery", "sideshow", "clockwork"]
 const INBORN := ["skill_sprint", "skill_jump", "skill_slide", "skill_dash", "spear", "ghost_hand", "ghost_grasp", "ghost_tide", "ghostliness",
-	"toll_blade", "toll_chain", "toll_run", "toll_debt", "toll_levy", "toll_duel", "hex_guns", "hex_rail", "hex_mortar", "hex_leap", "surface_grip", "hot_swap", "hex_overrun",
+	"toll_blade", "toll_chain", "toll_run", "toll_debt", "toll_levy", "toll_duel", "hex_guns", "hex_stomp", "hex_leap", "surface_grip", "hex_overrun",
 	"ruda_fire", "ruda_beam", "ruda_levitation", "ruda_defilement", "ruda_hoard", "ruda_field", "ruda_sea"]
 
 var _failed := 0
@@ -80,7 +80,7 @@ func _check_pack() -> void:
 func _check_power() -> void:
 	_check("every card and inborn ability says its power", Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.pack != "" and d.variant_of == "" and d.power <= 0.0).map(func(d: ItemDef) -> String: return d.id), [])
-	for hero: Array in [["navij", "64.9"], ["ruda", "66.5"], ["hex", "68.8"]]:
+	for hero: Array in [["navij", "64.9"], ["ruda", "66.5"], ["hex", "64.0"], ["toll", "66.6"]]:
 		var items := Content.innate_items(hero[0])
 		items.merge(Content.character(hero[0]).items)
 		_check("%s's power at the start" % hero[0], "%.1f" % Power.of_build(hero[0], items), hero[1])
@@ -110,7 +110,7 @@ func _check_boosts() -> void:
 	_check("a jump and a sprint share the boots", [told.call("skill_jump"), told.call("skill_sprint")],
 		[{"tall_boots": "0.5"}, {"tall_boots": "0.5"}])
 	_check("more charges are all for the ability they name", [Power.boosts(Content.items.hex_leap, {"hex_second_leap": 1})[0][2],
-		Power.boosts(Content.items.leap_bomb, {"hex_second_leap": 1})[0][2], Power.boosts(Content.items.hex_rail, {"hex_second_leap": 1})],
+		Power.boosts(Content.items.leap_bomb, {"hex_second_leap": 1})[0][2], Power.boosts(Content.items.hex_stomp, {"hex_second_leap": 1})],
 		[4.5, 4.5, []])
 	_check("the strongest first", Power.boosts(Content.items.spear, held)[0][0].id, "oath_banner")
 	_check("an ability is worth itself and all that", "%.1f" % Power.of_ability("spear_throw", held), "31.8")

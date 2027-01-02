@@ -789,7 +789,10 @@ func _check_bosses() -> void:
 	var ctx := {"world": _world, "player": {"kind": "player", "id": 1}, "def_id": own[0], "position": Vector3.ZERO, "cancel": false, "fight": 0, "group": ""}
 	Hooks.emit("boss.activate", ctx)
 	_check("the players call, the chosen one comes", ctx.def_id, other)
-	var boss := _world.enemies.spawn("rotten_treant", Vector3(0.0, 0.0, 30.0))
+	var tree := _world.enemies.spawn("rotten_treant", Vector3(0.0, 0.0, 60.0))
+	_check("a boss that grew into the ground takes no order", _ask("order", {"who": "boss", "order": "attack", "player": 2}).enemies_under_it, 0)
+	_world.enemies.kill(tree)
+	var boss := _world.enemies.spawn("guardian", Vector3(0.0, 0.0, 30.0))
 	_ask("order", {"order": "attack"})
 	_check("an order to all is not for a boss", _mod.orders.order_of(boss), null)
 	_check("one to it is", _ask("order", {"who": "boss", "order": "attack", "player": 2}).enemies_under_it, 1)
@@ -801,7 +804,7 @@ func _check_bosses() -> void:
 	_check("... and where", _world.enemies.pos[boss].x < from.x - 3.0, true)
 	_check("but not away for ever", _ask("order", {"who": "boss", "order": "fall_back"}).has("error"), true)
 	_go(10.0)
-	_check("... and then as ever", [_mod.orders.order_of(boss), Content.enemies.rotten_treant.behavior], [null, _own.rotten_treant[0]])
+	_check("... and then as ever", [_mod.orders.order_of(boss), Content.enemies.guardian.behavior], [null, _own.guardian[0]])
 
 
 func _check_sky() -> void:

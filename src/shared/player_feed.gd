@@ -101,63 +101,68 @@ static func unpack(b: PackedByteArray) -> Array:
 
 
 static func _put(v: Variant, out: PackedByteArray) -> void:
-	match typeof(v):
-		TYPE_NIL:
-			out.append(_NIL)
-		TYPE_BOOL:
-			out.append(_TRUE if v else _FALSE)
-		TYPE_INT:
-			if v >= 0 and v < 128:
-				out.append(_SMALL_INT + v)
-			elif v >= -0x80000000 and v < 0x80000000:
-				var n := out.size()
-				out.resize(n + 5)
-				out[n] = _INT
-				out.encode_s32(n + 1, v)
-			else:
-				_put_other(v, out)
-		TYPE_FLOAT:
-			if v == 0.0:
-				out.append(_ZERO)
-				return
+	# Typed values and an if chain, not a match: this runs on several threads, where an untyped operator can crash the
+	# game (godotengine/godot#124010).
+	var type := typeof(v)
+	if type == TYPE_NIL:
+		out.append(_NIL)
+	elif type == TYPE_BOOL:
+		out.append(_TRUE if v else _FALSE)
+	elif type == TYPE_INT:
+		var whole: int = v
+		if whole >= 0 and whole < 128:
+			out.append(_SMALL_INT + whole)
+		elif whole >= -0x80000000 and whole < 0x80000000:
 			var n := out.size()
 			out.resize(n + 5)
-			out[n] = _FLOAT
-			out.encode_float(n + 1, v)
-			if out.decode_float(n + 1) != v:  # not a number a float32 holds: whole
-				out.resize(n + 9)
-				out[n] = _DOUBLE
-				out.encode_double(n + 1, v)
-		TYPE_VECTOR3:
-			if v == Vector3.ZERO:
-				out.append(_NO_VECTOR)
-				return
-			var n := out.size()
-			out.resize(n + 13)
-			out[n] = _VECTOR
-			out.encode_float(n + 1, v.x)
-			out.encode_float(n + 5, v.y)
-			out.encode_float(n + 9, v.z)
-		TYPE_ARRAY:
-			var list: Array = v
-			if list.is_typed() or list.size() > 255:
-				_put_other(v, out)
-				return
-			out.append(_ARRAY)
-			out.append(list.size())
-			# What most of a record is (flags, idle timers, small counts) is written here, without a call each.
-			for x: Variant in list:
-				var kind := typeof(x)
-				if kind == TYPE_BOOL:
-					out.append(_TRUE if x else _FALSE)
-				elif kind == TYPE_FLOAT and x == 0.0:
-					out.append(_ZERO)
-				elif kind == TYPE_INT and x >= 0 and x < 128:
-					out.append(_SMALL_INT + x)
-				else:
-					_put(x, out)
-		_:
+			out[n] = _INT
+			out.encode_s32(n + 1, whole)
+		else:
 			_put_other(v, out)
+	elif type == TYPE_FLOAT:
+		var number: float = v
+		if number == 0.0:
+			out.append(_ZERO)
+			return
+		var n := out.size()
+		out.resize(n + 5)
+		out[n] = _FLOAT
+		out.encode_float(n + 1, number)
+		if out.decode_float(n + 1) != number:  # not a number a float32 holds: whole
+			out.resize(n + 9)
+			out[n] = _DOUBLE
+			out.encode_double(n + 1, number)
+	elif type == TYPE_VECTOR3:
+		var vector: Vector3 = v
+		if vector == Vector3.ZERO:
+			out.append(_NO_VECTOR)
+			return
+		var n := out.size()
+		out.resize(n + 13)
+		out[n] = _VECTOR
+		out.encode_float(n + 1, vector.x)
+		out.encode_float(n + 5, vector.y)
+		out.encode_float(n + 9, vector.z)
+	elif type == TYPE_ARRAY:
+		var list: Array = v
+		if list.is_typed() or list.size() > 255:
+			_put_other(v, out)
+			return
+		out.append(_ARRAY)
+		out.append(list.size())
+		# What most of a record is (flags, idle timers, small counts) is written here, without a call each.
+		for x: Variant in list:
+			var kind := typeof(x)
+			if kind == TYPE_BOOL:
+				out.append(_TRUE if x else _FALSE)
+			elif kind == TYPE_FLOAT and float(x) == 0.0:
+				out.append(_ZERO)
+			elif kind == TYPE_INT and int(x) >= 0 and int(x) < 128:
+				out.append(_SMALL_INT + int(x))
+			else:
+				_put(x, out)
+	else:
+		_put_other(v, out)
 
 
 ## Anything else (a mod's text or dictionary in the motor's state), as Godot writes it.

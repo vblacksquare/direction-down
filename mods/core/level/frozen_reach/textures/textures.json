@@ -10,42 +10,42 @@
       "albedo": "grass_albedo.png",
       "normal": "grass_normal.png",
       "orm": "grass_orm.png",
-      "tile_m": 4.6,
-      "note": "snow in wind ripples"
+      "tile_m": 8.0,
+      "note": "wind-packed snow: ripples, tongues of crust, dead tufts"
     },
     "straw": {
       "albedo": "straw_albedo.png",
       "normal": "straw_normal.png",
       "orm": "straw_orm.png",
-      "tile_m": 3.8,
-      "note": "old snow, its crust broken"
+      "tile_m": 5.5,
+      "note": "old crusted snow worn through to grass and gravel"
     },
     "moss": {
       "albedo": "moss_albedo.png",
       "normal": "moss_normal.png",
       "orm": "moss_orm.png",
-      "tile_m": 4.0,
+      "tile_m": 7.0,
       "note": "deep soft snow"
     },
     "mud": {
       "albedo": "mud_albedo.png",
       "normal": "mud_normal.png",
       "orm": "mud_orm.png",
-      "tile_m": 5.5,
-      "note": "black ice"
+      "tile_m": 7.0,
+      "note": "black ice, drifted over"
     },
     "sand": {
       "albedo": "sand_albedo.png",
       "normal": "sand_normal.png",
       "orm": "sand_orm.png",
-      "tile_m": 2.6,
+      "tile_m": 5.0,
       "note": "frozen gravel"
     },
     "ash": {
       "albedo": "ash_albedo.png",
       "normal": "ash_normal.png",
       "orm": "ash_orm.png",
-      "tile_m": 3.0,
+      "tile_m": 5.0,
       "note": "snow trodden into gravel"
     },
     "rock": {
@@ -53,7 +53,7 @@
       "normal": "rock_normal.png",
       "orm": "rock_orm.png",
       "tile_m": 6.5,
-      "note": "grey-blue slate, rime on its ledges"
+      "note": "grey-blue slate, rime in its hollows"
     },
     "relic": {
       "albedo": "relic_albedo.png",
@@ -61,6 +61,13 @@
       "orm": "relic_orm.png",
       "tile_m": 7.0,
       "note": "the ancients' flags under the frost"
+    },
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 6.4,
+      "note": "structures: the ancients' courses with rime in the joints"
     }
   }
 }

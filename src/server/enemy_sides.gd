@@ -349,8 +349,8 @@ func slot_of(code: int) -> int:
 	if code >= 0 or code <= -Entities.REF_BASE:
 		return -1
 	var v := -code - 1
-	var i := v % 65536
-	return i if i < enemies.size and enemies.alive[i] == 1 and enemies.gen[i] == v / 65536 else -1
+	var i := v & 0xFFFF
+	return i if i < enemies.size and enemies.alive[i] == 1 and enemies.gen[i] == v >> 16 else -1
 
 
 func body(code: int) -> Dictionary:
@@ -475,10 +475,10 @@ func target_of(i: int) -> int:
 func _valid(code: int) -> bool:
 	if code > 0:
 		var p: Player = enemies.world.players.get(code)
-		return p != null and p.alive and not is_hidden(code)
+		return is_instance_valid(p) and p.alive and not is_hidden(code)
 	if code <= -Entities.REF_BASE:
 		var entity := enemies.world.entities.info(Entities.id_of(code))
-		return not entity.is_empty() and entity.health > 0.0 and not is_hidden(code)
+		return not entity.is_empty() and float(entity.health) > 0.0 and not is_hidden(code)
 	return slot_of(code) >= 0 and not is_hidden(code)
 
 
@@ -642,7 +642,7 @@ func on_ray(mine: int, except: int, origin: Vector3, dir: Vector3, max_range: fl
 	for j: int in among:
 		if enemies.alive[j] == 0:
 			continue
-		var t := EnemyBody.along(origin, dir, far, enemies.pos[j], enemies.height_of(j), enemies.radius_of(j))
+		var t := enemies.ray_at(j, origin, dir, far)
 		if j != except and t >= 0.0:
 			best = {"slot": j, "distance": t}
 			far = t

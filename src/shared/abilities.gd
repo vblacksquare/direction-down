@@ -11,6 +11,9 @@ const MAX_PER_FRAME := 8
 const REPEAT_DELAY := 0.1
 const REPEAT_SHARE := 0.4
 const MAX_REPEATS := 10
+## A frame names an ability with a choice (AbilityDef.choices) by its index and this many times the choice's place from 1
+## on; the index alone is its last choice again.
+const CHOICE_STEP := 1 << 16
 
 ## Test switches, on the server and on the client alike so prediction agrees.
 ## --no-cooldowns: abilities never use up a charge, except weapon attacks and held abilities, whose cooldown
@@ -36,6 +39,11 @@ static func table() -> Array[AbilityDef]:
 
 static func index_of(id: String) -> int:
 	return Content.abilities.keys().find(id)
+
+
+## How a frame names the ability when it is used as its choice number `choice`.
+static func chosen(id: String, choice: int) -> int:
+	return index_of(id) + CHOICE_STEP * (choice + 1)
 
 
 ## Abilities granted by these items: ability id -> copies.
@@ -222,7 +230,9 @@ static func recharge(state: Dictionary, delta: float, attack_speed: float = 1.0,
 
 ## Whether the key of ability `id` is down in this input frame: for mods, in "move.velocity" and the like.
 static func held(frame: Array, id: String) -> bool:
-	return (frame[NetConst.F_ABILITIES] as Array).has(index_of(id))
+	var own := index_of(id)
+	return own >= 0 and (frame[NetConst.F_ABILITIES] as Array).any(func(named: Variant) -> bool:
+		return typeof(named) == TYPE_INT and named >= 0 and named % CHOICE_STEP == own)
 
 
 ## Handles the activations of one input frame for `p` and returns the used ability ids.
@@ -239,10 +249,13 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 		return used
 	var defs := table()
 	var have := p.owned_abilities()
-	for index: Variant in wanted:
-		if typeof(index) != TYPE_INT or index < 0 or index >= defs.size():
+	for named: Variant in wanted:
+		if typeof(named) != TYPE_INT or named < 0 or named % CHOICE_STEP >= defs.size():
 			continue
-		var def := defs[index]
+		var def := defs[named % CHOICE_STEP]
+		var choice: int = named / CHOICE_STEP - 1
+		if choice >= def.choices.size():
+			continue
 		if def.attack and crouched or def.swing and PlayerMotor.carried(p.motor):
 			continue
 		if not p.ability_state.has(def.id) or def.armed and weapon_out(p.ability_state):
@@ -269,6 +282,8 @@ static func activate(p: Player, frame: Array) -> Array[String]:
 				s[1] = terms.cooldown
 		if not infinite_mana:
 			p.mana -= terms.mana
+		if choice >= 0:
+			p.last_choice[def.id] = choice
 		if def.predict.is_valid():
 			predicting = p
 			def.predict.call(p.motor, frame, p.stats, int(have.get(def.id, 1)))

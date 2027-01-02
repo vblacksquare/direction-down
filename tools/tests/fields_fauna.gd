@@ -1,14 +1,12 @@
 extends Node
 ## The fauna of the Barren Fields: what a model and a mod have to bring for them, where they live, and what each does on
-## the server: the locusts come in company and leap one after another, the leap can be stepped out of; the cockerel
-## crows those round it into a hurry, unless a heavy blow stops it. Exits with code 1 if a check fails.
+## the server: the locusts come in company and leap one after another, the leap can be stepped out of. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/fields_fauna.gd
 
 const PLANET := "barren_fields"
-const CLIPS := {"fields_locust": ["idle", "move", "attack", "pounce", "appear"],
-	"fields_cockerel": ["idle", "move", "attack", "crow", "stagger", "appear"]}
-const SOCKETS := {"fields_locust": ["strike", "land"], "fields_cockerel": ["strike", "crow"]}
+const CLIPS := {"fields_locust": ["idle", "move", "attack", "pounce", "appear"]}
+const SOCKETS := {"fields_locust": ["strike", "land"]}
 const SEED := 2
 const DT := 1.0 / 30.0
 
@@ -28,7 +26,7 @@ func _ready() -> void:
 	_world.setup_server(SEED)
 	_world.set_physics_process(false)
 	_world.set_process(false)
-	# About these two: no moods taking them round first (tools/tests/enemy_tactics.gd).
+	# About these alone: no moods taking them round first (tools/tests/enemy_tactics.gd).
 	_world.set_rule("enemy_mood_time", 0.0, "test")
 
 
@@ -46,7 +44,6 @@ func _physics_process(_delta: float) -> void:
 	_check_company()
 	_check_pounce()
 	_check_one_after_another()
-	_check_crow()
 	print("[test] fields_fauna: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
 
@@ -69,8 +66,7 @@ func _check_registry() -> void:
 		_check(id + " has its sockets", SOCKETS[id].filter(func(c: String) -> bool: return not data.sockets.has(c)), [])
 		_check(id + " lives on the fields, and not on the coast", [Fauna.of(PLANET).get(id, 0.0) > 0.0,
 			Fauna.of("ashen_coast").has(id)], [true, false])
-	_check("its sounds and its effect are named", ["CAPTION_FIELDS_CHIRR", "CAPTION_FIELDS_CROW",
-		"EFFECT_FIELDS_CROWED_NAME", "EFFECT_FIELDS_CROWED_DESC"].filter(func(k: String) -> bool: return tr(k) == k), [])
+	_check("its sound is named", tr("CAPTION_FIELDS_CHIRR") != "CAPTION_FIELDS_CHIRR", true)
 
 
 ## Open level ground, 16 m every way of it.
@@ -241,48 +237,3 @@ func _check_one_after_another() -> void:
 	for k in range(1, began.size()):
 		gap = minf(gap, began[k] - began[k - 1])
 	_check("three of them leap, one after another", [began.size() >= 3, gap >= 1.0], [true, true])
-
-
-func _check_crow() -> void:
-	var e := _world.enemies
-	_clear()
-	_place(_flat + Vector3(12.0, 0.0, 0.0))
-	var cock := _spawn("fields_cockerel", _flat)
-	_step(1.0)
-	_check("alone it does not crow", _casting("fields_crow"), 0)
-	var other := _spawn("spider", _flat + Vector3(0.0, 0.0, 3.0))
-	var full: float = _p.hp
-	_step(0.8)
-	_check("with company it draws breath to crow", [_casting("fields_crow"), Effects.stacks(_world,
-		{"kind": "enemy", "id": other}, "fields_crowed")], [1, 0])
-	_step(1.0)
-	_check("... and those that hear it hurry", [Effects.stacks(_world, {"kind": "enemy", "id": other}, "fields_crowed") > 0,
-		Effects.stacks(_world, {"kind": "enemy", "id": cock}, "fields_crowed") > 0, _p.hp], [true, true, full])
-
-	_clear()
-	_place(_flat + Vector3(12.0, 0.0, 0.0))
-	cock = _spawn("fields_cockerel", _flat)
-	other = _spawn("spider", _flat + Vector3(0.0, 0.0, 3.0))
-	_step(0.8)
-	var began := _casting("fields_crow")
-	e.shoves.hit({"kind": "player", "id": 1}, cock, {"killed": false, "tags": {"impact": {"force": "heavy"}}})
-	_step(1.2)
-	_check("a heavy blow stops the crow", [began, _casting("fields_crow"), Effects.stacks(_world,
-		{"kind": "enemy", "id": other}, "fields_crowed")], [1, 0, 0])
-	_clear()
-	_place(_flat + Vector3(12.0, 0.0, 0.0))
-	cock = _spawn("fields_cockerel", _flat)
-	other = _spawn("spider", _flat + Vector3(0.0, 0.0, 3.0))
-	_step(0.8)
-	var drew := _casting("fields_crow")
-	Effects.apply(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": cock}, "stun")
-	_step(0.1)
-	_check("a stun cuts the crow off at once", [drew, _casting("fields_crow")], [1, 0])
-
-	_clear()
-	_place(_flat + Vector3(2.0, 0.0, 0.0))
-	_spawn("fields_cockerel", _flat)
-	full = _p.hp
-	_step(3.0)
-	_check("up close it kicks", _p.hp < full, true)
-	_check("and it carries its wheel", float(Content.enemies["fields_cockerel"].guard.get("reduction", 0.0)) > 0.0, true)

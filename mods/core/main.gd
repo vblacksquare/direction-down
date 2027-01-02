@@ -93,6 +93,8 @@ const Toll := preload("toll.gd")
 const Ruda := preload("ruda.gd")
 const DeadStar := preload("dead_star.gd")
 const Weather := preload("weather.gd")
+const TreeDress := preload("tree_dress.gd")
+const TreeGround := preload("tree_ground.gd")
 const Ambience := preload("ambience.gd")
 const Life := preload("life.gd")
 const Altars := preload("altars.gd")
@@ -102,6 +104,7 @@ const RunOptionsContent := preload("run_options.gd")
 const Warband := preload("warband/warband.gd")
 const Threats := preload("threats.gd")
 const AshenCoast := preload("planet_ashen_coast.gd")
+const AshenCoastLook := preload("ashen_coast_look.gd")
 const NativeCity := preload("planet_native_city.gd")
 const Hollow := preload("planet_hollow.gd")
 const SaltWaste := preload("planet_salt_waste.gd")
@@ -111,6 +114,8 @@ const GreatRoots := preload("planet_great_roots.gd")
 const WarmMire := preload("planet_warm_mire.gd")
 const BarrenFields := preload("planet_barren_fields.gd")
 const Threshold := preload("planet_threshold.gd")
+const VoidAltar := preload("void_altar.gd")
+const PlanetFirst := preload("planet_first.gd")
 const PlanetMoods := preload("planet_moods.gd")
 const Hints := preload("hints.gd")
 const KeeperContent := preload("keeper.gd")
@@ -182,6 +187,7 @@ func _mod_init() -> void:
 	Ambience.register(api)
 	Life.register(api)
 	AshenCoast.register(api)  # after them: it is made of their sounds
+	AshenCoastLook.register(api)
 	NativeCity.register(api)
 	Hollow.register(api)
 	SaltWaste.register(api)
@@ -196,6 +202,7 @@ func _mod_init() -> void:
 	Hints.register(api)
 	# After the other map objects: the stone takes its place once theirs are taken.
 	JournalContent.new(api).register()
+	VoidAltar.register(api)
 	CardBoosts.register()
 	PingKinds.register(api)
 	Phrases.register(api)
@@ -258,6 +265,7 @@ func _register_sounds() -> void:
 	s.call("hex_mortar", "hex", 2, -3.5, {"max_voices": 3, "priority": 1, "subtitle": "CAPTION_HEX_MORTAR"})
 	s.call("hex_leap", "hex", 2, -8.0, {"subtitle": "CAPTION_HEX_LEAP"})
 	s.call("hex_overrun", "hex", 1, -3.0, {"priority": 1, "max_distance": 70.0, "subtitle": "CAPTION_HEX_OVERRUN"})
+	s.call("hex_swap", "hex", 1, -6.0, {"subtitle": "CAPTION_HEX_SWAP"})
 	s.call("hex_step", "hex", 6, -15.0, {"pitch_random": 0.08, "max_voices": 6})
 	s.call("ruda_fire", "ruda", 3, -5.0, {"max_voices": 4, "subtitle": "CAPTION_RUDA_FIRE"})
 	s.call("ruda_spread", "ruda", 2, -7.0, {"max_voices": 3})
@@ -379,12 +387,16 @@ func _register_level() -> void:
 	api.level_scatter(LEVEL_DIR + "/scatter")
 	api.level_vista(LEVEL_DIR + "/vista")
 	api.level_textures(LEVEL_DIR + "/textures")
+	PlanetFirst.register(api, LEVEL_DIR + "/surfaces")
 	if api.level_blocks(LEVEL_DIR) == 0:
 		api.log("no pieces in %s, using the built-in ones" % LEVEL_DIR)
 		for def in LevelBuiltinPieces.all():
 			Content.register_level_piece(def)
 		return
 	api.level_blocks(LEVEL_DIR + "/scenes")
+	# The dead trees of the common pieces: old grey wood with moss in its folds.
+	TreeGround.register(api)
+	TreeDress.register(api, "", {"bark": {"tint": Vector3(1.04, 1.06, 1.04), "colour_kept": 0.55, "moss_amount": 0.55}})
 	var has := {"water": false, "structure": false, "mega": false}
 	for def in Content.level_piece_list():
 		has.water = has.water or def.has_water() or def.has_tag(LevelPieceDef.TAG_WATER)
@@ -1025,7 +1037,7 @@ func _seize(world: World, caster: Dictionary, at: Vector3, radius: float, second
 	var caught: Array[int] = []
 	var crushed: Array[int] = []
 	for i in enemies.size:
-		var way := enemies.core_at(i, at.y) - at if enemies.alive[i] == 1 and not enemies.spared(i) else Vector3.INF
+		var way := enemies.body_at(i, at) - at if enemies.alive[i] == 1 and not enemies.spared(i) else Vector3.INF
 		if Vector2(way.x, way.z).length() > radius or absf(way.y) > GRASP_REACH_Y:
 			continue
 		haunt(world, caster, {"kind": "enemy", "id": i}, InnatePack.GHOSTLY_MOST)

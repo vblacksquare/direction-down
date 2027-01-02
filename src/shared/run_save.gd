@@ -374,6 +374,7 @@ static func _player(r: Reader, from: Dictionary) -> Dictionary:
 	# Nor what was bought, before chests grew dearer by it.
 	out["bought"] = r.counts(from.get("bought", {}))
 	_split_debt(out)
+	_give_stomp(out)
 	return out
 
 
@@ -397,6 +398,47 @@ static func _split_debt(player: Dictionary) -> void:
 		player.raised[other] = {NUMBERS[other]: times}
 	# The cards that wait may name a number that has moved: they are dealt anew.
 	for key: String in ["offer", "offer_stats", "offer_rarities"]:
+		player[key] = []
+
+
+## Hex of a save from before its rail and mortar went into its ultimate (0.9.0): what they and the swap had learnt is the
+## stomp's now, as levels of its damage. Whoever traded the mortar for a second leap never had a stomp to get.
+static func _give_stomp(player: Dictionary) -> void:
+	const GONE: Array[String] = ["hex_rail", "hex_mortar", "hot_swap", "rail_split", "rail_gravity", "rail_nail", "rail_sweep", "rail_mark",
+		"mortar_cluster", "mortar_well", "mortar_turret", "mortar_carpet", "mortar_frost", "swap_double", "swap_cooling", "swap_shield",
+		"swap_rain", "swap_inverse"]
+	if player.character != "hex" or not Content.items.has("hex_stomp"):
+		return
+	var learnt := 0
+	var had := false
+	for id in GONE:
+		if player.items.has(id):
+			had = true
+			learnt += maxi(int(player.items[id]) - 1, 0)
+			player.items.erase(id)
+			player.raised.erase(id)
+	if not had:
+		return
+	# The pulse a dead star made of the ultimate is the stomp's now.
+	var pulse: bool = player.items.has("overrun_emp")
+	if pulse:
+		player.items["hex_overrun"] = player.items["overrun_emp"]
+		player.items.erase("overrun_emp")
+		if player.raised.has("overrun_emp"):
+			player.raised["hex_overrun"] = player.raised["overrun_emp"]
+			player.raised.erase("overrun_emp")
+	if pulse or not player.items.has("hex_second_leap"):
+		var stomp := "stomp_pulse" if pulse else "hex_stomp"
+		player.items[stomp] = 1 + learnt
+		if learnt > 0:
+			player.raised[stomp] = {"damage": learnt}
+	# What raised the slam of the ultimate raises its turrets.
+	var ult: Dictionary = player.raised.get("hex_overrun", {})
+	for stat: String in ult.keys():
+		if stat not in ["arms", "time", "armor", "cooldown"]:
+			ult["arms"] = int(ult.get("arms", 0)) + int(ult[stat])
+			ult.erase(stat)
+	for key: String in ["offer", "offer_stats", "offer_rarities", "star_offer"]:
 		player[key] = []
 
 
@@ -494,7 +536,7 @@ static func summary(save: Dictionary) -> String:
 	var seconds := int(save.time)
 	var planet := PlanetDef.title_of(Content.planets.get(level.planet))
 	var mode: GameModeDef = Content.modes.get(level.mode)
-	var place := Journey.place_of(int(level.stage), mode)
+	var place := Journey.place_of(int(level.stage), mode, str(level.planet))
 	var lines: PackedStringArray = [str(TranslationServer.translate("SAVE_WHERE")) % [place.y + 1,
 		planet if planet != "" else str(level.planet), "%d:%02d" % [seconds / 60, seconds % 60]]]
 	if place.x > 0:

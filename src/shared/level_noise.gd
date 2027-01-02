@@ -46,7 +46,7 @@ static func fbm(x: float, z: float, wavelength: float, octaves: int, s: int) -> 
 		norm += amp
 		amp *= 0.5
 		f *= 2.0
-		var rot := ROT_A if k % 2 == 0 else ROT_B
+		var rot := ROT_A if (k & 1) == 0 else ROT_B
 		var nx := px * rot.x - pz * rot.y
 		pz = px * rot.y + pz * rot.x
 		px = nx

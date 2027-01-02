@@ -55,7 +55,7 @@ E is 33 on `suffering` at minute 0.
 | Altar of chance: first try, and each next one | 17, ×1.4 | 12, ×1.2 |
 | Lifesteal of a hero or an ally | no end | 2% of full health a second (`lifesteal_cap`) |
 | Price of level `L` | 30 (1 + 0.15 (L − 1)), up to ×6 by level 60 | 25, ×8 by level 4, × (1 + ((L − 1) / 20)^2) |
-| Experience for a kill the waves or an alarm sent | the enemy's, whatever the crowd | ÷ crowd, as its gold |
+| Experience for a kill the waves or an alarm sent | the enemy's, whatever the crowd | ÷ crowd |
 | Experience in a group (`xp_split`) | each gets worth ÷ (1 + 0.35 (n − 1)) | shared out evenly |
 | Levels one kill can bring; levels a planet at the full pace | any; 10 | one; 12 |
 | Guards of the altar of challenge, the storm clutches' brood | 1 + 0.4 (d − 1) health | as any enemy |
@@ -242,8 +242,8 @@ Elites and the boss are large but rare; they were not the cause.
   (planets of 8 minutes; 2313 at the end of the fifth): ×2.5, 2.9, 2.5, 2.4 a planet against the pay's ×1.5, 2.1,
   2.0, 1.8. It holds between any two planets up to the thirtieth.
 - **No gold follows the difficulty.**
-- **Gold follows the threat, not the number of bodies.** A kill of an enemy the waves or an alarm sent pays the enemy's
-  gold ÷ crowd. The crowd is the size of the waves now × the square root of the dial `spawn_rate` × (1 + 0.25 (n − 1))
+- **Gold follows the threat, not the number of bodies.** Experience for a kill of an enemy the waves or an alarm sent is
+  ÷ crowd; its gold is divided only by a crowd below 1, so bigger waves take no gold. The crowd is the size of the waves now × the square root of the dial `spawn_rate` × (1 + 0.25 (n − 1))
   ÷ n for n living heroes: 1 for a lone hero on normal in a planet's first wave. Such a kill pays at most 3 times and
   at least a quarter of the plain gold. The square root is there because not all of a bigger crowd falls.
 - **Fewer bodies than a straight line are paid for.** The director's income bends with the difficulty, but gold and
@@ -415,7 +415,7 @@ rarity. The altar's price grows 1.2 times with every try, the missed ones too, s
 ## Levels
 
 A level is worth 1.0 unit on average with the upgrades by rarity (about 0.75 before). Experience for a kill is the
-enemy's plain gold, divided by the crowd exactly as its gold is (`Director.wave_pay`); it does not follow the
+enemy's plain gold, divided by the crowd (`Director.wave_pay`; gold is no longer cut by a bigger crowd); it does not follow the
 difficulty. A group shares it out evenly. One kill brings at most one level.
 
 **The price of level `L`** is `25 × ramp × (1 + ((L − 1) / 20)^2)`: the ramp rises from 1 at the first level to 8 at

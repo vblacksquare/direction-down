@@ -1100,7 +1100,7 @@ CREATURES = {
     "roots": (("shaggy", "imp"), None),
     "salt": (("pincer", "watcher"), "salt_colossus"),
     "storm": (("moth",), "storm_windborne"),
-    "fields": (("locust", "cockerel"), "fields_sower"),
+    "fields": (("locust",), "fields_sower"),
     "mire": (("turtle", "fisher"), "mire_hermit"),
     "frozen": (("hammer", "blades"), "frozen_knight"),
 }

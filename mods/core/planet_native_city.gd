@@ -4,9 +4,11 @@ extends RefCounted
 ## terraces and canals is city_plan.gd, the watchtowers that sweep the streets with light are city_watch.gd and the
 ## windows that go dark one after another are city_lights.gd.
 
+const PlanetLook := preload("planet_look.gd")
 const CityPlan := preload("city_plan.gd")
 const CityWatch := preload("city_watch.gd")
 const CityLights := preload("city_lights.gd")
+const Trees := preload("tree_dress.gd")
 
 const ID := "native_city"
 const DIR := "level/native_city"
@@ -76,6 +78,15 @@ const AIR := {
 	"paving_reach": 0.0,
 }
 
+## The drawn earth and dry grass of the city and its stone in courses (tools/textures/native_city.py): lighter than the
+## bare dark blocks, and still dim enough for every warm window to be seen. Little grows on top of the stone, so the
+## worn flags of the streets show.
+const GROUND := {"detail": 0.8, "colourful": 0.3, "slab_detail": 0.6}
+const STONES := {
+	"native_stone": {"tint": Color(1.0, 1.01, 1.05), "detail": 0.85, "normal_strength": 0.5, "colourful": 1.0, "moss": 0.15},
+	"rock": {"detail": 0.7, "normal_strength": 0.3, "colourful": 1.0},
+}
+
 ## A few of their beasts, kept in the yards: the army does the rest.
 const FAUNA := {"spider": 0.33, "golem": 0.045, "wisp": 0.06}
 
@@ -84,16 +95,25 @@ const AMBIENCE := ["planet", "city_night", "city_bell", "city_beast", "ruins", "
 const LIFE := ["duskmoth", "farwing", "city_motes", "ash"]
 
 
+## The courtyard trees: old warm wood and quiet dark leaves under the night.
+const TREES := {
+	"bark": {"tint": Vector3(1.2, 1.04, 0.9), "moss_amount": 0.35},
+	"leaf": {"leaf_dark": Color(0.13, 0.17, 0.12), "leaf_mid": Color(0.27, 0.32, 0.19), "leaf_lit": Color(0.46, 0.49, 0.27)},
+}
+
+
 static func register(api: ModApi) -> void:
 	_sounds(api)
 	api.planet({"id": ID, "atmosphere": AIR, "rules": RULES, "common_pieces": false, "blocks": DIR,
-		"scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": CityPlan.generate, "generator_threaded": true, "merge_pieces": true,
+		"textures": DIR + "/textures", "scatter": DIR + "/scatter", "vista": DIR + "/vista", "generator": CityPlan.generate, "generator_threaded": true, "merge_pieces": true,
 		"journey_order": 200, "picture": "pictures/last_city.webp",
 		"ambience": AMBIENCE, "ambient_life": LIFE, "fauna": FAUNA, "boss": BOSS,
 		"weather": {"clear": 3.0, "rain": 2.0}})
+	PlanetLook.register(api, ID, GROUND, STONES)
 	_surroundings(api)
 	CityWatch.register(api, ID)
 	CityLights.register(api, ID)
+	Trees.register(api, ID, TREES)
 	# The garrison: posted as soon as the ship is down, in a run gone on with as well (a save holds no enemies).
 	api.on("run.started", func(ctx: Dictionary) -> void:
 		if is_instance_valid(ctx.world):

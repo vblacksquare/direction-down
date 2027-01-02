@@ -88,7 +88,12 @@ void fragment() {
 			* clamp(moss * 1.4, 0.0, 1.0);
 	col = mix(col, meadow_color(world_pos.xz, 0.5, 0.0) * 0.95, lie);
 
-	col = mix(col, meet_ground(col, world_pos, 0.38, 1.0), meet);
+	vec3 lit = normalize(nrm + pert);
+	vec3 stood = col;
+	vec3 stood_lit = lit;
+	stand_on_ground(stood, stood_lit, world_pos, 0.28, 1.0);
+	col = mix(col, stood, meet);
+	lit = normalize(mix(lit, stood_lit, meet));
 	col *= mix(1.0, clamp(drawn * (0.85 + 0.3 * vnoise3(world_pos * 0.9)), 0.65, 1.3), grain);
 
 	ALBEDO = weathered(col, world_pos, nrm.y) * cloud_tint;
@@ -96,15 +101,15 @@ void fragment() {
 	SPECULAR = 0.3 * weather_wet * (1.0 - lie);
 	AO = mix(1.0, orm.r, 0.6);
 	AO_LIGHT_AFFECT = 0.3;
-	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nrm + pert), 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(lit, 0.0)).xyz);
 	ALBEDO *= 1.0 - mist;
 	EMISSION = low_mist.rgb * mist;
 }
 
-// The three bands of painted_light.gdshaderinc, none darker than what the sky gives.
+// The bands of painted_light.gdshaderinc, soft as on all stone (SOFT_LIGHT), none darker than what the sky gives.
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	float shadow = LIGHT_IS_DIRECTIONAL ? smoothstep(0.3, 0.7, ATTENUATION) : ATTENUATION;
-	float band = smoothstep(-0.02, 0.06, ndl) * half_level + smoothstep(0.2, 0.3, ndl) * (lit_level - half_level);
+	float band = smoothstep(-0.16, 0.26, ndl) * half_level + smoothstep(0.06, 0.52, ndl) * (lit_level - half_level);
 	DIFFUSE_LIGHT += LIGHT_COLOR * max(band * shadow, LIGHT_IS_DIRECTIONAL ? fill : 0.0) / PI;
 }

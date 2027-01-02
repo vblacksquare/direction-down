@@ -89,6 +89,7 @@ What `api.after` returns.
 | `var flight` | Server: ShipFlight, the time aboard the ship between two planets (since 1.19) |
 | `func in_flight() -> bool` | Whether the players are aboard the ship between two planets (since 1.19) |
 | `var stages: Stages` | Server: Stages |
+| `var journey: Journey` | Server: Journey, the way from planet to planet (since API 1.37) |
 | `func level_info() -> Dictionary` | Since 1.21: the level being played, on both sides: `{"planet", "stage", "cleared", "seed", "time", "mode", ...}`, `time` being the second of the run at which it began |
 | `var hud: Hud` | Client: the HUD, or null |
 | `func set_dial(id: String, value: float, source: String = "mod") -> bool` | Server: turns a dial (Dials) for one source until the run ends; 1 takes it back |
@@ -162,7 +163,7 @@ What `api.after` returns.
 | `func fx_melee(p: Player, reach: float, half_angle: float, dir: Vector3, power: float, sound: String) -> int` | Client: a blow and what it hits |
 | `func fx_throw(p: Player, projectile_id: String, speed_mult: float = 1.0, charge: float = 0.0) -> void` | Client: throws a projectile's model |
 | `func fx_root() -> Node3D` | Client: the node effects hang on, for `Fx.play` |
-| `func drawn_enemy(slot: int) -> Dictionary` | Client, since 1.19: an enemy as it is drawn now: `{"def_id", "position", "yaw", "size", "health"}`, or {} |
+| `func drawn_enemy(slot: int) -> Dictionary` | Client, since 1.19: an enemy as it is drawn now: `{"def_id", "position", "yaw", "size", "health"}`, or {}. Since 1.38, while it lies stretched out, `lying` is the middle of its body |
 | `func boss_state(fight: int = 0) -> Dictionary` | Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {} |
 | `func lay_body(def_id: String, clip: String, at: Vector3, yaw: float, since: float = 0.0, size: float = 0.0) -> EnemyCasts.Figure` | Client, since 1.35: the model of an enemy type laid in the world as a body of no enemy (what stays where something fell): it plays `clip` once, from `since` seconds into it, and holds its end until the level or the fight's state is gone. Move it by its `at` and `yaw`. `size`: times its model, 0 for the definition's own (a death view's `scale` keeps the size it died at). Null while the model is not loaded: ask again on a later frame |
 | `func body_lies(body: EnemyCasts.Figure) -> bool` | Client, since 1.35: whether a body of `lay_body` is still there |
@@ -206,6 +207,8 @@ Client: visual effects by id, see `api.vfx`.
 | `var items: Dictionary` | Item id -> count; change it with `world.give_item` |
 | `var packs_off: Array` | Since API 1.24: the card packs this player leaves out for themself (ids); a client has its own player's only |
 | `var stats: Dictionary` | Stat id -> value, computed |
+| `func choice_of(ability: String) -> int` | Since API 1.38: which of an ability's `choices` it was used as last, from 0 on; on the server and for a client's own player |
+| `func end_effect(e: int) -> void` | Server, since API 1.38: takes an effect (`Effects.index_of(id)`) off before its time |
 | `var modifiers: Dictionary` | Since API 1.18: source -> {stat: value}, what `world.set_modifier` added; change it with that |
 | `var motor` | State of the movement, see Movement |
 | `var ability_state: Dictionary` | Ability id -> its charges and cooldown |
@@ -327,6 +330,9 @@ Client: visual effects by id, see `api.vfx`.
 | `func player_spawn_point(r: RandomNumberGenerator) -> Vector3` |  |
 | `func clamp_inside(p: Vector3, margin: float = 3.0) -> Vector3` |  |
 | `func distance_outside(p: Vector3) -> float` | Metres past the border |
+| `func light_fog(times: float) -> void` | Since 1.37: client: the fog past the border and the haze so many times as light as the planet's own; 1 puts it back |
+| `func tint_picture(color: Color) -> void` | Since 1.37: client: the picture of the scene, sky too, multiplied by a colour; white puts it back |
+| `func clear_fog(share: float, at: Vector3 = Vector3.ZERO) -> void` | Since 1.37: client: so much of the fog, 0 to 1, gone for the player, and of that past the border round `at`; 0 puts it back |
 | `var weather: WeatherClock` | WeatherClock |
 | `func in_roof(p: Vector3) -> bool` | Whether a point is inside something overhead: a roof, another box that is not walkable, or the vault |
 | `func ceiling(x: float, z: float, tall: float) -> float` | Where the roof or vault over (x, z) begins for a body so tall to stay under; `INF` with none |
@@ -598,6 +604,16 @@ Static.
 | Member | |
 | --- | --- |
 | `var info: Dictionary` | The level being played: `seed`, `stage`, `planet`, `data`, `mode`, `options` |
+
+### Journey
+
+`world.journey`, since API 1.37.
+
+| Member | |
+| --- | --- |
+| `func can_cross() -> bool` | Whether the party is still on the planet and may leave it by a way of its own |
+| `func cross(planet: String) -> bool` | Takes everybody to `planet` as the next stage at once, without the ship: the planet left does not burn and does not count as cleared |
+| `func expect(planet: String) -> void` | Begins to work out the planet of a `cross` that is soon to come, which then takes less time |
 
 ### Combat
 

@@ -80,7 +80,7 @@ func _roots() -> Array[String]:
 
 
 static func _hero_of(root: String) -> String:
-	return "toll" if root.begins_with("toll") else "ruda" if root.begins_with("ruda") else ("hex" if root.begins_with("hex") or root in ["surface_grip", "hot_swap"] else "navij")
+	return "toll" if root.begins_with("toll") else "ruda" if root.begins_with("ruda") else ("hex" if root.begins_with("hex") or root == "surface_grip" else "navij")
 
 
 # --- What there is ---------------------------------------------------------------
@@ -89,7 +89,7 @@ func _check_definitions() -> void:
 	_check("the base game has no problems", Mods.problems, [])
 	var roots := _roots()
 	_check("every inborn ability of every hero has five others", roots.filter(func(id: String) -> bool: return Content.variations(id).size() != EACH), [])
-	_check("... 29 of them", roots.size(), 29)
+	_check("... 27 of them", roots.size(), 27)
 	_check("... with one more to spare in the table of effects", Effects.defs().size() < 63, true)
 	for root in roots:
 		var own: ItemDef = Content.items[root]
@@ -109,7 +109,7 @@ func _check_definitions() -> void:
 				var one := def.value(name, 1)
 				var some := def.value(name, 9)
 				better += int(not is_equal_approx(one, some))
-				if name in ["cooldown", "reload", "delay", "mana_cost", "rest"] or id == "swap_inverse" and name == "count" or id == "sprint_rush" and name == "time":
+				if name in ["cooldown", "reload", "delay", "mana_cost", "rest", "drain"] or id == "sprint_rush" and name == "time":
 					_quiet("%s: %s gets shorter" % [id, name], some <= one, true)
 				else:
 					_quiet("%s: %s gets no worse" % [id, name], some >= one, true)
@@ -307,15 +307,15 @@ func _of(root: String, but: String = "") -> String:
 func _check_order() -> void:
 	var p := _player("hex")
 	var before := p.items.keys()
-	_world.variations.vary(p, "hex_rail", "rail_nail")
+	_world.variations.vary(p, "hex_stomp", "stomp_well")
 	var after := p.items.keys()
 	_check("the bag keeps its order", after.map(func(id: String) -> String: return Content.root_of(id)), before)
 	_check("... and the bar", p.ability_state.keys().map(func(id: String) -> String: return (Content.abilities[id] as AbilityDef).root()),
-		["twin_guns", "rail_shot", "mortar_shot", "wall_leap", "overrun"])
+		["twin_guns", "stomp", "wall_leap", "overrun"])
 	_world.set_character(p, "navij", true)
-	_check("another hero does not take it along", p.items.has("rail_nail"), false)
+	_check("another hero does not take it along", p.items.has("stomp_well"), false)
 	_world.set_character(p, "hex", true)
-	_check("... and it is there when he is back", p.items.has("rail_nail"), true)
+	_check("... and it is there when he is back", p.items.has("stomp_well"), true)
 
 
 func _check_reserve() -> void:
@@ -364,8 +364,6 @@ func _share(id: String) -> float:
 	match id:
 		"hand_leash":  # what one of the bound takes goes on to the others
 			return def.value("share", 2) / 100.0
-		"rail_mark":  # its own shot hits what it has just marked
-			return 1.0 + def.value("share", 2) / 100.0
 		"guns_drone":  # a drone's shot goes through, as the guns' own do
 			return def.value("through", 2) / 100.0
 		"blade_echo":  # the ghost he leaves behind strikes for a part of his blow
@@ -454,7 +452,8 @@ func _try(root: String, id: String) -> void:
 	var used := 0
 	var best := {"lost": 0.0, "control": 0, "turned": 0, "shielded": 0.0, "unseen": false}
 	var long := 12.0 if ability.special else 5.0
-	var held: Array = [ability.id]
+	# A turret is fired with the guns.
+	var held: Array = [ability.id] if ability.choices.is_empty() else [ability.id, "twin_guns"]
 	for i in roundi(long / DT):
 		p.mana = p.stats.max_mana
 		p.hp = p.stats.max_health
@@ -523,7 +522,7 @@ const PASSIVES: Array[String] = ["tide_ebb", "tide_blood", "tide_storm", "tide_s
 	"lev_storm", "lev_ground", "lev_wings", "lev_anchor", "def_brittle", "def_link", "def_boil", "def_rage", "def_pull", "hoard_life",
 	"hoard_spend", "hoard_shard", "hoard_servants", "hoard_gold", "field_return", "field_mire",
 	"field_tithe", "field_limit", "field_close", "grip_ambush", "grip_web", "grip_heavy", "grip_sprinter", "grip_magnet",
-	"swap_double", "swap_cooling", "swap_shield", "swap_rain", "swap_inverse", "run_reap", "run_bell", "run_shroud",
+	"run_reap", "run_bell", "run_shroud",
 	"run_ambush", "run_rest", "debt_eye", "debt_pledge", "debt_respite", "debt_collector", "debt_anger",
 	"debt_usury", "debt_install", "debt_ash", "levy_chalice", "levy_toll"]
 ## Those that do no more than the duel itself until it is won.
@@ -1049,46 +1048,6 @@ func _try_grip_magnet(p: Player) -> bool:
 	return before == 1 and _world.projectiles.count == 0 and Barriers.amount(_world, _ref(p), "any") > 0.0
 
 
-## What one shot of the rail does to one enemy.
-func _rail(p: Player, e: int, wait := 1.0) -> float:
-	p.mana = p.stats.max_mana
-	return _hurt_by(e, func() -> void:
-		_tick(p, ["rail_shot"])
-		_run(p, wait))
-
-
-func _try_swap_double(p: Player) -> bool:
-	return _rail(p, _enemy(p, 10.0)) > 50.0 * 1.4
-
-
-func _try_swap_cooling(p: Player) -> bool:
-	p.mana = p.stats.max_mana
-	_tick(p, ["overrun"])
-	var left := float(p.ability_state.overrun[1])
-	_rail(p, _enemy(p, 10.0), 0.5)
-	return left - float(p.ability_state.overrun[1]) > 1.5
-
-
-func _try_swap_shield(p: Player) -> bool:
-	_rail(p, _enemy(p, 10.0), 0.4)
-	return Barriers.amount(_world, _ref(p), "any") > 10.0
-
-
-func _try_swap_rain(p: Player) -> bool:
-	return _rail(p, _enemy(p, 10.0), 1.5) > 50.0 + 7.0 * 3.0
-
-
-func _try_swap_inverse(p: Player) -> bool:
-	var e := _enemy(p, 10.0)
-	var plain := _rail(p, e)
-	_run(p, 1.0)
-	for i in 20:
-		_strike(p, e, 1.0, "pure", {"source": "hex_guns"})
-	var loaded := _rail(p, e)
-	_run(p, 1.0)
-	return loaded > plain * 1.6 and is_equal_approx(_rail(p, e), plain)
-
-
 # --- The dashes --------------------------------------------------------------------
 
 ## How far the five strafes and leaps carry, and that they end.
@@ -1212,7 +1171,7 @@ func _try_debt_anger(p: Player) -> bool:
 	_owed(p, e, 90.0)
 	_run(p, 0.5)
 	var angry := float(p.stats.attack_speed_pct)
-	for i in 60:
+	for i in 150:
 		_tick(p)
 		Hooks.emit("run.tick", {"world": _world, "delta": 0.2})
 	return angry >= before + 50.0 and is_equal_approx(float(p.stats.attack_speed_pct), before)
@@ -1233,7 +1192,7 @@ func _try_debt_install(p: Player) -> bool:
 	var owed := Toll.owed_to(p)
 	for i in 10:
 		Hooks.emit("run.tick", {"world": _world, "delta": 0.2})
-	return owed - Toll.owed_to(p) <= ceili(float(p.stats.max_health) * 0.05) + 1
+	return owed - Toll.owed_to(p) <= ceili(owed * 0.1) + 1
 
 
 func _try_debt_ash(p: Player) -> bool:

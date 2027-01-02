@@ -443,13 +443,14 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 			if z < box.position.y or z > box.end.y:
 				continue
 			var rise: Array = rises[n]
-			var foot: float = rise[3] * RISE_FOOT
+			var top: float = rise[3]
+			var foot := top * RISE_FOOT
 			for i in range(maxi(floori((box.position.x + half) / step), 0), mini(ceili((box.end.x + half) / step), bn - 1) + 1):
 				var p := Vector2(-half + i * step, z)
 				var d := minf(p.distance_to(Geometry2D.get_closest_point_to_segment(p, rise[0], rise[1])),
 					p.distance_to(Geometry2D.get_closest_point_to_segment(p, rise[1], rise[2])))
 				if d < foot:
-					row[i] = maxf(row[i], rise[3] * LevelNoise.smooth(foot, 0.0, d))
+					row[i] = maxf(row[i], top * LevelNoise.smooth(foot, 0.0, d))
 		for i in bn:
 			var x := -half + i * step
 			var h := row[i] * (0.7 + 0.6 * LevelNoise.fbm(x, z, 38.0, 2, run_seed + 81))
@@ -470,12 +471,12 @@ static func _relief(layout: LevelGenerator.Layout, by_id: Dictionary, rules: Dic
 	var fine: Array = []
 	fine.resize(cn)
 	LevelTerrain.each(cn, func(j: int) -> void:
-		var low: PackedFloat32Array = rows[j / 2]
-		var high: PackedFloat32Array = rows[(j + 1) / 2]
+		var low: PackedFloat32Array = rows[j >> 1]
+		var high: PackedFloat32Array = rows[(j + 1) >> 1]
 		var row := PackedFloat32Array()
 		row.resize(cn)
 		for i in cn:
-			row[i] = (low[i / 2] + low[(i + 1) / 2] + high[i / 2] + high[(i + 1) / 2]) * 0.25
+			row[i] = (low[i >> 1] + low[(i + 1) >> 1] + high[i >> 1] + high[(i + 1) >> 1]) * 0.25
 		fine[j] = row, true)
 	var out := PackedFloat32Array()
 	for row: PackedFloat32Array in fine:
@@ -909,10 +910,10 @@ static func _carve(layout: LevelGenerator.Layout, field: PackedFloat32Array, fla
 	rows.resize(n)
 	LevelTerrain.each(n, func(j: int) -> void:
 		var row := ground.slice(j * n, (j + 1) * n)
-		var cj := mini(j / CELL, cn - 2)
+		var cj := mini(int(float(j) / CELL), cn - 2)
 		var fj := float(j - cj * CELL) / CELL
 		for i in n:
-			var ci := mini(i / CELL, cn - 2)
+			var ci := mini(int(float(i) / CELL), cn - 2)
 			var fi := float(i - ci * CELL) / CELL
 			var a := cj * cn + ci
 			var d := lerpf(lerpf(field[a], field[a + 1], fi), lerpf(field[a + cn], field[a + cn + 1], fi), fj)

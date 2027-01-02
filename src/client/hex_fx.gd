@@ -1086,14 +1086,18 @@ func _draw_collapse(parent: Node3D, args: Dictionary) -> Node:
 
 # --- What the machine shows by itself ------------------------------------------
 
-## A child of the rig: take-offs and landings, the smear of a leap, the vents of overdrive, the smoke of hot barrels and
-## the short circuits of a dead one.
+## A child of the rig: take-offs and landings, the smear of a leap, the vents while a heavier turret is up, the smoke
+## of hot barrels and the short circuits of a dead one.
 ## Nothing for a rig no player stands in (the menu's).
 class Gear extends Node:
 	const VENT_EVERY := 0.09
 	const SMOKE_EVERY := 0.11
 	## Seconds of a leap's smear (hex.gd LEAP_TIME).
 	const SMEAR_TIME := 0.45
+	## Effect of the ultimate -> the turret that is up (hex.gd, ARM_EFFECTS and ARM_TURRETS).
+	const ARMS := {"rotary": "overrun", "hex_rail_up": "rail_shot", "hex_mortar_up": "mortar_shot"}
+	## Seconds the server may take to answer.
+	const ASKED := 0.6
 	## Seconds between two short circuits as it goes down, and while it lies there: least and most.
 	const SHORT_EVERY := Vector2(0.07, 0.24)
 	const LYING_EVERY := Vector2(1.4, 4.5)
@@ -1107,6 +1111,12 @@ class Gear extends Node:
 	var _last: Array = []
 	var _dead := false
 	var _short := 0.0  # seconds until the next short circuit
+	var _raised := 0.0
+
+	## Its owner has asked for this turret: it comes up now, and stays if the server agrees within a moment.
+	func raise(turret: String) -> void:
+		rig.resting = turret
+		_raised = ASKED
 
 	func _ready() -> void:
 		rig.took_off.connect(_on_took_off)
@@ -1208,8 +1218,15 @@ class Gear extends Node:
 		if _smear > 0.0:
 			_smear -= delta
 			_drag(p)
-		var over := Effects.index_of("overdrive")
-		rig.overdriven = p.alive and over >= 0 and p.effects.has(over)
+		var turret := ""
+		for arm: String in ARMS:
+			if p.alive and p.effects.has(Effects.index_of(arm)):
+				turret = ARMS[arm]
+		if turret == "" and _raised > 0.0:
+			_raised -= delta  # the one who changed it sees it come up before the server has said so
+		elif turret != rig.resting:
+			rig.resting = turret
+		rig.overdriven = turret != ""
 		if p.alive:
 			_dead = false
 		if not p.visual.is_visible_in_tree():

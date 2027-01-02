@@ -112,10 +112,11 @@ Hex is steel and hydraulics (all from recordings):
 | Id | When | Sounds like | Files |
 |---|---|---|---|
 | `hex_shot` | its twin guns | a short heavy shot, the barrel's iron, the recoil taken up | 4 |
-| `hex_rail` | the rail shot | the turret rising on a ram, then a dull electric discharge and a heavy blow | 2 |
-| `hex_mortar` | the mortar | a ram, then a hollow barrel thumping the shell out | 2 |
+| `hex_rail` | the rail shot | a dull electric discharge and a heavy blow | 2 |
+| `hex_mortar` | the mortar | a hollow barrel thumping the shell out | 2 |
 | `hex_leap` | the leap | rams letting go and a push of air | 2 |
-| `hex_overrun` | the ultimate | straining rams, a blow at 0.38 s, the barrels beginning to turn | 1 |
+| `hex_overrun` | the leg stomp | straining rams, a blow at 0.38 s | 1 |
+| `hex_swap` | the ultimate: a heavier turret comes up | rams lift it, a dull clank as it locks, its motor waking | 1 |
 | `hex_step` | each foot (`rig.step_sound`) | three dull steel toes and the weight on them | 6 |
 
 ## Hits and the player's body
@@ -173,9 +174,9 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `alarm_horn` | the planet raises the alarm | three long horn calls, each higher, over drums; over the whole map | 1 |
 | `boss_call` | the Rotten Tree is called: the telegraph of its arrival | a knock as of a felled trunk, old wood groaning and a drone from orbit that grows until it lands, 4.5 s | 2 |
 | `boss_warning` | a blow is coming (the Tree's sweep; what a mod's boss attack names) | a dry knock of wood and a short creak | 3 |
-| `treant_warn_wave` | the Tree raises both fists: jump | two hollow knocks, then the ground rumbles | 2 |
-| `treant_warn_vines` | vines are about to seize | a dry rustle and ticking of roots, growing, with no knock | 2 |
-| `treant_warn_spit`, `treant_spit` | the Tree is about to spit at those up in the air or far off; it does | a wet gurgle climbing a straining trunk; a cough as wide as a barrel and wet lumps | 2, 3 |
+| `treant_warn_fall` (files `treant_warn_wave_*`) | the Tree leans back to fall: to the side | two hollow knocks, then the ground rumbles | 2 |
+| `treant_warn_roots` (files `treant_warn_vines_*`) | the roots are about to go after the heroes | a dry rustle and ticking of roots, growing, with no knock | 2 |
+| `treant_warn_spit`, `treant_spit` | files only: the Tree spat until January 2027 | a wet gurgle climbing a straining trunk; a cough as wide as a barrel and wet lumps | 2, 3 |
 | `keeper_call` | the Keeper is called | a buoy bell struck far down, the sea drawing back, iron groaning, over a growing drone | 1 |
 | `guardian_call` | the Guardian is called | three strokes of a buried bell, stone grinding, chains, a growl that rises until the paving gives, 6 s | 1 |
 | `guardian_warn_blow`, `_crack`, `_fall`, `_fire` | its blows are shown | chain hauled taut and a groan; stone splitting faster; a heave and the air round a thrown block; the furnace drawing breath | 3, 2, 2, 1 |
@@ -188,8 +189,8 @@ Positional, with few voices each: with 300 enemies only the nearest few sound at
 | `keeper_warn_flare`, `keeper_flare` | its lamp takes aim; each flare leaves | three quick strokes of a buoy bell over a burning fuse; a short cough of powder and a hiss | 2, 3 |
 | `tide_horn` | the sea is coming back (the coast) | two long low horn calls, very far off | 1 |
 | `boss_roar`, `boss_slam`, `boss_death` | arrival and phases; a blow lands; its death | a throat of stone; a huge impact; a long collapse | 3, 3, 1 |
-| `treant_swing`, `treant_vines` | the boss's arm sweeps past; its vines have seized their enemies | creaking wood and a wide rush of air; soil tearing, a wet stretch, wood straining | 3, 2 |
-| `treant_step` | the Tree's footfall | a deep thud of the ground, grit, a short creak of wood | 3 |
+| `treant_swing`, `treant_vines` | an arm sweeps past (the Salt Colossus, the Hermit); a root breaks out of the ground | creaking wood and a wide rush of air; soil tearing, a wet stretch, wood straining | 3, 2 |
+| `treant_step` | files only: the Tree walked until January 2027 | a deep thud of the ground, grit, a short creak of wood | 3 |
 | `treant_creak` | it draws back to strike | old wood groaning in slow jerks over a low swell that rises to the end, 1 s | 3 |
 | `treant_rumble` | the ground before it comes up | a rumble that grows for 3.6 s, stones cracking, roots tearing; ends at full strength | 2 |
 | `treant_erupt` | the earth bursts open | a heavy blow, splintering wood, clods and stones raining down | 3 |

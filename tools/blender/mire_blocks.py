@@ -9,8 +9,12 @@ Run without a window (from the project root):
 It takes the options of level_blocks.py, and it is level_blocks.py that validates and exports: this file only
 brings its own catalogues. The contract is docs/level-blocks.md.
 
+A piece already written down in blocks.json keeps its boxes, whatever shape its wood is given: they are what the
+game's rules and both sides of a match agree on. `--new-boxes` takes them from the models instead.
+
 What makes the pieces of this planet:
-- dead wood: standing trunks, stumps, fallen logs and roots that arch over the way, grey-brown and mossed;
+- dead wood (mire_trees.py, on the tree kit): pale drowned trees on stilt roots, hollow, with shelf fungi and hanging
+  moss, their stumps, fallen logs and roots that arch over the way;
 - the ancients' stone, sunk and leaning: a drowned dais, a gate, a tower, arches, a head as high as a house that
   sleeps with its eyes shut;
 - the great things: the ribs of something that lay down here, and trunks as wide as towers.
@@ -19,6 +23,7 @@ The ground of this planet is the planet's own (mods/core/warm_mire_land.gd): a p
 water is sunk into it, and one tagged "wm_wet" is made for the water as it is, its foot down at the bed.
 """
 
+import json
 import math
 import os
 import sys
@@ -28,14 +33,18 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import level_blocks as lb  # noqa: E402
 import mire_shapes as shapes  # noqa: E402
+import mire_trees as trees_  # noqa: E402
+import root_blocks  # noqa: E402
 import scene_blocks as scene  # noqa: E402
+import tree_kit as tk  # noqa: E402
+from mire_trees import box_limb, core_box, log, root_arch, stump, trunk  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/warm_mire"
 WATER = -0.35  # where the bog stands (mods/core/warm_mire_land.gd)
 FOOT = -1.3  # under the bed: how deep what stands in the water goes
-# Dead wood is drawn with the bone texture (its grain), darkened to grey-brown by the vertex colours.
+# The posts and boards of what people built are drawn with the bone texture (its grain), darkened to grey-brown by the
+# vertex colours. The trees are the tree kit's.
 WOOD = (0.27, 0.262, 0.238)  # wet and grey
-HEART = (0.43, 0.39, 0.31)  # where it has broken: paler and warmer
 PALE_BONE = (0.5, 0.52, 0.44)  # what has lain long in the bog
 
 
@@ -52,7 +61,14 @@ def mire_weather(m, ground, seed, moss=0.5):
     zs = np.array([v[2] for v in m.v])
     broad = lb.value_noise(seed, xs, zs, 5.0) * 0.5 + lb.value_noise(seed + 1, xs + ys * 0.7, zs - ys, 1.7) * 0.5
     fine = lb.value_noise(seed + 2, xs * 1.3 + ys, zs * 1.3, 0.55)
+    wooden = {v for face, mat in zip(m.f, m.mat) if mat in tk.WOOD for v in face}
     for i, (x, y, z) in enumerate(m.v):
+        if i in m.raw:
+            # The tree kit's colours are not paint: its wood only darkens where the water has soaked it.
+            if i in wooden:
+                r, g, b = m.col[i]
+                m.col[i] = (r * (1.0 - 0.5 * math.exp(-max(y - WATER, 0.0) / 0.45)), g, b)
+            continue
         k = 0.78 + 0.18 * float(broad[i]) + 0.08 * float(fine[i])
         r, g, b = (c * k for c in m.col[i])
         line = y - WATER + 0.1 * float(fine[i])
@@ -62,191 +78,6 @@ def mire_weather(m, ground, seed, moss=0.5):
         mix = moss * near * max(0.25 + 0.75 * float(broad[i]), 0.0)
         r, g, b = r * (1 - mix) + 0.23 * mix, g * (1 - mix) + 0.31 * mix, b * (1 - mix) + 0.21 * mix
         m.col[i] = (min(r, 1.0), min(g, 1.0), min(b, 1.0))
-
-
-# ---------------------------------------------------------------------------------------------------------
-# Dead wood
-# ---------------------------------------------------------------------------------------------------------
-
-def wood_col(tone, base=WOOD):
-    def colour(q, _t):
-        streak = 1.0 + 0.22 * math.sin(q[0] * 7.3 + q[2] * 9.1) * math.sin(q[0] * 3.1 - q[2] * 4.7 + q[1] * 0.4)
-        return tuple(min(c * tone * streak, 1.0) for c in base)
-
-    return colour
-
-
-def core_box(p, x, z, r, y0, y1):
-    """The collision inside a limb: boxes (and their own faces, hidden in the wood) well inside the radius r. None is
-    as wide as a place to stand (Level.HIGH_SIZE), or a chest could be put on top of it, inside the wood."""
-    half = 0.62 * r
-    strips = max(1, int(math.ceil(2 * half / 1.36)))
-    wide = 2 * half / strips
-    for i in range(strips):
-        p.solid_box(x - half + wide * (i + 0.5), z, wide, 2 * half, y0, y1, "bone", tint=0.3)
-
-
-def limb(p, pts, radii, sides, seed, tone=1.0, collide=False, foot=-0.1, reach=2.6, base=WOOD, caps=(True, True)):
-    """A tube of dead wood along a polyline. With `collide`, boxes stand inside it wherever it is low enough to
-    be walked into."""
-    lb.sweep(p.aerial, pts, radii, sides, "bone", col_fn=wood_col(tone, base), rot=lb.look_rng(seed).uniform(0, 1.0), caps=caps)
-    if not collide:
-        return
-    for a, b, ra, rb in zip(pts[:-1], pts[1:], radii[:-1], radii[1:]):
-        length = math.dist(a, b)
-        steps = max(1, int(math.ceil(length / max(1.1 * min(ra, rb), 0.45))))
-        for i in range(steps):
-            t = (i + 0.5) / steps
-            x, y, z = (a[k] + (b[k] - a[k]) * t for k in range(3))
-            r = ra + (rb - ra) * t
-            if y - r > reach or r < 0.2:
-                continue
-            top = y + 0.62 * r
-            if top - foot < 0.2:
-                continue
-            core_box(p, x, z, r, foot, min(top, reach + 0.6))
-
-
-def splinters(p, at, r, seed, count=4):
-    """The jagged crown of a broken trunk."""
-    rng = lb.look_rng(seed, at[0], at[2])
-    for _ in range(count):
-        ang = rng.uniform(0, 2 * math.pi)
-        off = r * rng.uniform(0.35, 0.8)
-        x, z = at[0] + off * math.cos(ang), at[2] + off * math.sin(ang)
-        tall = r * rng.uniform(1.0, 3.2)
-        limb(p, [(x, at[1] - 0.3, z), (x + 0.15 * off * math.cos(ang), at[1] + tall, z + 0.15 * off * math.sin(ang))],
-             [r * rng.uniform(0.25, 0.42), r * 0.02], 4, seed + 3, 1.1, base=HEART, caps=(False, False))
-
-
-def branch(p, start, ang, length, r, seed, rise=0.45, droop=0.0, fork=True):
-    """A crooked bare branch from `start` towards the angle `ang`."""
-    rng = lb.look_rng(seed, start[0], start[1], start[2])
-    dx, dz = math.cos(ang), math.sin(ang)
-    pts, radii = [start], [r]
-    x, y, z = start
-    n = 4
-    for i in range(1, n + 1):
-        t = i / n
-        bend = rng.uniform(-0.45, 0.45)
-        x += (dx * math.cos(bend) - dz * math.sin(bend)) * length / n
-        z += (dz * math.cos(bend) + dx * math.sin(bend)) * length / n
-        y += length / n * (rise * (1.0 - t * droop * 2.0) + rng.uniform(-0.18, 0.18))
-        pts.append((x, y, z))
-        radii.append(max(r * (1.0 - 0.9 * t), 0.035))
-    limb(p, pts, radii, 5, seed, 0.95)
-    if fork and length > 1.4:
-        mid = pts[2]
-        branch(p, mid, ang + rng.choice((-1.0, 1.0)) * rng.uniform(0.6, 1.2), length * 0.45, radii[2] * 0.75, seed + 11,
-               rise * 1.2, droop, False)
-
-
-def roots(p, x, z, r, seed, count=5, spread=2.4, collide=False, foot=-0.1):
-    """Roots that leave a trunk a little above the ground and run down into it."""
-    rng = lb.look_rng(seed, x, z, r)
-    for k in range(count):
-        ang = 2 * math.pi * k / count + rng.uniform(-0.45, 0.45)
-        dx, dz = math.cos(ang), math.sin(ang)
-        out = r + r * spread * rng.uniform(0.65, 1.15)
-        side = rng.uniform(-0.25, 0.25) * out
-        pts = [(x + dx * r * 0.4, r * rng.uniform(1.1, 1.8), z + dz * r * 0.4),
-               (x + dx * (r + 0.3 * (out - r)) - dz * side * 0.4, r * rng.uniform(0.35, 0.6), z + dz * (r + 0.3 * (out - r)) + dx * side * 0.4),
-               (x + dx * (r + 0.7 * (out - r)) - dz * side, r * 0.14, z + dz * (r + 0.7 * (out - r)) + dx * side),
-               (x + dx * out - dz * side * 0.6, -0.25, z + dz * out + dx * side * 0.6)]
-        limb(p, pts, [r * 0.55, r * 0.34, r * 0.22, r * 0.07], 6, seed + k, 0.9, collide, foot, reach=1.4)
-
-
-def trunk(p, x, z, r, height, seed, branches=4, root_count=5, wet=False, lean=1.0, pale=1.0, spread=2.2,
-          tilt=(0.03, 0.2)):
-    """A dead standing tree: a flared foot, a crooked bole that leans its own way, bare branches, a broken crown."""
-    rng = lb.look_rng(seed, x, z, height)
-    foot = FOOT if wet else -0.1
-    top_box = min(3.0, height * 0.7)
-    core_box(p, x, z, r * 0.95, foot, top_box)
-    pts = [(x, foot, z), (x, 0.25, z), (x, 1.2, z)]
-    radii = [r * 1.45, r * 1.22, r * 0.98]
-    px, pz = x, z
-    n = max(4, int(height / 3.0))
-    heading, slant = rng.uniform(0, 2 * math.pi), rng.uniform(*tilt)
-    dx, dz = math.cos(heading) * slant, math.sin(heading) * slant
-    y = 1.2
-    for i in range(1, n + 1):
-        t = i / n
-        y = 1.2 + (height - 1.2) * t
-        if y > 3.0:
-            px += rng.uniform(-0.3, 0.3) * lean * r * 1.6
-            pz += rng.uniform(-0.3, 0.3) * lean * r * 1.6
-        pts.append((px + dx * (y - 1.2), y, pz + dz * (y - 1.2)))
-        radii.append(r * (0.96 - 0.52 * t))
-    limb(p, pts, radii, 9 if r > 1.5 else 7, seed, pale, caps=(False, True))
-    splinters(p, pts[-1], radii[-1], seed + 5, 3 + int(rng.randint(3)))
-
-    def along(yy):
-        for a, b, ra, rb in zip(pts[:-1], pts[1:], radii[:-1], radii[1:]):
-            if a[1] <= yy <= b[1]:
-                t = (yy - a[1]) / max(b[1] - a[1], 1e-3)
-                return tuple(a[k] + (b[k] - a[k]) * t for k in range(3)), ra + (rb - ra) * t
-        return pts[-1], radii[-1]
-
-    for k in range(branches):
-        yy = rng.uniform(max(3.4, height * 0.35), height * 0.92)
-        at, rr = along(yy)
-        branch(p, at, rng.uniform(0, 2 * math.pi), height * rng.uniform(0.14, 0.34), rr * rng.uniform(0.4, 0.6), seed + 20 + k,
-               rng.uniform(0.15, 0.8), rng.uniform(0.0, 0.8) if k % 2 else 0.0)
-    if root_count:
-        roots(p, x, z, r, seed + 40, root_count, spread, False, foot)
-
-
-def stump(p, x, z, r, height, seed, wet=False, root_count=5):
-    """What is left of a tree: a torn stub among its roots."""
-    foot = FOOT if wet else -0.1
-    core_box(p, x, z, r * 0.95, foot, height)
-    limb(p, [(x, foot, z), (x, 0.2, z), (x, height * 0.7, z), (x, height, z)], [r * 1.5, r * 1.25, r, r * 0.92], 9, seed, 0.95,
-         caps=(False, True))
-    splinters(p, (x, height, z), r * 0.9, seed + 3, 5)
-    roots(p, x, z, r, seed + 9, root_count, 2.0, False, foot)
-
-
-def log(p, a, b, r, seed, stubs=3):
-    """A fallen trunk, to be walked round (or jumped over)."""
-    rng = lb.look_rng(seed, a[0], a[2])
-    mid = tuple((a[k] + b[k]) / 2 for k in range(3))
-    bend = (mid[0] + rng.uniform(-0.3, 0.3), r * 0.72, mid[2] + rng.uniform(-0.3, 0.3))
-    limb(p, [a, bend, b], [r, r * 0.92, r * 0.78], 9, seed, 0.9)
-    # It lies nearly along the block: a few long boxes hold it, rather than a box a step.
-    for start, end, thick in ((a, bend, r), (bend, b, r * 0.86)):
-        parts = max(1, int(math.ceil(abs(end[2] - start[2]) / 3.2)))
-        for i in range(parts):
-            t = (i + 0.5) / parts
-            x, y, z = (start[k] + (end[k] - start[k]) * t for k in range(3))
-            p.solid_box(x, z, 1.2 * thick, abs(end[2] - start[2]) / parts, -0.3 * r, y + 0.62 * thick, "bone", tint=0.3)
-    splinters(p, (b[0], b[1], b[2]), r * 0.7, seed + 2, 3)
-    for k in range(stubs):
-        t = rng.uniform(0.15, 0.85)
-        start = tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
-        branch(p, (start[0], r * 1.3, start[2]), rng.uniform(0, 2 * math.pi), rng.uniform(0.9, 2.0), r * 0.25, seed + 30 + k, 0.8,
-               0.0, False)
-
-
-def root_arch(p, a, b, rise, r, seed):
-    """A root as thick as a man that leaves the ground, goes over the way and dives back."""
-    rng = lb.look_rng(seed, a[0], a[1], b[0], b[1])
-    pts, radii = [], []
-    n = 12
-    across = (-(b[1] - a[1]), b[0] - a[0])
-    length = max(math.hypot(*across), 1e-3)
-    for i in range(n + 1):
-        t = i / n
-        sway = math.sin(t * math.pi * 2.0) * rng.uniform(0.3, 0.8)
-        x = a[0] + (b[0] - a[0]) * t + across[0] / length * sway
-        z = a[1] + (b[1] - a[1]) * t + across[1] / length * sway
-        y = -0.3 + (rise + 0.3) * math.sin(math.pi * t) ** 0.7 if 0 < i < n else -0.4
-        pts.append((x, y, z))
-        radii.append(r * (1.0 - 0.45 * t))
-    limb(p, pts, radii, 7, seed, 0.95, collide=True, reach=2.2)
-    for k in range(3):
-        i = 3 + 3 * k
-        branch(p, pts[i], rng.uniform(0, 2 * math.pi), rng.uniform(1.0, 2.2), radii[i] * 0.4, seed + 7 + k, 0.3, 0.8, False)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -408,7 +239,8 @@ def great_head(seed):
         rng = lb.look_rng(seed)
         for n, (x, z, top) in enumerate(((-2.6, -1.0, 11.6), (-4.4, -2.0, 10.2), (1.2, -3.0, 11.6))):
             pts = [(x, top + 0.5, z), (x - 1.6, top, z + 2.2), (-6.4 - 0.5 * n, top * 0.55, 1.8 - n), (-7.2 - n, -0.3, 2.6 - n)]
-            limb(p, pts, [0.42, 0.34, 0.26, 0.12], 6, seed + 20 + n, 0.85)
+            trees_.wood(p.aerial, pts, [0.46, 0.38, 0.3, 0.12], seed + 20 + n, 6, 0.18, cap0="point", twist=0.8)
+            trees_.drape(p.aerial, pts[1:3], 2.4 - 0.4 * n, seed + 60 + n, 0.9, 1.8)
         for _ in range(4):
             x, z = rng.uniform(-11.0, 11.0), rng.uniform(7.5, 11.0)
             block(p, x, z, rng.uniform(0.8, 2.2), rng.uniform(0.8, 1.8), -0.3, rng.uniform(0.5, 1.4), 0.3, 0.85)
@@ -419,10 +251,9 @@ def great_snag(seed, r, height, branches, root_count, reach):
     """A tree as thick as a tower, long dead. Its buttress roots are walls to walk round."""
     def builder(p):
         rng = lb.look_rng(seed)
-        trunk(p, 0.0, 0.0, r, height, seed, branches=branches, root_count=0, lean=0.55, tilt=(0.02, 0.06))
+        trunk(p, 0.0, 0.0, r, height, seed, branches=branches, root_count=0, lean=0.55, tilt=(0.02, 0.06), great=True)
         core_box(p, 0.0, 0.0, r * 1.25, -0.1, 4.0)
-        limb(p, [(0.0, -0.3, 0.0), (0.0, 1.4, 0.0), (0.0, 4.6, 0.0)], [r * 1.6, r * 1.25, r * 0.98], 11, seed + 2, 0.92,
-             caps=(False, False))
+        dice = np.random.RandomState(seed + 2)
         for k in range(root_count):
             ang = 2 * math.pi * k / root_count + rng.uniform(-0.3, 0.3)
             dx, dz = math.cos(ang), math.sin(ang)
@@ -432,7 +263,31 @@ def great_snag(seed, r, height, branches, root_count, reach):
                    (dx * (r + 0.3 * (out - r)) - dz * side * 0.5, r * 0.75, dz * (r + 0.3 * (out - r)) + dx * side * 0.5),
                    (dx * (r + 0.68 * (out - r)) - dz * side, r * 0.28, dz * (r + 0.68 * (out - r)) + dx * side),
                    (dx * out, -0.5, dz * out)]
-            limb(p, pts, [r * 0.62, r * 0.42, r * 0.26, r * 0.08], 7, seed + 30 + k, 0.9, collide=True, reach=2.4)
+            radii = [r * 0.62, r * 0.42, r * 0.26, r * 0.08]
+            box_limb(p, pts, radii, -0.1, 2.4)
+            fine = [pts[0]]
+            thin = [radii[0]]
+            for a, b, ra, rb in zip(pts[:-1], pts[1:], radii[:-1], radii[1:]):
+                fine += [tuple((a[i] + b[i]) / 2 for i in range(3)), b]
+                thin += [(ra + rb) / 2, rb]
+            trees_.web_root(p.aerial, fine, thin, seed + 30 + k, trees_.dry_ground, -0.15, 2.4, 9)
+            # Two lesser roots wound over the buttress, or it is a smooth hump.
+            for turn_, high_ in ((0.9, 1.0), (-1.1, 0.55)):
+                over = [(a[0] - dz * turn_ * ra * math.sin(i * 1.4 + k), a[1] + ra * high_ * math.cos(i * 0.9),
+                         a[2] + dx * turn_ * ra * math.sin(i * 1.4 + k)) for i, (a, ra) in enumerate(zip(fine, thin))]
+                trees_.wood(p.aerial, over, [ra * 0.46 for ra in thin], seed + 90 + k * 2 + int(turn_ > 0), 6, 0.2,
+                            cap0="point", twist=0.7)
+            # A stilt that comes down from high on the trunk onto the buttress: no more ground is taken by it.
+            high = r * dice.uniform(2.8, 4.2)
+            turn = ang + dice.uniform(-0.25, 0.25)
+            foot = fine[int(dice.randint(2, 4))]
+            start = (math.cos(turn) * r * 0.9, high, math.sin(turn) * r * 0.9)
+            elbow = (foot[0] * 0.72 + math.cos(turn) * r * 0.3, high * 0.82, foot[2] * 0.72 + math.sin(turn) * r * 0.3)
+            shin = (foot[0] * 0.98, (high + foot[1]) * 0.42, foot[2] * 0.98)
+            trees_.wood(p.aerial, [start, elbow, shin, foot], [r * 0.34, r * 0.27, r * 0.2, r * 0.17], seed + 50 + k, 7,
+                        0.16, cap0="point", smooth=True, step=r * 1.1, twist=0.4)
+            if k % 2 == 0:
+                trees_.drape(p.aerial, [start, elbow, shin], r * 1.2, seed + 70 + k, 0.9, 2.0)
     return flat_with(seed, builder, 0.08, pad=reach * 0.5)
 
 
@@ -601,23 +456,63 @@ SCATTER = {
 # ---------------------------------------------------------------------------------------------------------
 
 def far_tree(m, x, z, r, height, seed):
+    """A drowned tree as it stands out of the steam: on stilts, torn open at the top, rags hanging from its boughs."""
     rng = np.random.RandomState(seed)
+    wood = lambda q, t: WOOD
+    rags = lambda q, t: (0.21, 0.24, 0.16)
+
+    def sweep(pts, radii, sides, col=wood):
+        lb.sweep(m, pts, radii, sides, "bone", col_fn=col, rng=rng)
+
+    def curtain(a, b, drop):
+        """Moss under a span: ragged points hung side by side, seen from both sides."""
+        a, b = np.array(a, float), np.array(b, float)
+        for i in range(5):
+            p0, p1 = a + (b - a) * (i / 5.0), a + (b - a) * ((i + 1.15) / 5.0)
+            low = (p0 + p1) / 2 - (0.0, drop * rng.uniform(0.4, 1.0), 0.0)
+            ids = [m.vert(q, rags(q, 0)) for q in (p0, p1, low)]
+            m.tri(ids[0], ids[1], ids[2], "bone")
+            m.tri(ids[1], ids[0], ids[2], "bone")
+
+    knee = height * 0.2
     px, pz = x, z
-    pts, radii = [(x, -6.0, z)], [r * 1.8]
-    for i, t in enumerate((0.05, 0.3, 0.55, 0.8, 1.0)):
-        if i > 1:
-            px += rng.uniform(-0.5, 0.5) * r * 1.4
-            pz += rng.uniform(-0.5, 0.5) * r * 1.4
+    pts, radii = [(x, -6.0, z), (x, knee * 0.6, z), (x, knee, z)], [r * 1.0, r * 1.05, r * 1.7]
+    for i, t in enumerate((0.4, 0.58, 0.76, 0.9)):
+        px += rng.uniform(-0.9, 0.9) * r * 1.5
+        pz += rng.uniform(-0.9, 0.9) * r * 1.5
         pts.append((px, height * t, pz))
-        radii.append(r * (1.15 - 0.85 * t))
-    lb.sweep(m, pts, radii, 6, "bone", col_fn=lambda q, t: WOOD, rng=rng)
+        radii.append(r * (1.45, 1.15, 1.0, 0.85)[i])
+    sweep(pts, radii, 7)
+    top = pts[-1]
+    for k in range(4):
+        a = k * 1.6 + rng.uniform(-0.4, 0.4)
+        foot = (top[0] + math.cos(a) * r * 0.5, top[1] - r, top[2] + math.sin(a) * r * 0.5)
+        tip = (top[0] + math.cos(a) * r * 0.9, top[1] + height * rng.uniform(0.04, 0.14), top[2] + math.sin(a) * r * 0.9)
+        sweep([foot, tip], [r * 0.42, r * 0.02], 4)
+    start_at = rng.uniform(0, 6.28)
+    for k in range(7):
+        a = start_at + 2 * math.pi * k / 7 + rng.uniform(-0.3, 0.3)
+        out = r * rng.uniform(3.0, 4.4)
+        high = knee * rng.uniform(0.75, 1.2)
+        dx, dz = math.cos(a), math.sin(a)
+        sweep([(x + dx * r * 0.5, high * 1.15, z + dz * r * 0.5), (x + dx * out * 0.5, high * 0.86, z + dz * out * 0.5),
+               (x + dx * out * 0.8, high * 0.4, z + dz * out * 0.8), (x + dx * out, -8.0, z + dz * out)],
+              [r * 0.62, r * 0.5, r * 0.4, r * 0.24], 5)
     for k in range(5):
-        start = pts[2 + k % 3]
+        start = pts[3 + k % 3]
         a = rng.uniform(0, 6.28)
-        length = height * rng.uniform(0.14, 0.3)
-        mid = (start[0] + math.cos(a) * length * 0.6, start[1] + length * rng.uniform(0.15, 0.5), start[2] + math.sin(a) * length * 0.6)
-        end = (mid[0] + math.cos(a + 0.6) * length * 0.5, mid[1] + length * rng.uniform(-0.1, 0.45), mid[2] + math.sin(a + 0.6) * length * 0.5)
-        lb.sweep(m, [start, mid, end], [r * 0.42, r * 0.24, r * 0.04], 4, "bone", col_fn=lambda q, t: WOOD, rng=rng)
+        length = height * rng.uniform(0.16, 0.3)
+        mid = (start[0] + math.cos(a) * length * 0.55, start[1] + length * rng.uniform(0.15, 0.4), start[2] + math.sin(a) * length * 0.55)
+        end = (mid[0] + math.cos(a + 0.5) * length * 0.5, mid[1] + length * rng.uniform(-0.05, 0.3), mid[2] + math.sin(a + 0.5) * length * 0.5)
+        sweep([start, mid, end], [r * 0.52, r * 0.3, r * 0.05], 5)
+        for j in range(2):
+            turn = a + rng.uniform(-1.4, 1.4)
+            twig = (mid[0] + math.cos(turn) * length * 0.25, mid[1] + length * rng.uniform(0.05, 0.3), mid[2] + math.sin(turn) * length * 0.25)
+            sweep([mid, twig], [r * 0.18, r * 0.02], 3)
+        if k < 4:
+            curtain(mid, end, length * rng.uniform(0.45, 0.8))
+        if k % 2 == 0:
+            curtain(start, mid, length * rng.uniform(0.25, 0.5))
 
 
 def vista_grove(seed, count, spread, hmin, hmax):
@@ -747,11 +642,22 @@ def covers(h, w, d, props):
 
 
 _piece_json = lb.piece_json
+WRITTEN = {}  # piece id -> the boxes it is written down with
+
+
+def read_written():
+    for name in ("blocks.json", os.path.join("scenes", "blocks.json")):
+        path = os.path.join(DEFAULT_OUT, name)
+        if os.path.exists(path):
+            with open(path) as fh:
+                WRITTEN.update({q["id"]: q["boxes"] for q in json.load(fh)["pieces"]})
 
 
 def mire_piece_json(spec, h, props, has_glb):
     out = _piece_json(spec, h, props, has_glb)
-    if spec["id"].startswith(COVERED):
+    if spec["id"] in WRITTEN:
+        out["boxes"] = WRITTEN[spec["id"]]
+    elif spec["id"].startswith(COVERED):
         out["boxes"] = out["boxes"] + covers(h, spec["size"][0], spec["size"][1], props)
     return out
 
@@ -768,10 +674,18 @@ def main():
     lb.piece_json = mire_piece_json
     lb.SCATTER = SCATTER
     lb.VISTA = VISTA
+    lb.MATERIALS.update(tk.MATERIALS)
+    root_blocks.part_leaves((tk.LEAF,))
+    if "--new-boxes" not in sys.argv:
+        read_written()
     lb.main()
     if only:
         return
     export_slabs(out)
+    # The scenes make their materials anew: the kit's must get their plain names again (the game knows them by name).
+    for mat in list(lb.bpy.data.materials):
+        if mat.name.split(".")[0] in tk.MATERIALS:
+            lb.bpy.data.materials.remove(mat)
     lb.SPECS.clear()
     lb.catalogue = scene_catalogue
     lb.SCATTER = {}

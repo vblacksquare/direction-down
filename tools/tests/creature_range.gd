@@ -9,7 +9,7 @@ const CreatureRange := preload("res://mods/core/creature_range.gd")
 const HOME := {
 	"hollow_hanger": "hollow", "hollow_listener": "hollow", "roots_shaggy": "great_roots", "roots_imp": "great_roots",
 	"salt_pincer": "salt_waste", "salt_watcher": "salt_waste", "storm_moth": "storm_roost",
-	"fields_locust": "barren_fields", "fields_cockerel": "barren_fields", "mire_turtle": "warm_mire",
+	"fields_locust": "barren_fields", "mire_turtle": "warm_mire",
 	"mire_fisher": "warm_mire", "frozen_hammer": "frozen_reach", "frozen_blades": "frozen_reach",
 	"coast_spitter": "ashen_coast",
 }

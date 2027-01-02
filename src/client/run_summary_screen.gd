@@ -239,7 +239,8 @@ func show_summary(summary: Dictionary, local_name: String = "") -> void:
 	var marks := {0: "longest_run" in records or (summary.won and "fastest_win" in records),
 		1: "highest_difficulty" in records}
 	if Journey.on():
-		var place := Journey.place_of(int(summary.get("stage", 0)))
+		var place := Journey.place_of(int(summary.get("stage", 0)), null,
+			str((summary.get("ending", {}) as Dictionary).get("planet", "")))
 		if place.x > 0:
 			facts.append(tr("RUN_ROUND") % (place.x + 1))
 		facts.append(tr("RUN_STAGE") % (place.y + 1))
@@ -590,7 +591,16 @@ func _add_name_and_numbers(box: VBoxContainer, entry: Dictionary, own: bool) -> 
 		of_hero.name = "Hero"
 		of_hero.text = Describe.label(hero.name_key, hero.id).to_upper()
 		of_hero.clip_text = true
-		box.add_child(of_hero)
+		of_hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var portrait := HudStyle.portrait(hero, 26.0 if _crowded else 40.0)
+		if portrait:
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 8)
+			line.add_child(portrait)
+			line.add_child(of_hero)
+			box.add_child(line)
+		else:
+			box.add_child(of_hero)
 
 	var grid := GridContainer.new()
 	grid.columns = 2

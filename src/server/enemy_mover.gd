@@ -623,7 +623,7 @@ func _round(i: int, p: Vector3, desired: Vector3, held: int, at: Vector3) -> Vec
 	var side := Vector3(-desired.z, 0.0, desired.x)
 	if _side[i] == 0:
 		var off := (p - there).dot(side)
-		_side[i] = (1 if off > 0.0 else 2) if absf(off) > 0.05 else 1 + i % 2
+		_side[i] = (1 if off > 0.0 else 2) if absf(off) > 0.05 else 1 + (i & 1)
 	return (desired * 0.3 + side * (1.0 if _side[i] == 1 else -1.0)).limit_length(maxf(desired.length(), 0.001))
 
 

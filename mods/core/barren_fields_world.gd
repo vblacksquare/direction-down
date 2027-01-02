@@ -50,18 +50,7 @@ static func _moods(api: ModApi, planet: String) -> void:
 static func _sounds(api: ModApi, planet: String) -> void:
 	api.sound({"id": "amb_barren", "files": ["sounds/ambience/amb_barren_loop.wav"], "volume_db": -17.0, "loop": true,
 		"bus": "Ambience", "pitch_random": 0.0, "volume_random_db": 0.0})
-	api.sound({"id": "call_bf_door", "files": ["sounds/world/bf_door_01.wav", "sounds/world/bf_door_02.wav",
-		"sounds/world/bf_door_03.wav"],
-		"volume_db": -6.0, "bus": "Ambience", "pitch_random": 0.05, "volume_random_db": 1.5, "max_voices": 1})
 	api.ambience({"id": "barren_wind", "sound": "amb_barren", "places": ["open", "ruins", "height", "border"],
-		"planets": [planet]})
-	# The sheets of the mast working against each other, far up.
-	api.ambience({"id": "barren_mast", "kind": AmbienceDef.CALL, "sound": "call_metal", "places": ["open", "ruins"],
-		"weight": 1.0, "cooldown": 55.0, "distance": Vector2(50.0, 130.0), "height": Vector2(15.0, 45.0),
-		"planets": [planet]})
-	# A door nobody shut.
-	api.ambience({"id": "barren_door", "kind": AmbienceDef.CALL, "sound": "call_bf_door", "places": ["ruins"],
-		"weight": 2.0, "cooldown": 30.0, "distance": Vector2(14.0, 40.0), "height": Vector2(0.5, 3.0),
 		"planets": [planet]})
 	# Dust and chaff going by with the wind.
 	api.ambient_life({"id": "barren_chaff", "kind": LifeDef.DRIFT, "model": "res://mods/core/models/life/mote.glb",

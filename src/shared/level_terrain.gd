@@ -99,7 +99,7 @@ static func compose(layout: LevelGenerator.Layout, pieces_by_id: Dictionary, rul
 		var row := PackedFloat32Array()
 		row.resize(n)
 		var z := -half + j
-		if pads == null:
+		if not is_instance_valid(pads):
 			for i in n:
 				row[i] = layout.macro_offset(-half + i, z)
 		else:
@@ -208,6 +208,9 @@ static func drawn_height(h: PackedFloat32Array, n: int, half: float, x: float, z
 ## Runs `fn(index)` for every index from 0 until `count`, on the worker threads when `parallel`, and returns when all are
 ## done. What it does must not depend on the order: each index writes its own place in a list made beforehand, so the
 ## result is the same bit for bit however many threads there are.
+## Nor may `fn`, or anything it calls, have an operator on a value of no known type (a `match` on a Variant or against
+## enum values has them), or `%` or `/` on ints or integer vectors: Godot 4.8 crashes now and then on those
+## (godotengine/godot#124010; docs/modding.md has what to write).
 static func each(count: int, fn: Callable, parallel: bool) -> void:
 	if parallel and OS.get_processor_count() > 1:
 		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(fn, count, LoadBudget.workers(), true, "level"))
@@ -593,7 +596,7 @@ static func _rasterize_river(layout: LevelGenerator.Layout, pts: PackedVector2Ar
 	var rows: Array = []
 	rows.resize(n)
 	each(n, func(j: int) -> void:
-		if reaching[j] == null:
+		if typeof(reaching[j]) == TYPE_NIL:
 			return
 		var near := rd.slice(j * n, (j + 1) * n)
 		var wide := rhw.slice(j * n, (j + 1) * n)
@@ -707,7 +710,7 @@ static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGe
 			var slant: float = drawn[3]
 			var s: int = drawn[4]
 			# Raised land: every other line may run across the world at a slant, along a border that does.
-			if layout.relief and attempt % 2 == 1:
+			if layout.relief and (attempt & 1) == 1:
 				slant *= RIVER_SLANT
 			var pts := PackedVector2Array()
 			pts.resize(count)
@@ -728,12 +731,12 @@ static func _river_candidates(layout: LevelGenerator.Layout, rng: RandomNumberGe
 				var cj := roundi((p.y + half) / MASK_CELL)
 				if forbidden[clampi(cj, 0, side - 1) * side + clampi(ci, 0, side - 1)] != 0:
 					return
-				if relief == null:
+				if not is_instance_valid(relief):
 					score += layout.macro_offset(p.x, p.y)
 					continue
 				score += _sample(macro, n, half, p.x, p.y)
 				# Where players come; further out the river may take what it finds.
-				if k % 4 != 0 or absf(p.x) > walked or absf(p.y) > walked:
+				if (k & 3) != 0 or absf(p.x) > walked or absf(p.y) > walked:
 					continue
 				var aside := Vector2(RIVER_SIDE, 0.0) if along_z else Vector2(0.0, RIVER_SIDE)
 				for q: Vector2 in [p - aside, p, p + aside]:

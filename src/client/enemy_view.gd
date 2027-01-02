@@ -11,6 +11,8 @@ const MAX_OVERSHOOT := 1.25
 ## The same for one whose updates are this many seconds apart or more (_most).
 const SPARSE_STEP := 0.12
 const SPARSE_OVERSHOOT := 2.0
+## How fast a boss comes to a size it is told of: this share of what is left, a second.
+const GROWS := 3.0
 ## Longest time one step is spread over.
 const MAX_STEP_TIME := 0.25
 ## Ground speed (m/s) that starts the walk cycle and the one below which it stops.
@@ -106,6 +108,9 @@ class Pose:
 ## Enemies are updated at different rates, so each one moves from where it is drawn now to its
 ## newest position over the time between its last two updates.
 var cur: Dictionary = {}
+## Those that lie stretched out (lay), and bosses on their way to another size: slot -> [generation, size].
+var _laid: Dictionary[int, LaidBody] = {}
+var _grown: Dictionary = {}
 ## The newest server tick an enemy packet came from, and when it came.
 var _newest_tick := 0
 var _newest_at := 0.0
@@ -563,6 +568,33 @@ func elite_feature(slot: int) -> Node3D:
 	return _features.worn_by(slot) if _features else null
 
 
+## The server says that an enemy has fallen and lies stretched out, or that it stands again (EnemyWorld.lay):
+## ["laid", slot, generation] and, lying, [from, to, thickness].
+func lay(told: Array) -> void:
+	if told.size() < 6:
+		if _laid.has(told[1]) and _laid[told[1]].gen == int(told[2]):
+			_laid.erase(told[1])
+		return
+	_laid[told[1]] = LaidBody.new(told[2], told[3], told[4], told[5])
+
+
+## The body of the enemy in a slot while it lies stretched out, null while it stands.
+func lying(slot: int) -> LaidBody:
+	if _laid.is_empty() or not _laid.has(slot):
+		return null
+	var c: Variant = cur.get(slot)
+	return _laid[slot] if c != null and c[0] == _laid[slot].gen else null
+
+
+## EnemyBody.along for the enemy in a slot as it is drawn: standing at `feet`, `size` times as big as its type, or lying.
+func _along_ray(slot: int, from: Vector3, dir: Vector3, far: float, feet: Vector3, size: float, wide: float = 0.0) -> float:
+	var body := lying(slot)
+	if body:
+		return body.along(from, dir, far, wide)
+	var def := _defs[cur[slot][1]]
+	return EnemyBody.along(from, dir, far, feet, def.height * size, def.radius * size, wide)
+
+
 ## How many times as big as its type the body of an entry of `cur` is (EnemyWorld.scale_of): what is hit. An elite is
 ## drawn bigger still (_drawn_scale).
 static func _size(c: Array) -> float:
@@ -665,6 +697,21 @@ func owner_peer(slot: int) -> int:
 	return 0 if s == null else int(s[2])
 
 
+## Bosses that have been told a new size come to it over about a second.
+func _grow(delta: float) -> void:
+	for slot: int in _grown.keys():
+		var c: Variant = cur.get(slot)
+		var goal := float(_grown[slot][1])
+		if c == null or c[0] != _grown[slot][0]:
+			_grown.erase(slot)
+			continue
+		wake(slot)
+		c[13] = lerpf(c[13], goal, 1.0 - exp(-GROWS * delta))
+		if absf(float(c[13]) - goal) < 0.001:
+			c[13] = goal
+			_grown.erase(slot)
+
+
 ## The enemy of this generation left its slot: so does its side.
 func _forget_side(slot: int, gen: int) -> void:
 	if sides.has(slot) and sides[slot][0] == gen:
@@ -746,6 +793,10 @@ func _go_on(slot: int, old: Array, head: Array, attacks: int, body: Array, tick:
 			duration = minf(elapsed, CARRY_MOST)
 			goal = heard + Vector3(heard.x - last.x, 0.0, heard.z - last.z) * (duration / elapsed)
 			_told[slot] = heard
+	# A boss grows before one's eyes, not by steps (_grow).
+	if type < _defs.size() and not _defs[type].boss.is_empty() and body[1] != old[13]:
+		_grown[slot] = [head[0], body[1]]
+		body[1] = old[13]
 	var moved := heard - last
 	# A climber on a wall walks up and down it.
 	var climbs: bool = type < _climbs.size() and _climbs[type]
@@ -1050,7 +1101,9 @@ func in_cone(origin: Vector3, forward: Vector3, reach: float, cos_half_angle: fl
 			continue
 		var def := _defs[c[1]]
 		var size := _size(c)
-		var at := EnemyBody.core(_along(c, _progress(c, now)), def.height * size, def.radius * size, origin.y)
+		var body := lying(slot)
+		var at := body.core(origin) if body else \
+			EnemyBody.core(_along(c, _progress(c, now)), def.height * size, def.radius * size, origin.y)
 		var d := at - origin
 		if d.length() > reach + def.radius * size:
 			continue
@@ -1064,19 +1117,36 @@ func centre_of(slot: int) -> Variant:
 	var c: Variant = cur.get(slot)
 	if c == null or c[1] >= _defs.size():
 		return null
+	var body := lying(slot)
+	if body:
+		return body.middle()
 	return _along(c, _progress(c, Time.get_ticks_msec() / 1000.0)) \
 			+ Vector3(0.0, _defs[c[1]].height * _size(c) * 0.5, 0.0)
 
 
 ## The enemy in a slot as it is drawn now: {"def_id", "position" (its feet), "yaw", "size" (beside an ordinary one of its
 ## type), "health" (0 to 1)}; {} if there is none.
+func anim_grounded(type: int) -> bool:
+	return _anims[type] != null and (_anims[type] as EnemyAnim).grounded >= 0
+
+
+## The custom data of an instance of a model with a grounded bone, placed with `basis`: the turn about the upright goes
+## with its first frame, which is a whole number (vat_sample takes that bone back by it).
+static func grounded_data(data: Color, basis: Basis) -> Color:
+	data.r += atan2(basis.z.x, basis.z.z) / TAU * 0.98
+	return data
+
+
 func drawn(slot: int) -> Dictionary:
 	var c: Variant = cur.get(slot)
 	if c == null or c[1] >= _defs.size() or _dead.get(slot, -1) == c[0]:
 		return {}
 	var a := _progress(c, Time.get_ticks_msec() / 1000.0)
-	return {"def_id": _defs[c[1]].id, "position": _along(c, a), "yaw": lerp_angle(c[6], c[3], a),
+	var out := {"def_id": _defs[c[1]].id, "position": _along(c, a), "yaw": lerp_angle(c[6], c[3], a),
 		"size": _size(c), "health": float(c[4])}
+	if lying(slot):
+		out.lying = lying(slot).middle()
+	return out
 
 
 ## What GroundTracks needs of the enemy in a slot, as it is drawn now; {} if there is none.
@@ -1115,11 +1185,13 @@ func _ray_hit(from: Vector3, to: Vector3, wide: float) -> Array:
 		var def := _defs[c[1]]
 		var size := _size(c)
 		var feet := _along(c, _progress(c, now))
-		var t := EnemyBody.along(from, dir, best, feet, def.height * size, def.radius * size, wide)
+		var t := _along_ray(slot, from, dir, best, feet, size, wide)
 		if t >= 0.0:
 			best = t
 			met = slot
-			middle = EnemyBody.core(feet, def.height * size, def.radius * size, from.y + dir.y * t)
+			var body := lying(slot)
+			middle = body.core(from + dir * t) if body else \
+				EnemyBody.core(feet, def.height * size, def.radius * size, from.y + dir.y * t)
 	var at := from + dir * best
 	return [middle + (at - middle).limit_length(radius_of(met)) if met >= 0 and wide > 0.0 else at, met]
 
@@ -1144,6 +1216,9 @@ func aim_targets(from: Vector3, reach: float, boss_view: BossView = null, ahead 
 			var boss := boss_view.aim_at(slot, entry[2])
 			if boss != entry[2]:
 				middle = boss
+		var body := lying(slot)
+		if body:
+			middle = body.middle()
 		out.append([middle, radius_of(slot)])
 	return out
 
@@ -1161,6 +1236,8 @@ func hurt(slot: int) -> void:
 func _process(delta: float) -> void:
 	if _graphics_revision != Settings.graphics_revision or _marked != _mark():
 		apply_graphics()
+	if not _grown.is_empty():
+		_grow(delta)
 	if not _visuals:
 		return
 	if not _loading.is_empty():
@@ -1344,6 +1421,8 @@ func _process(delta: float) -> void:
 			burnt_counts[t] = n + 1
 		else:
 			counts[t] = n + 1
+		if anim_grounded(t):
+			data = grounded_data(data, placed.basis)
 		mm.set_instance_custom_data(n, data)
 		if look:
 			if not (born and born.forming()) and shown > 0.5:
@@ -1728,6 +1807,8 @@ func _draw_figures(counts: Array[int], burnt_counts: Array[int], delta: float) -
 		if burns:
 			color.a = EnemyVeil.alpha(shown, color.a)
 		mm.set_instance_color(n, color)
+		if anim_grounded(t):
+			data = grounded_data(data, placed.basis)
 		mm.set_instance_custom_data(n, data)
 		if look and not burns:
 			_worn.glow(t, look, _layers[t], placed, data)
@@ -1921,7 +2002,7 @@ func die(slot: int, gen: int = -1, blow: Dictionary = {}) -> void:
 	if def.death_view.is_valid() or (_own and _own.has(slot)):
 		told = {"def_id": def.id, "position": figure.at, "yaw": figure.yaw, "scale": _drawn_scale(c),
 			"elite": _elites[figure.elite - 1].id if figure.elite in range(1, _elites.size() + 1) else "",
-			"blow": blow.get("dir", Vector3.ZERO), "force": blow.get("force", 0)}
+			"blow": blow.get("dir", Vector3.ZERO), "force": blow.get("force", 0), "lying": lying(slot) != null}
 	if def.death_view.is_valid() and def.death_view.call(get_parent(), told):
 		if _own:
 			_own.drop(slot)
@@ -1988,6 +2069,9 @@ func _death_clip(def: EnemyDef, anim: EnemyAnim, slot: int) -> String:
 	if anim == null or def.death == "burn":
 		return ""
 	var state := def.death if def.death != "" else "death"
+	# One that dies where it lies has a clip of its own for it.
+	if lying(slot) and anim.has_own(state + "_down"):
+		state += "_down"
 	return AnimStates.pick(state, anim.clips, slot) if anim.has_own(state) else ""
 
 

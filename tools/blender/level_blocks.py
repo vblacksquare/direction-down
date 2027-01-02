@@ -42,6 +42,9 @@ from collections import deque
 import bpy
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tree_kit
+
 BLOCK = 10.0
 SAMPLE_STEP = 1.0
 MAX_FACE_GRADIENT = math.tan(math.radians(35.0))  # rise over run of the steepest allowed face
@@ -188,10 +191,29 @@ def random_relief(f, seed, count, rmin, rmax, hmin, hmax, margin=1.5, negative=0
 
 class Mesh:
     """Triangles with a material name per face, a tint per face and an optional colour per vertex. Faces are
-    flat shaded. The winding is fixed when a convex part is added (outwards from its centre)."""
+    flat shaded. The winding is fixed when a convex part is added (outwards from its centre).
+
+    A textured part (tree_kit.py) also gives: `uv`, face -> three (u, v) with v down the image; `smooth`, the faces
+    shaded smooth; `nrm`, vertex -> its own normal; `raw`, vertices whose colour weather() leaves as it is."""
 
     def __init__(self):
         self.v, self.col, self.f, self.mat, self.tint = [], [], [], [], []
+        self.uv, self.smooth, self.nrm, self.raw = {}, set(), {}, set()
+
+    def take(self, other, i, moved):
+        """Adds face `i` of `other`; `moved` maps its vertices to the ones already added here."""
+        for v in other.f[i]:
+            if v not in moved:
+                moved[v] = self.vert(other.v[v], other.col[v])
+                if v in other.nrm:
+                    self.nrm[moved[v]] = other.nrm[v]
+                if v in other.raw:
+                    self.raw.add(moved[v])
+        if i in other.uv:
+            self.uv[len(self.f)] = other.uv[i]
+        if i in other.smooth:
+            self.smooth.add(len(self.f))
+        self.tri(*(moved[v] for v in other.f[i]), other.mat[i], other.tint[i])
 
     def vert(self, p, col=(1.0, 1.0, 1.0)):
         self.v.append((float(p[0]), float(p[1]), float(p[2])))
@@ -1036,6 +1058,8 @@ def weather(m, ground, seed, moss=0.5):
     broad = value_noise(seed, xs, zs, 5.0) * 0.5 + value_noise(seed + 1, xs + ys * 0.7, zs - ys, 1.7) * 0.5
     fine = value_noise(seed + 2, xs * 1.3 + ys, zs * 1.3, 0.55)
     for i, (x, y, z) in enumerate(m.v):
+        if i in m.raw:
+            continue
         rel = max(y - ground(x, z), 0.0)
         near = math.exp(-rel / 1.4)
         k = 0.74 + 0.2 * float(broad[i]) + 0.08 * float(fine[i])
@@ -2112,12 +2136,9 @@ def split_near(m):
         return m, Mesh()
     parts = (Mesh(), Mesh())
     moved = ({}, {})
-    for i, face in enumerate(m.f):
+    for i in range(len(m.f)):
         k = 1 if i in small else 0
-        for v in face:
-            if v not in moved[k]:
-                moved[k][v] = parts[k].vert(m.v[v], m.col[v])
-        parts[k].tri(moved[k][face[0]], moved[k][face[1]], moved[k][face[2]], m.mat[i], m.tint[i])
+        parts[k].take(m, i, moved[k])
     return parts
 
 
@@ -2126,7 +2147,9 @@ def build_piece(spec):
     pid = spec["id"]
     props = Props(zlib.crc32(pid.encode()) % 100000)
     props.half = (spec["size"][0] * 5.0, spec["size"][1] * 5.0)
+    tree_kit.keep(pid)
     h = np.array(spec["build"](f, props), dtype=float)
+    tree_kit.keep(None)
     apply_pads(f, h, props)
     h[f.border] = 0.0
     h = np.round(h, 3) + 0.0  # + 0.0 turns -0.0 into 0.0
@@ -2302,12 +2325,69 @@ def merged(*meshes):
     out = Mesh()
     for m in meshes:
         off = len(out.v)
+        first = len(out.f)
+        out.uv.update({i + first: q for i, q in m.uv.items()})
+        out.smooth.update(i + first for i in m.smooth)
+        out.nrm.update({i + off: q for i, q in m.nrm.items()})
+        out.raw.update(i + off for i in m.raw)
         out.v += m.v
         out.col += m.col
         out.f += [(a + off, b + off, c + off) for a, b, c in m.f]
         out.mat += m.mat
         out.tint += m.tint
     return out
+
+
+# Materials whose stones are not lit flat: a soft-edged one keeps its large faces flat and lets the bevels between them
+# turn the light, a smooth one is round all over.
+SOFT_EDGED, SMOOTH = set(), set()
+# What bends the normal of a soft-edged material's large faces (place, normal -> normal): the stones of a round tower are
+# lit as a round wall, not each as a board of its own.
+ROUNDED = {}
+
+
+def _stones_apart(m):
+    """A number (0..1) for every face: the same on all faces of one soft-edged stone, for the shader to tell stones apart
+    (the alpha of the vertex colour); 1 on everything else."""
+    root = {}
+
+    def find(a):
+        while root.setdefault(a, a) != a:
+            root[a] = root[root[a]]
+            a = root[a]
+        return a
+
+    keys = [[tuple(round(x, 3) for x in m.v[i]) for i in tri] if mat in SOFT_EDGED else None for tri, mat in zip(m.f, m.mat)]
+    for key in keys:
+        if key:
+            for other in key[1:]:
+                root[find(other)] = find(key[0])
+    return [(zlib.crc32(repr(find(key[0])).encode()) % 255) / 255.0 if key else 1.0 for key in keys]
+
+
+def _soft_normals(mesh, m):
+    """Gives the corners of soft-edged and smooth stones their normals, by what meets in each place."""
+    meets = {}
+    own = []
+    for tri, mat in zip(m.f, m.mat):
+        a, b, c = (np.array(m.v[i]) for i in tri)
+        n = np.cross(b - a, c - a)
+        own.append(n)
+        if mat in SOFT_EDGED or mat in SMOOTH:
+            for i in tri:
+                meets.setdefault((mat,) + tuple(round(x, 3) for x in m.v[i]), []).append(n)
+    normals = []
+    for tri, mat, n in zip(m.f, m.mat, own):
+        for i in tri:
+            there = meets.get((mat,) + tuple(round(x, 3) for x in m.v[i]), [n])
+            turned = sum(there) if mat in SMOOTH else max(there, key=lambda q: float(np.dot(q, q)))
+            size = np.linalg.norm(turned)
+            turned = turned / size if size > 1e-12 else np.array((0.0, 1.0, 0.0))
+            if mat in ROUNDED:
+                turned = ROUNDED[mat](m.v[i], turned)
+            normals.append((turned[0], -turned[2], turned[1]))
+    mesh.polygons.foreach_set("use_smooth", [True] * len(m.f))
+    mesh.normals_split_custom_set(normals)
 
 
 def mesh_object(name, m, materials):
@@ -2318,17 +2398,31 @@ def mesh_object(name, m, materials):
     for n in names:
         mesh.materials.append(materials[n])
     mesh.polygons.foreach_set("material_index", [names.index(x) for x in m.mat])
-    mesh.polygons.foreach_set("use_smooth", [False] * len(m.f))
+    smooth = [i in m.smooth or all(v in m.nrm for v in face) for i, face in enumerate(m.f)]
+    mesh.polygons.foreach_set("use_smooth", smooth)
     layer = mesh.color_attributes.new(COLOR_LAYER, "FLOAT_COLOR", "CORNER")
     colors = []
-    for tri, tint in zip(m.f, m.tint):
+    for tri, tint, stone in zip(m.f, m.tint, _stones_apart(m)):
         for v in tri:
             r, g, b = m.col[v]
-            colors.extend([min(r * tint, 1.0), min(g * tint, 1.0), min(b * tint, 1.0), 1.0])
+            colors.extend([min(r * tint, 1.0), min(g * tint, 1.0), min(b * tint, 1.0), stone])
     layer.data.foreach_set("color", colors)
     mesh.color_attributes.active_color = layer
     mesh.color_attributes.render_color_index = mesh.color_attributes.active_color_index
+    if m.uv:
+        flat_uv = []
+        for i in range(len(m.f)):
+            for u, v in m.uv.get(i, ((0.0, 0.0),) * 3):
+                flat_uv.extend((u, 1.0 - v))  # the exporter turns v over again
+        mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", flat_uv)
     mesh.update()
+    if any(x in SOFT_EDGED or x in SMOOTH for x in m.mat):
+        _soft_normals(mesh, m)
+    elif m.nrm:
+        own = [(0.0, 0.0, 0.0)] * len(m.v)  # (0, 0, 0): the vertex keeps the normal of its faces
+        for i, (x, y, z) in m.nrm.items():
+            own[i] = (x, -z, y)
+        mesh.normals_split_custom_set_from_vertices(own)
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(obj)
     return obj
@@ -2351,7 +2445,7 @@ def export_objects(path, objects):
         use_selection=True,
         export_apply=True,
         export_normals=True,
-        export_texcoords=False,
+        export_texcoords=True,  # only the textured parts have any
         export_animations=False,
         **_vertex_color_args(),
     )
@@ -2926,6 +3020,7 @@ def main():
         if has_glb:
             _clear_scene()
             objects = []
+            props.solid, props.aerial = tree_kit.conform(spec["id"], props.solid, props.aerial)
             if not (props.solid.empty() and props.aerial.empty()):
                 objects.append(mesh_object(spec["id"] + "_props", merged(props.solid, props.aerial), materials))
             decor, near = split_near(props.decor)
@@ -2937,6 +3032,8 @@ def main():
             export_objects(path, objects)
             if verify:
                 over, gap, reed = verify_roundtrip(spec["id"], spec["size"], h, props, path)
+                if tree_kit.has_old(spec["id"]):
+                    over = -1e9  # its model is only drawn: the old solid, which may leave the boxes, is what is solid
                 worst = [max(worst[0], over), max(worst[1], gap), max(worst[2], reed)]
                 line += "  tris %d+%d/%d, top %.0f m, overshoot %.3f, gap %.3f" % (
                     props.solid.tris(), props.aerial.tris(), props.decor.tris(), tall, over, gap)

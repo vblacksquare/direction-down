@@ -1,0 +1,17 @@
+{
+  "size": 1024,
+  "convention": {
+    "albedo": "sRGB colour; alpha: the height (0..1)",
+    "normal": "tangent space, OpenGL (+Y, green up the image); flat is (128,128,255)",
+    "orm": "linear data: R = ambient occlusion, G = roughness, B = metallic"
+  },
+  "sets": {
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 6.4,
+      "note": "the coursed stone of the ancients, the cave's dust in the joints"
+    }
+  }
+}

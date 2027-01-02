@@ -1,7 +1,7 @@
 extends RefCounted
 ## Toll: a dead knight in a hooded robe with a two-handed sword, the one hero who has to come close. Two cuts and a
 ## wide blow; a chain that takes him to whoever it meets, up into the air as well, holds him there for two seconds and is
-## ready again if that one dies in them; a run that makes a ghost of him; a debt: half of what a blow took he can strike back
+## ready again if that one dies in them; a run that makes a ghost of him; a debt: most of what a blow took he can strike back
 ## out of whoever is near; and a duel with the strongest of them on a graveyard that rises round the two, which leaves its
 ## mark on his sword for the rest of the run if he wins it.
 ## His body, his clips and his look are made by tools/blender/toll.py, what is seen of his abilities is toll_fx.gd.
@@ -16,7 +16,7 @@ const SOUL := Color(0.72, 0.86, 0.80)
 
 ## The blows of the combo in their order: a cut to his left, one back to his right and the wide one, which turns him round.
 enum Blow { CUT, BACK, WIDE }
-const DAMAGE := [48.0, 48.0, 80.0]
+const DAMAGE := [55.0, 55.0, 92.0]
 const REACH := [4.5, 4.5, 5.5]
 ## Half the angle each reaches, degrees.
 const ANGLE := [60.0, 60.0, 90.0]
@@ -72,16 +72,15 @@ const GHOST_REST := 6.0
 const REST_CUT := 1.0
 const AIR_GRACE := TollFx.AIR_GRACE
 
-## The debt: the share of a blow's damage that is written into it, never more than his full health; how much of his full
-## health burns off it every second; and the share of it that any healing but the levy's brings on top, once in a while.
-const DEBT_SHARE := 50.0
-const DEBT_BURN := 5.0
-const DEBT_AMP := 5.0
+## The debt: the share of a blow's damage that is written into it, never more than his full health; the percent of what
+## he was owed after the last blow on him that burns off every second (10: gone in 10 s); and the share of it that any healing but the levy's brings on top, once in a while.
+const DEBT_SHARE := 60.0
+const DEBT_BURN := 10.0
+const DEBT_AMP := 10.0
 const AMP_EVERY := 1.0
-## The levy: the share of the debt that one blow of his that met somebody heals.
+## The levy: the share of the debt that one blow of his that met somebody takes, and the percent more than that it heals.
 const LEVY_BACK := 10.0
-## How long a full debt takes to burn: what the effect's stroke is measured against.
-const DEBT_TIME := 100.0 / DEBT_BURN
+const LEVY_GAIN := 25.0
 
 ## The duel: how far it finds the strongest, how long it lasts, how far the graveyard reaches, which nobody else gets into,
 ## and how far from its middle the bound one gets before the chain takes it back. Whoever stands at the fence can still
@@ -105,7 +104,7 @@ const DUEL_HEALTH := 2.5
 
 ## What each is worth at its first level (ItemDef.power), and his body. A hero who fights hand to hand gets an advance of two
 ## legendary cards: the ruler counts every second as a second of hitting, and he spends some of them on the way.
-const POWER := {"toll_blade": 39.6, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 1.0, "toll_levy": 4.7, "toll_duel": 9.0}
+const POWER := {"toll_blade": 45.5, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 7.2, "toll_levy": 5.9, "toll_duel": 9.0}
 const MELEE_ADVANCE := 36.0
 const BODY_POWER := CharacterDef.BODY_POWER - MELEE_ADVANCE
 
@@ -113,8 +112,8 @@ const BLADE_LEVELS := {"damage": [DAMAGE[Blow.CUT], 1.5], "wide_damage": [DAMAGE
 const CHAIN_LEVELS := {"damage": [CHAIN_DAMAGE, 4.0], "reach": [CHAIN_REACH, 1.0, "UNIT_METRES", 40.0],
 	"cooldown": [CHAIN_COOLDOWN, -0.2, "UNIT_SECONDS", 2.5]}
 const RUN_LEVELS := {"time": [GHOST_TIME, 0.0, "UNIT_SECONDS"], "rest": [GHOST_REST, -0.2, "UNIT_SECONDS", 4.0], "first": [RUN_FIRST, 0.0, "UNIT_SECONDS"]}
-const DEBT_LEVELS := {"share": [DEBT_SHARE, 1.5, "%", 75.0], "amp": [DEBT_AMP, 0.5, "%", 20.0], "burn": [DEBT_BURN, 0.0, "%"]}
-const LEVY_LEVELS := {"back": [LEVY_BACK, 1.0, "%", 40.0]}
+const DEBT_LEVELS := {"share": [DEBT_SHARE, 1.5, "%", 75.0], "amp": [DEBT_AMP, 0.5, "%", 20.0], "drain": [DEBT_BURN, -0.5, "%", 4.0]}
+const LEVY_LEVELS := {"back": [LEVY_BACK, 1.0, "%", 40.0], "gain": [LEVY_GAIN, 0.0, "%"]}
 const DUEL_LEVELS := {"time": [DUEL_TIME, 0.0, "UNIT_SECONDS"], "reach": [DUEL_REACH, 0.0, "UNIT_METRES"], "field": [DUEL_FIELD, 0.0, "UNIT_METRES"],
 	"cooldown": [DUEL_COOLDOWN, -0.75, "UNIT_SECONDS", 20.0]}
 
@@ -146,6 +145,8 @@ var _kinds := {"toll_duel": {}}
 var debts := {}
 ## Server: player id -> the part of a health that has left his debt and is not yet a whole one.
 var _loose := {}
+## Server: player id -> what he was owed after the last blow on him: the measure of the burning.
+var _noted := {}
 ## Server: player id -> the seconds until healing brings part of the debt with it again.
 var _amp_rest := {}
 ## Server: [world, peer] -> {"slot", "gen", "at": the middle of the graveyard, "left": seconds, "wait": until the chain may
@@ -173,7 +174,7 @@ func register() -> void:
 	api.animation({"id": "toll_throw", "clip": "chain", "blend": 0.05, "upper": true, "aim": true, "legs": 0.6})
 	# Both only tell the clients and the player what is with him: what they do is done here.
 	api.effect({"id": "toll_ghost", "color": SOUL, "tint": 0.0, "duration": GHOST_TIME, "max_stacks": 1, "buff": true})
-	api.effect({"id": "toll_debt", "color": Color(0.72, 0.16, 0.12), "tint": 0.0, "duration": DEBT_TIME, "max_stacks": 1,
+	api.effect({"id": "toll_debt", "color": Color(0.72, 0.16, 0.12), "tint": 0.0, "duration": EffectDef.LASTING, "max_stacks": 1,
 		"buff": true})
 	api.effect({"id": "toll_duel", "color": STEEL, "tint": 0.0, "duration": DUEL_TIME, "max_stacks": 1, "buff": true})
 	api.effect({"id": "toll_bound", "color": SOUL, "priority": 55, "tint": 0.35, "duration": DUEL_TIME, "max_stacks": 1})
@@ -671,14 +672,16 @@ func _on_object_used(ctx: Dictionary) -> void:
 
 # --- The debt ----------------------------------------------------------------
 
-## Half of what a blow took is written into his debt: the effect's stacks are the health, its time until it has burnt.
+## A share of what a blow took is written into his debt: the effect's stacks are the health.
 func owe(t: ItemTriggers.Trigger) -> void:
 	var p: Player = t.world.players.get(t.owner.id)
 	if p == null:
 		return
 	var more := roundi(t.amount * t.value("share") / 100.0)
 	if more > 0:
-		_set_debt(t.world, p, mini(owed_to(p) + more, floori(float(p.stats["max_health"]))))
+		var total := mini(owed_to(p) + more, floori(float(p.stats["max_health"])))
+		_noted[p.peer_id] = total
+		_set_debt(t.world, p, total)
 
 
 ## The levy: a blow that met somebody takes back part of the debt as health.
@@ -690,16 +693,18 @@ func _collect(world: World, p: Player, met: Array[Dictionary]) -> void:
 	if other.is_valid():
 		other.call(world, p, owed, met)
 		return
-	levy(world, p, won_back(owed, _value(p, "toll_levy", "back", LEVY_BACK)))
+	levy(world, p, won_back(owed, _value(p, "toll_levy", "back", LEVY_BACK)), _value(p, "toll_levy", "gain", LEVY_GAIN))
 
 
-## Heals out of the debt: what it gives him is no longer owed. Returns what there was room for.
-func levy(world: World, p: Player, amount: int) -> float:
-	var healed := clampf(float(p.stats["max_health"]) - p.hp, 0.0, amount)
+## Takes `amount` out of the debt as health, `gain` percent more of it than is taken. Returns what of the debt there was
+## room for.
+func levy(world: World, p: Player, amount: int, gain := 0.0) -> float:
+	var more := 1.0 + gain / 100.0
+	var healed := clampf(float(p.stats["max_health"]) - p.hp, 0.0, amount * more)
 	var ref := {"kind": "player", "id": p.peer_id}
-	world.ref_heal(ref, amount, ref, "toll_levy")
-	write_off(world, p, healed)
-	return healed
+	world.ref_heal(ref, amount * more, ref, "toll_levy")
+	write_off(world, p, healed / more)
+	return healed / more
 
 
 ## What one blow brings back of a debt: `share` percent of it.
@@ -733,9 +738,9 @@ func _burn_debts(world: World, delta: float) -> void:
 			write_off(world, p, _burn_rate(p) * delta)
 
 
-## Health a second that burns off his debt.
+## Health a second that burns off his debt: the same all the way down from the last blow on him.
 func _burn_rate(p: Player) -> float:
-	return maxf(float(p.stats["max_health"]) * _value(p, "toll_debt", "burn", DEBT_BURN) / 100.0, 0.01)
+	return float(_noted.get(p.peer_id, owed_to(p))) * _value(p, "toll_debt", "drain", DEBT_BURN) / 100.0
 
 
 ## So much of what he is owed is gone: healed, spent or burnt.
@@ -757,12 +762,11 @@ func _set_debt(world: World, p: Player, owed: int) -> void:
 			p.effects[e][0] = 0.001
 			p.effects[e][1] = 0
 		return
-	var time := owed / _burn_rate(p)
 	if not p.effects.has(e):
 		_loose.erase(p.peer_id)
-		p.add_effect(e, time, 1, 1.0, world.encode_ref({"kind": "player", "id": p.peer_id}))
+		p.add_effect(e, EffectDef.LASTING, 1, 1.0, world.encode_ref({"kind": "player", "id": p.peer_id}))
 	# Set here and not by add_effect: a debt as large as his health is more than an effect may pile up.
-	p.effects[e][0] = time
+	p.effects[e][0] = EffectDef.LASTING
 	p.effects[e][1] = owed
 
 

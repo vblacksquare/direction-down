@@ -75,8 +75,8 @@ static func shade_pieces(level: Node3D) -> void:
 			var own := look.duplicate() as ShaderMaterial
 			own.shader = Rock
 			own.set_shader_parameter("meet", 0.4)
-			GroundBlend.register(own)
 			GroundColors.apply(own)
+			GroundBlend.register(own)
 			made[look] = own
 		mi.set_surface_override_material(0, made[look])
 
@@ -151,7 +151,7 @@ class _Skin:
 		var half := layout.outer_half()
 		var reach := layout.map_half() + PAST
 		var first := maxi(int(half - reach), 0)
-		var cells := int((n - 1 - first * 2) / CELL)
+		var cells := int(float(n - 1 - first * 2) / CELL)
 		var points := {}
 		var links := {}
 		var ground := layout.terrain
@@ -174,12 +174,12 @@ class _Skin:
 				var crossed: Array[int] = []
 				for k in 4:
 					var a := corner[k]
-					var b := corner[(k + 1) % 4]
+					var b := corner[(k + 1) & 3]
 					if (a > 0.0) == (b > 0.0):
 						continue
 					var x := i + (1 if k == 1 else 0)
 					var z := j + (1 if k == 2 else 0)
-					var key := (z * (cells + 1) + x) * 2 + (k % 2)
+					var key := (z * (cells + 1) + x) * 2 + (k & 1)
 					crossed.append(key)
 					if not points.has(key):
 						var from := Vector2(i + (1 if k == 1 or k == 2 else 0), j + (1 if k >= 2 else 0))
@@ -199,7 +199,9 @@ class _Skin:
 		var keys: Array = links.keys()
 		# Open lines from their ends first, then the rings.
 		keys.sort_custom(func(a: int, b: int) -> bool:
-			return links[a].size() < links[b].size() if links[a].size() != links[b].size() else a < b)
+			var of_a: Array = links[a]
+			var of_b: Array = links[b]
+			return of_a.size() < of_b.size() if of_a.size() != of_b.size() else a < b)
 		for start: int in keys:
 			if used.has(start):
 				continue
@@ -215,7 +217,7 @@ class _Skin:
 						break
 				key = next
 			if line.size() > 2:
-				if links[start].size() > 1 and line[0].distance_to(line[line.size() - 1]) <= CELL * 1.5:
+				if (links[start] as Array).size() > 1 and line[0].distance_to(line[line.size() - 1]) <= CELL * 1.5:
 					line.append(line[0])
 				# A loop round a bump a step or two across has no face of its own: skinned, it reaches out past the far side.
 				if line[0] == line[line.size() - 1] and line.size() < RING:
@@ -248,7 +250,7 @@ class _Skin:
 			var verts := _points(profile, ends)
 			if not before.is_empty():
 				_span(before, verts, profiles[at - 1], profile, level, skin, SPLITS)
-				if k % 2 == 0:
+				if (k & 1) == 0:
 					_rubble(profile, skin)
 			before = verts
 
@@ -256,15 +258,23 @@ class _Skin:
 	## would hang in open ground: a profile in the middle takes it round, and where there is none the skin breaks off.
 	func _span(a: PackedVector3Array, b: PackedVector3Array, from: Dictionary, to: Dictionary, level: int, skin: _Line,
 			splits: int) -> void:
-		var one: Vector2 = from["p"] + from["out"] * float(from["foot"])
-		var other: Vector2 = to["p"] + to["out"] * float(to["foot"])
-		var turns: bool = (from["out"] as Vector2).dot(to["out"]) < 0.9 or absf(float(from["foot"]) - float(to["foot"])) > 0.5
+		var from_p: Vector2 = from["p"]
+		var from_out: Vector2 = from["out"]
+		var from_foot: float = from["foot"]
+		var to_p: Vector2 = to["p"]
+		var to_out: Vector2 = to["out"]
+		var to_foot: float = to["foot"]
+		var one := from_p + from_out * from_foot
+		var other := to_p + to_out * to_foot
+		var turns := from_out.dot(to_out) < 0.9 or absf(from_foot - to_foot) > 0.5
 		if turns or one.distance_to(other) > 2.5:
-			var out: Vector2 = ((from["out"] as Vector2) + (to["out"] as Vector2)).normalized()
-			var mid := _profile(((from["p"] as Vector2) + (to["p"] as Vector2)) * 0.5, out, level)
+			var out := (from_out + to_out).normalized()
+			var mid := _profile((from_p + to_p) * 0.5, out, level)
 			var astray: bool = mid.is_empty() and one.distance_to(other) > 2.5
 			if not mid.is_empty():
-				astray = ((one + other) * 0.5 - mid["p"] - out * float(mid["foot"])).dot(out) > ASTRAY
+				var mid_p: Vector2 = mid["p"]
+				var mid_foot: float = mid["foot"]
+				astray = ((one + other) * 0.5 - mid_p - out * mid_foot).dot(out) > ASTRAY
 			if astray:
 				if splits > 0 and not mid.is_empty():
 					var verts := _points(mid, 0.0)
@@ -295,7 +305,7 @@ class _Skin:
 		var top := -INF
 		var bottom := INF
 		for k in steps:
-			if k < steps / 2:
+			if k < steps >> 1:
 				top = maxf(top, ground[k])
 			else:
 				bottom = minf(bottom, ground[k])
@@ -305,13 +315,13 @@ class _Skin:
 			return {}
 		# Only over ground that stops a walker: a way up is as deep from end to end, and no skin may stand across it.
 		var steep := false
-		for k in range(steps / 2 - SEEK, steps / 2 + SEEK):
+		for k in range((steps >> 1) - SEEK, (steps >> 1) + SEEK):
 			steep = steep or ground[k] - ground[k + 3] > SHEER
 		if not steep:
 			return {}
 		# The outermost step too steep to climb, at the foot of this face.
 		var foot := -1
-		for k in range(steps / 2 - SEEK, mini(steps / 2 + SEEK + 4, steps - 1)):
+		for k in range((steps >> 1) - SEEK, mini((steps >> 1) + SEEK + 4, steps - 1)):
 			if ground[k] - ground[k + 1] > STEP:
 				foot = k + 1
 		if foot < 0:
@@ -456,18 +466,18 @@ class _Skin:
 			if k < 2:
 				colour = TURF
 			elif k >= 4:
-				var bed := beds.size() - 1 - (k - 4) / 3
-				var part := (k - 4) % 3
+				var bed := beds.size() - 1 - int((k - 4) / 3.0)
+				var part := posmod(k - 4, 3)
 				if part < 2:
 					var hard: bool = beds[bed][2]
-					var tone := 0.9 + 0.22 * float((bed * 7) % 5) / 4.0 + here * 0.35 * (1.0 if part == 0 else -1.0)
+					var tone := 0.9 + 0.22 * fmod(bed * 7, 5.0) / 4.0 + here * 0.35 * (1.0 if part == 0 else -1.0)
 					colour *= tone if hard else 0.6
 				else:
 					# The shelf of a bed catches the light.
 					colour *= 1.16
 			if k >= 3 and white > 0.0:
 				var high := clampf(1.0 - (top - a[k].y) / 6.0, 0.0, 1.0)
-				colour = colour.lerp(LIME, white * high * (0.7 if k % 2 == 0 else 0.4))
+				colour = colour.lerp(LIME, white * high * (0.7 if (k & 1) == 0 else 0.4))
 			colour.a = 1.0
 			# A profile runs from the turf down to the foot: what faces out of it lies left of that way, so that the
 			# underside of an overhang faces down.
@@ -494,7 +504,7 @@ class _Skin:
 			if rng.randf() < 0.45:
 				continue
 			var root := from.lerp(to, rng.randf()) + Vector3(out.x, 0.0, out.y) * rng.randf_range(-0.05, 0.12)
-			var colour := STRAW[rng.randi() % STRAW.size()]
+			var colour := STRAW[posmod(rng.randi(), STRAW.size())]
 			for blade in 3:
 				var side := along.normalized() * rng.randf_range(0.02, 0.055)
 				var tip := root + Vector3(out.x, 0.0, out.y) * rng.randf_range(0.08, 0.35)
@@ -525,8 +535,8 @@ class _Skin:
 		var colour := ROCK * rng.randf_range(0.78, 1.05)
 		colour.a = 1.0
 		for k in 5:
-			var mid := (ring[k] + ring[(k + 1) % 5]) * 0.5
-			_triangle(bucket, FACE, ring[k], ring[(k + 1) % 5], head, mid - centre + Vector3.UP * 0.3, colour)
+			var mid := (ring[k] + ring[posmod(k + 1, 5)]) * 0.5
+			_triangle(bucket, FACE, ring[k], ring[posmod(k + 1, 5)], head, mid - centre + Vector3.UP * 0.3, colour)
 
 	func _meshes(skins: Array) -> Node3D:
 		var chunks := {}

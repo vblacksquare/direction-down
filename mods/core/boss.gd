@@ -1,58 +1,72 @@
 extends RefCounted
-## The first planet's boss, the Rotten Tree: a treant four and a half golems tall. Its attacks, the items that carry them (so another
-## enemy given one fights that way too) and the enemy itself. Registered like any mod's content.
-## Whatever its arms and waves hit is flung far away; its own kind too, but that does not hurt them. It has a single phase.
+## The first planet's boss, the Rotten Tree: a dead tree that nobody could fell, grown into the ground and growing still.
+## Two attacks that work together. It falls on a hero at its full length, and lies there a while to be beaten; and its
+## roots come up in the hero's way, and stand. Fallen on enough of them, it runs itself through. Out of its
+## reach nobody is for long: it goes under the ground and grows up again beneath them.
 ## How it fights, and what answers it: docs/bosses/rotten_treant.md.
 
 const TreantFx := preload("treant_fx.gd")
 const RootsFx := preload("treant_roots_fx.gd")
 
 const ID := "rotten_treant"
-## The marked root of its signature, an enemy of its own: it crawls at a hero, and can be cut.
-const ROOT := "treant_root"
-## Its maw as it spits, metres from its feet (the socket "spit" of its model).
-const SPIT_FROM := Vector3(0.0, 4.9, -3.9)
+## How fast it turns as it stands, radians a second. An attack turns it to its prey at once.
+const TURNS := 0.5
+## The mark of its roots among the solids (World.solids), in their "data".
+const KEY := "treant_root"
 
-## The ring of roots (treant_thicket): how wide it stands up and how narrow it closes, metres, over how many seconds,
-## how long it stands closed, and the gap left to run through, degrees.
-const RING_FROM := 10.0
-const RING_TO := 0.8
-const RING_TIME := 5.0
-const RING_STANDS := 0.6
-const RING_GAP := 75.0
-## Half the thickness of the wall of roots, metres, and how high it stands: no jump of a hero's clears it.
-const RING_HALF := 0.7
-const RING_HEIGHT := 2.3
-## What the ring costs who runs into it, its 30% written in (a cast in nobody's name has none), and how it flings them:
-## out over the wall, so that nobody is left inside with it.
-const RING_DAMAGE := 31.0
-const RING_KNOCK := Vector2(9.0, 8.0)
+## How many times as large it gets in a fight, and over how many seconds.
+const GROWS_TO := 1.667
+const GROWS_OVER := 120.0
 
-## The signature (treant_grove): seconds it keeps its arms in the ground.
-const GROVE_TIME := 8.0
-## A marked root comes up this far from its hero, lives this long, bursts when it has come this near, and what it
-## leaves the tree with when it is cut: a share of its health, split between the roots of one call.
-const ROOT_FROM := 13.0
-const ROOT_LIFE := 7.0
-const ROOT_NEAR := 2.0
-const ROOT_BLEED := 0.04
-## The lanes of roots that run at the tree: the first after this many seconds, one every so often, none after this.
-const LANE_FIRST := 0.6
-const LANE_EVERY := 2.2
-const LANE_LAST := 5.5
-const LANE_WIDTH := 2.6
-## How far past its hero a lane begins, and the longest and shortest it gets.
-const LANE_PAST := 12.0
-const LANE_LENGTH := Vector2(18.0, 42.0)
+## The fall, in metres of a tree of size 1 (its clips "fall", tools/blender/treant_anim.py): how long it lies, half the
+## width of the trunk and of the crown, and where the crown begins.
+const LENGTH := 13.4
+const TRUNK := 1.7
+const CROWN := 3.3
+const CROWN_FROM := 6.0
+## Seconds of its windup it leans back for; from there it comes down.
+const TOPPLE := 1.75
+const FALL := 2.4
+## Its body as it lies: how high its axis is and how thick it is, metres of one of size 1.
+const LIES_AT := 1.4
+const THICK := 1.75
+## Seconds it lies; and run through, by how many roots, and what share of its health that costs it.
+const LIES := 2.0
+const PINNED := 6.0
+const PINNED_BY := 3
+const PINNED_COSTS := 0.05
 
-## The signature is not the first thing a new player meets of it: not before this many seconds of the fight.
-const GROVE_AFTER := 14.0
+## The roots: how many come up after each hero, how often, how wide each breaks out, how large one is that stands, for how
+## long it does, and how many of them there can be.
+const ROOTS := 6
+const ROOT_EVERY := 0.7
+const ROOT_RADIUS := 2.6
+const ROOT_SIZE := Vector3(1.9, 9.0, 1.9)
+## Under one who flies over them they come up this tall.
+const ROOT_HIGH := 17.0
+const ROOT_STANDS := 20.0
+const MOST_ROOTS := 26
+## A root comes up ahead of one who runs, by this many seconds of their way: as long as it takes to break out. Every so
+## many comes up right where they are instead, for one who doubles back.
+const AHEAD := 0.8
+const HERE_EACH := 3
+
+## Under the ground: how deep it is then (all of it, at its largest), how fast it comes, m/s, how long at most, and how
+## near it comes up.
+const BESIDE := 17.0
+const DEPTH := 60.0
+const UNDER_SPEED := 24.0
+const UNDER_MOST := 3.6
+const ARRIVES := 1.0
+## Seconds before it breaks out at which its clip is ready under the hero.
+const READY := 0.8
 
 var api: ModApi
-## What the next cast of the ring, and of a lane, is to be: the shape's `aim` reads it (nobody casts them). Static, as
-## every function the game calls back here: the object that registered them is not kept (main.gd).
-static var _ring_next: Dictionary = {}
-static var _lane_next: Dictionary = {}
+## What the next root is told by who sends it: the shape's `aim` reads it (nobody casts it). Static, as every function
+## the game calls back here: the object that registered them is not kept (main.gd).
+static var _root_next: Dictionary = {}
+## Those under the ground: slot -> {"gen", "age", "seen", "to" (where it goes), "up" (it is on its way out)}.
+static var _under: Dictionary = {}
 
 
 func _init(p_api: ModApi) -> void:
@@ -61,16 +75,17 @@ func _init(p_api: ModApi) -> void:
 
 func register() -> void:
 	_sounds()
-	_projectiles()
 	_shapes()
 	_attacks()
 	_items()
 	_treant()
-	_root()
 	TreantFx.register(api)
+	api.on("solid.draw", RootsFx.draw_root)
 	api.on("boss.choose", _choose)
-	api.on("enemy.killed", _root_cut)
-	api.on("boss.killed", _fallen)
+	api.on("run.tick", _on_tick)
+	api.on("run.started", func(_ctx: Dictionary) -> void: _under.clear())
+	api.on("damage.before", _on_blow)
+	api.on("enemy.killed", _on_death)
 
 
 ## Made by tools/sounds/make_sounds.py.
@@ -83,27 +98,19 @@ func _sounds() -> void:
 	var blows := ["sounds/boss/boss_warning_01.wav", "sounds/boss/boss_warning_02.wav", "sounds/boss/boss_warning_03.wav"]
 	api.sound({"id": "boss_warning", "subtitle": "CAPTION_BOSS_WARNING", "files": blows, "volume_db": 1.5,
 		"pitch_random": 0.03, "max_voices": 3, "min_interval": 0.1, "priority": 1, "max_distance": 80.0})
-	api.sound({"id": "treant_warn_wave", "subtitle": "CAPTION_TREANT_WAVE", "files": ["sounds/boss/treant_warn_wave_01.wav",
-		"sounds/boss/treant_warn_wave_02.wav"], "volume_db": 3.5, "pitch_random": 0.02, "max_voices": 2, "min_interval": 0.1,
-		"priority": 1, "max_distance": 90.0})
-	api.sound({"id": "treant_warn_vines", "subtitle": "CAPTION_TREANT_VINES", "files": ["sounds/boss/treant_warn_vines_01.wav",
-		"sounds/boss/treant_warn_vines_02.wav"], "volume_db": 0.0, "pitch_random": 0.03, "max_voices": 2, "min_interval": 0.1,
-		"priority": 1, "max_distance": 90.0})
-	api.sound({"id": "treant_warn_spit", "subtitle": "CAPTION_TREANT_SPIT", "files": ["sounds/boss/treant_warn_spit_01.wav",
-		"sounds/boss/treant_warn_spit_02.wav"], "volume_db": 1.0, "pitch_random": 0.03, "max_voices": 2, "min_interval": 0.1,
-		"priority": 1, "max_distance": 110.0})
-	api.sound({"id": "treant_warn_thicket", "subtitle": "CAPTION_TREANT_THICKET", "files": ["sounds/boss/treant_ridge_01.wav",
-		"sounds/boss/treant_ridge_02.wav"], "volume_db": 4.0, "pitch_random": 0.02, "max_voices": 2, "min_interval": 0.1,
-		"priority": 1, "max_distance": 90.0})
-	api.sound({"id": "treant_warn_grove", "subtitle": "CAPTION_TREANT_GROVE", "files": ["sounds/boss/treant_roar_wounded_01.wav",
-		"sounds/boss/treant_roar_wounded_02.wav"], "volume_db": 3.0, "pitch_random": 0.02, "max_voices": 1, "min_interval": 0.1,
-		"priority": 1, "max_distance": 160.0})
-	api.sound({"id": "treant_warn_root", "subtitle": "CAPTION_TREANT_ROOT", "files": ["sounds/boss/treant_creak_01.wav",
-		"sounds/boss/treant_creak_02.wav", "sounds/boss/treant_creak_03.wav"], "volume_db": 5.0, "pitch_random": 0.04,
-		"max_voices": 3, "min_interval": 0.1, "priority": 1, "max_distance": 60.0})
-	api.sound({"id": "treant_spit", "files": ["sounds/boss/treant_spit_01.wav", "sounds/boss/treant_spit_02.wav",
-		"sounds/boss/treant_spit_03.wav"], "volume_db": 0.0, "pitch_random": 0.05, "max_voices": 2, "min_interval": 0.1,
-		"priority": 1, "max_distance": 110.0})
+	# [id, caption, files, volume, voices, how far it carries]
+	for cue: Array in [
+			["fall", "CAPTION_TREANT_FALL", ["treant_warn_wave_01", "treant_warn_wave_02"], 4.5, 2, 130.0],
+			["roots", "CAPTION_TREANT_ROOTS", ["treant_warn_vines_01", "treant_warn_vines_02"], 1.5, 2, 110.0],
+			["root", "", ["treant_ridge_01", "treant_ridge_02"], -3.0, 4, 45.0],
+			["sink", "CAPTION_TREANT_SINK", ["treant_rumble_01", "treant_rumble_02"], 3.0, 1, 160.0],
+			["burst", "CAPTION_TREANT_BURST", ["treant_ridge_01", "treant_ridge_02"], 5.0, 2, 90.0]]:
+		var warning := {"id": "treant_warn_" + str(cue[0]), "files": (cue[2] as Array).map(
+			func(file: String) -> String: return "sounds/boss/%s.wav" % file), "volume_db": cue[3], "pitch_random": 0.03,
+			"max_voices": cue[4], "min_interval": 0.1, "priority": 1, "max_distance": cue[5]}
+		if cue[1] != "":
+			warning.subtitle = cue[1]
+		api.sound(warning)
 	api.sound({"id": "boss_roar", "subtitle": "CAPTION_BOSS_ROAR", "files": roars, "volume_db": -1.0, "pitch_random": 0.05, "priority": 1})
 	api.sound({"id": "boss_slam", "subtitle": "CAPTION_BOSS_SLAM", "files": slams, "volume_db": 1.0, "max_voices": 3,
 		"min_interval": 0.1, "priority": 1, "max_distance": 80.0})
@@ -115,7 +122,7 @@ func _sounds() -> void:
 	api.sound({"id": "treant_vines", "subtitle": "CAPTION_VINES", "files": ["sounds/boss/treant_vines_01.wav", "sounds/boss/treant_vines_02.wav"],
 		"volume_db": 0.0, "pitch_random": 0.04, "max_voices": 2, "min_interval": 0.1, "priority": 1, "max_distance": 90.0})
 	# The Rotten Tree itself (tools/sounds/recorded.py): [id, files, subtitle, volume, voices, how far it carries].
-	for own: Array in [["step", 3, "", -1.0, 3, 90.0], ["creak", 3, "", 1.0, 2, 90.0],
+	for own: Array in [["creak", 3, "", 1.0, 2, 90.0],
 			["rumble", 2, "CAPTION_TREANT_RUMBLE", 1.0, 2, 320.0], ["erupt", 3, "", 1.5, 4, 220.0],
 			["ridge", 2, "", 0.5, 2, 110.0], ["roar", 3, "CAPTION_BOSS_ROAR", 0.5, 2, 320.0],
 			["roar_wounded", 2, "CAPTION_BOSS_ROAR", 1.0, 2, 320.0]]:
@@ -129,77 +136,51 @@ func _sounds() -> void:
 		api.sound(sound)
 
 
-## Rotten wood and wet earth out of its trunk: a lump of it bursts where it hits.
-func _projectiles() -> void:
-	api.projectile({"id": "treant_clod", "speed": 27.0, "gravity": 7.0, "radius": 0.55, "life": 6.0, "splash_radius": 1.6,
-		"color": Color(0.3, 0.27, 0.2), "shape": "rock", "glow": 0.0, "hit_sound": "boulder_impact", "mark": "crater"})
-
-
-## The ring of roots, the signature, its lanes and the burst of a marked root: what no shape of the game's does.
+## The fall, the roots and what goes on under the ground: what no shape of the game's does.
 func _shapes() -> void:
-	api.attack_shape({"id": "treant_ring", "outline": _ring_outline, "aim": _aim_ring, "strike": _close_ring})
-	api.attack_shape({"id": "treant_closing", "outline": _nothing, "aim": _aim_closing, "hold": _closing})
-	api.attack_shape({"id": "treant_grove", "outline": _nothing, "hold": _grove})
-	api.attack_shape({"id": "treant_lane", "outline": _lane_outline, "aim": _aim_lane, "drape": true})
-	api.attack_shape({"id": "treant_burst", "outline": _disc, "strike": _burst})
+	api.attack_shape({"id": "treant_fall", "outline": _tree, "aim": _aim_fall, "strike": _felled, "hold": _lies,
+		"drape": true})
+	api.attack_shape({"id": "treant_roots", "outline": _nothing, "strike": _send_roots, "hold": _keeps})
+	api.attack_shape({"id": "treant_hunt", "outline": _nothing, "hold": _hunt})
+	api.attack_shape({"id": "treant_root", "outline": _disc, "aim": _aim_root, "strike": _root_stands})
+	api.attack_shape({"id": "treant_under", "outline": _nothing, "strike": _go_under, "hold": _comes})
 
 
 ## Windups and recoveries are those of its clips (tools/blender/treant_anim.py).
 func _attacks() -> void:
 	var attack := func(d: Dictionary) -> void:
-		d.merge({"warn_sound": "boss_warning", "hit_sound": "boss_slam", "mark": "crater", "shove": true})
+		d.merge({"warn_sound": "boss_warning", "hit_sound": "boss_slam", "mark": "crater", "shove": true, "air": true})
 		api.enemy_attack(d)
 	# The blow it arrives with.
-	attack.call({"id": "treant_arrival", "anim": "arrival", "shape": "circle", "radius": 6.0, "damage": 20.0,
+	attack.call({"id": "treant_arrival", "anim": "arrival", "shape": "circle", "radius": 5.6, "damage": 20.0,
 		"windup": 3.6, "recover": 1.6, "knock": 14.0, "knock_up": 8.0, "warn_sound": "boss_call", "hit_sound": "treant_erupt",
 		"warn_view": TreantFx.emerge, "strike_view": TreantFx.arrival})
-	# The common blow: an arm swept wide in front of it, the right one or the left.
-	for side: String in ["right", "left"]:
-		attack.call({"id": "treant_swipe_" + side, "anim": "swipe_" + side, "shape": "cone", "reach": 8.5, "angle": 75.0,
-			"damage": 25.0, "windup": 0.95, "recover": 0.75, "cooldown": 3.0, "max_range": 7.0, "knock": 14.0,
-			"knock_up": 7.0, "hit_sound": "treant_swing", "mark": "", "warn_view": TreantFx.gather,
-			"strike_view": TreantFx.swipe})
-	# Both fists on the ground, and a wave running out from there, to be jumped over.
-	attack.call({"id": "treant_slam", "anim": "slam", "shape": "wave", "reach": 4.2, "radius": 4.5, "damage": 32.0,
-		"wave_damage": 22.0, "length": 20.0, "width": 1.2, "height": 0.8, "duration": 1.5, "windup": 1.35, "recover": 0.7,
-		"cooldown": 8.0, "max_range": 14.0, "knock": 15.0, "knock_up": 8.0, "warn_sound": "treant_warn_wave",
-		"warn_view": TreantFx.gather, "strike_view": TreantFx.slam, "wave_view": TreantFx.ridge})
-	# Vines seize those of its kind that are near, or pull spiders out of the ground, and throw them one by one.
-	attack.call({"id": "treant_vines", "anim": "vines", "shape": "vines", "radius": 24.0, "count": 3, "duration": 1.8,
-		"summon": {"spider": 2}, "throws": "treant_throw", "windup": 1.5, "recover": 0.7, "cooldown": 14.0, "min_range": 5.0,
-		"max_range": 60.0, "hit_sound": "treant_vines", "mark": "", "shove": false, "warn_sound": "treant_warn_vines",
+	# It leans back, and its shadow lies on the hero; then it comes down at full length, on whoever is in the air too.
+	attack.call({"id": "treant_fall", "anim": "fall", "shape": "treant_fall", "length": LENGTH, "damage": 46.0,
+		"windup": FALL, "duration": PINNED, "recover": 1.7, "cooldown": 4.0, "max_range": LENGTH - 0.8, "reach_up": 4.0,
+		"knock": 15.0, "knock_up": 8.0, "warn_sound": "treant_warn_fall", "hit_sound": "treant_erupt", "mark": "",
+		"warn_view": RootsFx.leans, "strike_view": RootsFx.falls})
+	# Both arms into the ground, and the roots go after every hero. They are nobody's: the tree is free before they are done.
+	attack.call({"id": "treant_roots", "anim": "roots", "shape": "treant_roots", "damage": 0.0, "windup": 1.4,
+		"duration": 2.1, "recover": 0.9, "cooldown": 10.0, "max_range": 80.0, "grows": false, "shove": false, "knock": 0.0,
+		"knock_up": 0.0, "mark": "", "hit_sound": "treant_erupt", "warn_sound": "treant_warn_roots",
 		"warn_view": TreantFx.gather, "strike_view": TreantFx.rooting})
-	# For whoever its arms do not reach, up in the air or far off: three lumps side by side out of its maw, thrown ahead of
-	# one who moves.
-	# It walks on while it chokes it up and spits, its clip stepping with it.
-	attack.call({"id": "treant_spit", "anim": "spit", "shape": "volley", "projectile": "treant_clod", "salvos": [3],
-		"spread": 7.0, "muzzle": SPIT_FROM, "damage": 10.0, "windup": 1.25, "recover": 0.95, "cooldown": 6.0, "min_range": 9.0,
-		"max_range": 70.0, "knock": 11.0, "knock_up": 5.0, "hit_sound": "treant_spit", "mark": "", "shove": false,
-		"moves": 0.75, "warn_sound": "treant_warn_spit", "warn_view": TreantFx.gather})
-	attack.call({"id": "treant_throw", "shape": "circle", "radius": 3.0, "damage": 8.0, "windup": 0.9, "recover": 0.6,
-		"knock": 12.0, "knock_up": 6.0, "warn_sound": ""})
-	# Roots come up in a ring round a hero, with one gap, and close on them. The ring is nobody's: the tree goes on.
-	attack.call({"id": "treant_thicket", "anim": "thicket", "shape": "treant_ring", "radius": RING_FROM, "damage": 22.0,
-		"windup": 1.4, "recover": 0.7, "cooldown": 13.0, "max_range": 45.0, "knock": RING_KNOCK.x, "knock_up": RING_KNOCK.y,
-		"grows": false, "shove": false, "hit_sound": "treant_erupt", "warn_sound": "treant_warn_thicket",
-		"warn_view": TreantFx.gather, "strike_view": RootsFx.thicket})
-	attack.call({"id": "treant_thicket_ring", "shape": "treant_closing", "damage": RING_DAMAGE, "windup": 0.0,
-		"duration": RING_TIME + RING_STANDS, "knock": RING_KNOCK.x, "knock_up": RING_KNOCK.y, "grows": false, "shove": false,
-		"warn_sound": "", "hit_sound": "", "mark": "", "warn_view": RootsFx.closing})
-	# Its signature: both arms into the earth, and the forest comes at it. A marked root for every hero, to cut or to
-	# outrun, and lanes of roots that run in at the tree, to step out of.
-	attack.call({"id": "treant_grove", "anim": "grove", "shape": "treant_grove", "damage": 0.0, "windup": 2.4,
-		"duration": GROVE_TIME, "recover": 1.2, "cooldown": 32.0, "max_range": 45.0, "grows": false, "shove": false,
-		"knock": 0.0, "knock_up": 0.0, "mark": "", "hit_sound": "treant_erupt", "warn_sound": "treant_warn_grove",
-		"warn_view": RootsFx.grove, "strike_view": TreantFx.rooting})
-	attack.call({"id": "treant_lane", "shape": "treant_lane", "damage": 29.0, "windup": 1.2, "recover": 0.0, "grows": false,
-		"shove": false, "knock": 6.0, "knock_up": 9.0, "warn_sound": "", "hit_sound": "treant_vines", "mark": "",
-		"warn_view": RootsFx.lane_coming, "strike_view": RootsFx.lane})
-	# What a marked root does once it has crawled up to somebody. Cut down in time, it never does it.
-	attack.call({"id": "treant_root_burst", "shape": "treant_burst", "radius": 2.8, "damage": 29.0, "windup": 0.9,
-		"recover": 0.3, "cooldown": 99.0, "grows": false, "shove": false, "knock": 3.0, "knock_up": 10.0,
-		"warn_sound": "treant_warn_root", "hit_sound": "treant_erupt", "warn_view": RootsFx.swelling,
-		"strike_view": RootsFx.burst})
+	attack.call({"id": "treant_hunt", "shape": "treant_hunt", "damage": 0.0, "windup": 0.0, "duration": ROOTS * ROOT_EVERY + 1.0,
+		"recover": 0.0, "grows": false, "shove": false, "knock": 0.0, "knock_up": 0.0, "mark": "", "hit_sound": "", "warn_sound": ""})
+	# (In nobody's name, so its 30% is written in.)
+	for tall: float in [ROOT_SIZE.y, ROOT_HIGH]:
+		attack.call({"id": "treant_root" if tall == ROOT_SIZE.y else "treant_root_high", "shape": "treant_root",
+			"radius": ROOT_RADIUS, "damage": 20.0, "windup": 0.75, "recover": 0.0, "grows": false, "reach_up": tall - 1.0,
+			"knock": 7.0, "knock_up": 11.0, "warn_sound": "treant_warn_root", "hit_sound": "treant_vines", "mark": "",
+			"values": {"tall": tall}, "warn_view": RootsFx.mound, "strike_view": RootsFx.root_out})
+	# Whoever keeps out of its reach is come for under the ground.
+	attack.call({"id": "treant_sink", "anim": "sink", "shape": "treant_under", "damage": 0.0, "windup": 1.5,
+		"duration": UNDER_MOST + 0.5, "recover": 1.0, "cooldown": 13.0, "min_range": LENGTH - 0.8, "max_range": 400.0,
+		"shove": false, "knock": 0.0, "knock_up": 0.0, "mark": "", "hit_sound": "", "warn_sound": "treant_warn_sink",
+		"warn_view": RootsFx.sinks})
+	attack.call({"id": "treant_burst", "anim": "burst", "shape": "circle", "radius": 3.7, "damage": 31.0, "windup": 1.6,
+		"recover": 1.2, "cooldown": 1.0, "reach_up": 9.0, "knock": 14.0, "knock_up": 13.0, "warn_sound": "treant_warn_burst",
+		"hit_sound": "treant_erupt", "warn_view": RootsFx.breaks, "strike_view": TreantFx.arrival})
 
 
 func _items() -> void:
@@ -207,26 +188,25 @@ func _items() -> void:
 	var item := func(d: Dictionary) -> void:
 		d.merge(own)
 		api.item(d)
-	item.call({"id": "treant_limbs", "enemy_attacks": ["treant_swipe_right", "treant_swipe_left", "treant_slam", "treant_spit"]})
-	item.call({"id": "treant_vines", "enemy_attacks": ["treant_vines"]})
-	item.call({"id": "treant_deeproots", "enemy_attacks": ["treant_thicket", "treant_grove"]})
+	item.call({"id": "treant_limbs", "enemy_attacks": ["treant_fall"]})
+	item.call({"id": "treant_deeproots", "enemy_attacks": ["treant_roots", "treant_sink"]})
 
 
 func _treant() -> void:
 	api.enemy({
-		"id": "rotten_treant",
-		"tracks": "treant_track",
+		"id": ID,
 		"health": 3850.0,
-		"speed": 2.7,
-		"behavior": _walk,
-		"attack_range": 4.0,  # how near it comes
-		"radius": 2.4,
+		"speed": 0.0,
+		"behavior": _stand,
+		"attack_range": 4.0,
+		"radius": 1.9,
 		"height": 10.6,
-		"stats": {"size_pct": 50.0, "damage_pct": 30.0},  # half as large again, its blows with it
+		# 24 m to the claws it holds up; it grows to 40 in the fight (GROWS_TO).
+		"stats": {"size_pct": 62.0, "damage_pct": 30.0},
 		"cost": 0.0,
 		"weight": 0.0,
 		"gold": 200.0,
-		"control_resist": 80.0,
+		"control_resist": 100.0,  # grown into the ground
 		"color": Color(0.35, 0.42, 0.36),
 		# tools/blender/treant.py, made as tall as `height`.
 		"model": "models/treant.glb",
@@ -236,33 +216,19 @@ func _treant() -> void:
 		"bearings": [0.66, 0.33],
 		"charge": {"rest": [0.4, 1.2, 2.2], "peak": 3.2},
 		"boss": {
-			# Slow, long arms, and the forest obeys it: it shuts the hero in with roots and drives them out into its blows.
-			"nature": {"stance": 5.0,
-				"chains": {"treant_thicket": ["treant_spit", "treant_slam"], "treant_vines": ["treant_thicket", "treant_slam"],
-					"treant_slam": ["treant_swipe_left", "treant_swipe_right"], "treant_swipe_right": ["treant_swipe_left", "treant_slam"],
-					"treant_swipe_left": ["treant_slam", "treant_thicket"]},
-				"against": {
-					# The thrown ones come between him and his spear.
-					"navij": {"treant_vines": 1.3, "treant_slam": 1.15},
-					# Far off with their guns: shut them in.
-					"hex": {"treant_thicket": 1.35, "treant_grove": 1.15},
-					"ruda": {"treant_spit": 1.5},
-					"toll": {"treant_vines": 1.2, "treant_slam": 1.15}}},
+			# It stands where it stands (no "stance"): only what comes next is weighed.
+			"nature": {"chains": {"treant_roots": ["treant_fall"], "treant_fall": ["treant_roots"]}},
 			# It stays the first planet's, though the last city borrows it.
 			"default": true,
-			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_vines": 1, "treant_deeproots": 1}}],
+			"phases": [{"below": 1.0, "items": {"treant_limbs": 1, "treant_deeproots": 1}}],
 			"health_per_player": 0.8,
 			"health_per_difficulty": 2.15,
 			"health_difficulty_power": 1.3,
 			# What it goes on with after an attack (BossMind).
-			"chains": {
-				"treant_swipe_right": ["treant_swipe_left", "treant_slam"],
-				"treant_swipe_left": ["treant_swipe_right", "treant_slam"],
-				"treant_vines": ["treant_thicket", "treant_spit"],
-				"treant_spit": ["treant_vines", "treant_slam"],
-				"treant_thicket": ["treant_spit", "treant_slam"],
-			},
+			"chains": {"treant_roots": ["treant_fall"], "treant_fall": ["treant_roots"]},
 			"arrival": "treant_arrival",
+			# It cannot step aside from the beam at its point.
+			"beside": BESIDE,
 			"call": "boss_call",
 			"roar": "treant_roar",
 			"director_rate": 0.15,
@@ -272,121 +238,54 @@ func _treant() -> void:
 	})
 
 
-## It only walks up to its target: every blow of its is one of the attacks above, shown before it lands.
-static func _walk(turn: EnemyTurn) -> bool:
-	turn.facing = turn.to_target()
-	if turn.distance > turn.world.enemies.attack_range_of(turn.enemy):
-		turn.direction = turn.way()
+## It stands in the ground and only turns to its target, slowly, as something that heavy does.
+static func _stand(turn: EnemyTurn) -> bool:
+	var now := PlayerMotor.aim_dir(turn.yaw, 0.0)
+	var left := now.signed_angle_to(turn.to_target(), Vector3.UP)
+	turn.facing = now.rotated(Vector3.UP, clampf(left, -TURNS * turn.delta, TURNS * turn.delta))
 	return true
-
-
-## The marked root: a thick root that has broken out of the ground and crawls after a hero. It can be cut.
-func _root() -> void:
-	api.enemy({
-		"id": ROOT,
-		"health": 60.0,
-		"speed": 4.2,  # slower than a hero walks: it can be outrun
-		"behavior": _crawl,
-		"attack_range": ROOT_NEAR,
-		"radius": 0.9,
-		"height": 2.6,
-		"cost": 0.0,
-		"weight": 0.0,
-		"gold": 0.0,
-		"xp": 0.0,
-		"mass": 100.0,
-		"control_resist": 100.0,  # rooted in the earth: nothing holds it up or slows it
-		"color": Color(0.3, 0.72, 0.55),
-		"view": RootsFx.root,
-		"view_range": 250.0,
-		"death": "none",
-		"death_view": RootsFx.root_cut,
-		"appear": {"time": 0.5, "effect": "", "sound": ""},
-	})
 
 
 # ---------------------------------------------------------------- how it chooses
 
 
-## What each attack is worth now, on top of what BossMind and the warband already weigh: it reads where the hero is,
-## how they move, and what they have just spent.
+## What each attack is worth now, on top of what BossMind and the warband already weigh.
 static func _choose(ctx: Dictionary) -> void:
 	if ctx.def_id != ID:
 		return
 	var world: World = ctx.world
 	var slot: int = ctx.enemy
-	var memory: Dictionary = world.enemies.memories[slot]
-	if not memory.has("treant_born"):
-		memory.treant_born = world.run_time
 	var scores: Dictionary = ctx.scores
-	var from := world.enemies.pos[slot]
+	var standing := roots(world).size()
 	for id: String in scores.keys():
-		var p: Player = world.players.get(int((ctx.targets as Dictionary).get(id, 0)))
-		if p == null or not p.alive:
-			continue
-		var up := world.enemy_attacks.is_up(p.position)
-		var far := Vector2(p.position.x - from.x, p.position.z - from.z).length()
 		var more := 1.0
 		match id:
-			"treant_thicket":
-				if up:
-					scores.erase(id)  # roots do not reach up there
-					continue
-				# Whoever circles it, keeps far off or has spent what gets them out of trouble is shut in.
-				if _circling(world, p, from) > 3.0:
-					more *= 1.8
-				if far > 16.0:
-					more *= 1.25
-				if _spent(p):
-					more *= 1.5
-			"treant_grove":
-				if up or world.run_time - float(memory.treant_born) < GROVE_AFTER:
-					scores.erase(id)
-					continue
-				more = 2.5  # the one thing it does when it can
-			"treant_slam":
-				if far < 4.5 * world.enemies.scale_of(slot):
-					more *= 1.35  # it hugs its legs
-			"treant_vines":
-				if not _seen(world, slot, p):
-					more *= 1.6  # what it throws comes down over a wall
-				if _spent(p):
-					more *= 1.25
-			"treant_spit":
-				if up:
-					more *= 1.6
-				elif not _seen(world, slot, p):
-					more *= 0.35  # a clod stops at the wall
+			"treant_sink":
+				more = 2.5  # out of its reach there is little else
+			"treant_roots":
+				if ctx.last == "treant_roots":
+					more = 0.3
+				elif standing > MOST_ROOTS / 2:
+					more = 0.5
+			"treant_fall":
+				# The roots are out after them, or the way back is full of what stands: now it falls.
+				if ctx.last == "treant_roots" or _hunting(world, slot):
+					more = 1.6
 		scores[id] = float(scores[id]) * more
 
 
-## How fast a hero goes round a point, m/s.
-static func _circling(world: World, p: Player, middle: Vector3) -> float:
-	var arm := Vector3(p.position.x - middle.x, 0.0, p.position.z - middle.z)
-	if arm.length() < 3.0:
-		return 0.0
-	var v := world.enemy_attacks.velocity_of(p.peer_id)
-	return absf(v.dot(arm.normalized().cross(Vector3.UP)))
+static func _hunting(world: World, slot: int) -> bool:
+	return world.enemy_attacks.casts.any(func(c: Dictionary) -> bool:
+		return c.def.id == "treant_hunt" and int(c.telegraph.values.get("boss", -1)) == slot)
 
 
-## Whether some ability of theirs, other than the weapon's own blow, has no charge left.
-static func _spent(p: Player) -> bool:
-	for id: String in p.ability_state:
-		var def: AbilityDef = Content.abilities.get(id)
-		if def and not def.attack and def.weapon == null and int((p.ability_state[id] as Array)[0]) <= 0:
-			return true
-	return false
-
-
-## Whether its head can see the hero's middle past the walls and rocks of the level.
-static func _seen(world: World, slot: int, p: Player) -> bool:
+static func _lives(world: World, slot: int, gen: int) -> bool:
 	var e := world.enemies
-	var eye := e.pos[slot] + Vector3(0.0, e.height_of(slot) * 0.75, 0.0)
-	var space := world.get_world_3d().direct_space_state
-	return space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, p.middle(), 1)).is_empty()
+	return slot >= 0 and slot < e.size and e.alive[slot] == 1 and e.gen[slot] == gen
 
 
-# ---------------------------------------------------------------- the ring of roots
+static func _is_tree(world: World, slot: int) -> bool:
+	return slot >= 0 and world.enemies.defs[world.enemies.etype[slot]].id == ID
 
 
 static func _nothing(_telegraph: Dictionary) -> Array:
@@ -399,261 +298,392 @@ static func _disc(telegraph: Dictionary) -> Array:
 	return [PackedVector2Array(range(24).map(func(k: int) -> Vector2: return Vector2.from_angle(TAU * k / 24.0) * r))]
 
 
-## The ring as it stands up, but for its gap, which is ahead of the telegraph's yaw.
-static func _ring_outline(telegraph: Dictionary) -> Array:
-	var half := deg_to_rad(float(telegraph.values.get("gap", RING_GAP))) * 0.5
-	var r: float = telegraph.radius
-	var out := PackedVector2Array()
-	var inner := PackedVector2Array()
-	for k in 41:
-		# Angles from ahead (y), to the right (x).
-		var a := lerpf(half, TAU - half, k / 40.0)
-		var way := Vector2(sin(a), cos(a))
-		out.append(way * (r + RING_HALF))
-		inner.append(way * (r - RING_HALF))
-	inner.reverse()
-	out.append_array(inner)
-	return [out]
+# ---------------------------------------------------------------- the fall
 
 
-## Round the hero it is meant for (the one the cast has turned towards), its gap to one side of the tree: the way out
-## is run for across its front, never straight into its arms.
-static func _aim_ring(world: World, t: Dictionary) -> void:
-	var from: Vector3 = t.points[0]
-	var slot: int = t.enemy
-	var ahead := Vector2(-sin(float(t.yaw)), -cos(float(t.yaw)))
-	var best := INF
-	var at := from
-	for foe: Array in world.enemy_attacks.aims_at():
-		var feet: Vector3 = foe[1]
-		if world.enemy_attacks.is_up(feet):
-			continue
-		var off := absf(ahead.angle_to(Vector2(feet.x - from.x, feet.z - from.z)))
-		if off < best:
-			best = off
-			at = feet
-	at.y = world.level.height_at(at.x, at.z)
-	t.points = [at]
-	var away := Vector2(at.x - from.x, at.z - from.z)
-	var out_yaw := atan2(-away.x, -away.y) if away.length_squared() > 0.01 else (world.enemies.yaw[slot] if slot >= 0 else 0.0)
-	t.yaw = out_yaw + (1.0 if world.rng.randf() < 0.5 else -1.0) * world.rng.randf_range(0.9, 1.6)
-	t.values.gap = RING_GAP
-
-
-## The roots are up: from now on they are a thing of their own on the ground, and the tree is free of them.
-static func _close_ring(world: World, t: Dictionary, slot: int) -> void:
-	if slot < 0:
+## It falls where its prey is going to be, the whole windup ahead of them: further than a boss's own foresight
+## (BossMind.MOST_AHEAD) goes, which one who runs outpaces before so long a lean is over. One who runs on, straight or
+## round it, is under it; one who turns is not.
+static func _aim_fall(world: World, t: Dictionary) -> void:
+	var foot: Vector3 = t.points[0]
+	var aimed := PlayerMotor.aim_dir(float(t.yaw), 0.0)
+	var peer := 0
+	var nearest := INF
+	# Whom it was aimed at: the one its turn points closest to, as it was foreseen.
+	for target: Array in world.enemy_attacks.aims_at():
+		var way: Vector3 = target[1] - foot
+		var off := Vector2(aimed.x, aimed.z).angle_to(Vector2(way.x, way.z))
+		if target[0] > 0 and absf(off) < nearest:
+			nearest = absf(off)
+			peer = target[0]
+	var p: Player = world.players.get(peer)
+	# One who flies is left to the boss's own foresight: there is nowhere for them to learn that it leads them further.
+	if p == null or world.enemy_attacks.is_up(p.position):
 		return
-	_ring_next = {"yaw": t.yaw, "from": t.radius, "boss": slot, "gen": world.enemies.gen[slot]}
-	world.enemy_attacks.cast(Content.enemy_attacks["treant_thicket_ring"], -1, t.points[0])
-	_ring_next = {}
-
-
-static func _aim_closing(_world: World, t: Dictionary) -> void:
-	if _ring_next.is_empty():
+	var arm := Vector3(p.position.x - foot.x, 0.0, p.position.z - foot.z)
+	var run := Vector3(p.velocity.x, 0.0, p.velocity.z).limit_length(12.0) * float(t.windup)
+	if run.length() < 1.0 or arm.length() < 2.0:
 		return
-	t.yaw = _ring_next.yaw
-	t.values.merge({"from": _ring_next.from, "to": RING_TO, "time": RING_TIME, "gap": RING_GAP, "half": RING_HALF,
-		"boss": _ring_next.boss,
-		"gen": _ring_next.gen, "age": 0.0, "hit": {}}, true)
+	# So far out or in, and so far round: going round it is not going off on a straight line.
+	var out := arm.normalized()
+	var to := (out * maxf(arm.length() + run.dot(out), 2.0)).rotated(Vector3.UP, -run.dot(out.cross(Vector3.UP)) / arm.length())
+	t.yaw = atan2(-to.x, -to.z)
 
 
-## How wide the ring is `age` seconds after it stood up.
-static func ring_radius(values: Dictionary, age: float) -> float:
-	return lerpf(float(values.from), float(values.to), clampf(age / maxf(float(values.time), 0.01), 0.0, 1.0))
+## The tree as it lies: the trunk from its foot, and the crown with both arms thrown out.
+static func _tree(telegraph: Dictionary) -> Array:
+	return [PackedVector2Array(tree_outline(float(telegraph.length) / LENGTH))]
 
 
-## Whether feet, `away` and `side` radians off the gap's middle of a ring `radius` wide, are in the wall of roots. In
-## the very middle there is no way out left: the closed ring catches who stayed there.
-static func in_ring(away: float, side: float, radius: float, gap: float, width: float) -> bool:
-	return absf(away - radius) <= RING_HALF + width and (away < 0.5 or absf(side) > deg_to_rad(gap) * 0.5)
+static func tree_outline(size: float) -> Array:
+	var right: Array[Vector2] = [Vector2(TRUNK * 0.9, -1.2), Vector2(TRUNK, 0.5), Vector2(TRUNK * 0.85, CROWN_FROM - 1.0),
+		Vector2(CROWN, CROWN_FROM + 1.0), Vector2(CROWN, LENGTH - 1.5), Vector2(CROWN * 0.7, LENGTH)]
+	var out: Array = right.map(func(p: Vector2) -> Vector2: return p * size)
+	for k in right.size():
+		var p := right[right.size() - 1 - k]
+		out.append(Vector2(-p.x, p.y) * size)
+	return out
 
 
-## One tick of the ring: whoever it runs into is torn by it and flung out. It ends when it has closed and stood a
-## moment, or with the tree.
-static func _closing(world: World, t: Dictionary, _slot: int, dt: float) -> bool:
-	var v: Dictionary = t.values
-	if not v.has("boss") or not _lives(world, int(v.boss), int(v.gen)):
-		return false
-	v.age = float(v.age) + dt
-	if float(v.age) > float(v.time) + RING_STANDS:
-		return false
-	var middle: Vector3 = t.points[0]
-	var radius := ring_radius(v, float(v.age))
-	var ahead := Vector2(-sin(float(t.yaw)), -cos(float(t.yaw)))
-	var hit: Dictionary = v.hit
-	for peer: int in hit.keys():
-		hit[peer] = float(hit[peer]) - dt
-		if float(hit[peer]) <= 0.0:
-			hit.erase(peer)
+## How far it has tipped forward `time` seconds into its windup, radians from upright: as its clip "fall" has it.
+static func tipped(time: float) -> float:
+	var t := time - TOPPLE
+	if t < 0.0:
+		return -0.52 * clampf((time - 0.4) / 1.15, 0.0, 1.0)
+	if t < 0.22:
+		return lerpf(-0.52, 0.12, pow(t / 0.22, 2.0))
+	return lerpf(0.12, 1.5, pow(minf((t - 0.22) / (FALL - TOPPLE - 0.22), 1.0), 2.2))
+
+
+## On its way down it meets whoever is up in the air, as it passes them.
+static func _sweep(world: World, c: Dictionary, dt: float) -> void:
+	var t: Dictionary = c.telegraph
+	var time := FALL - float(c.time) / maxf(float(t.windup), 0.01) * FALL
+	if time < TOPPLE or c.slot < 0:
+		return
+	var before := PI * 0.5 - tipped(time - dt)
+	var now := PI * 0.5 - tipped(time)
+	var foot: Vector3 = t.points[0]
+	var size := float(t.length) / LENGTH
+	var shape: AttackShapeDef = Content.attack_shapes["treant_fall"]
 	var sides := world.enemies.sides
-	for target: Array in sides.victims(-1, world.alive_player_targets()):
+	for target: Array in sides.victims(c.slot, world.alive_player_targets()):
 		var feet: Vector3 = target[1]
-		var d := Vector2(feet.x - middle.x, feet.z - middle.z)
-		if hit.has(target[0]) or feet.y - world.level.height_at(feet.x, feet.z) > RING_HEIGHT:
+		var high := feet.y + 0.9 - foot.y
+		if c.hits.has(target[0]) or feet.y - world.level.height_at(feet.x, feet.z) <= (c.def as EnemyAttackDef).reach_up:
+			continue  # on the ground it is the blow itself that lands on them
+		var along := Vector2(feet.x - foot.x, feet.z - foot.z).length()
+		var far := Vector2(along, high).length()
+		if far > float(t.length) or not shape.touches(t, foot, feet, sides.width_of(target[0])):
 			continue
-		if not in_ring(d.length(), ahead.angle_to(d), radius, float(v.gap), sides.width_of(target[0])):
-			continue
-		hit[target[0]] = 1.0
-		var out := Vector3(d.x, 0.0, d.y).normalized()
-		_wound(world, int(target[0]), Content.enemy_attacks["treant_thicket_ring"], out * RING_KNOCK.x
-			+ Vector3(0.0, RING_KNOCK.y, 0.0))
-	return true
+		var at := atan2(high, along)
+		var wide := atan2(THICK * size, maxf(far, 0.1))
+		if now - wide <= at and at <= before + wide:
+			world.enemy_attacks._hit(c, target[0])
+			c.hits[target[0]] = INF
 
 
-## A blow of nobody's on the hero or the ally of that code.
-static func _wound(world: World, code: int, def: EnemyAttackDef, push: Vector3) -> void:
-	var p: Player = world.players.get(code)
-	var hit := Combat.deal(world, {"kind": "none", "id": 0}, world.enemies.sides.body(code), def.damage, def.damage_type,
-		1.0, {"enemy_attack": def.id, "knock": push})
-	if p and not hit.is_empty() and not hit.cancel and not hit.evaded and not hit.killed:
-		p.knock(hit.tags.get("knock", Vector3.ZERO))
-
-
-static func _lives(world: World, slot: int, gen: int) -> bool:
-	var e := world.enemies
-	return slot >= 0 and slot < e.size and e.alive[slot] == 1 and e.gen[slot] == gen
-
-
-# ---------------------------------------------------------------- the signature
-
-
-static func _living(world: World) -> Array:
-	return world.players.values().filter(func(p: Player) -> bool: return p.alive)
-
-
-## One tick of the arms in the ground. At first a marked root comes up for every hero; then lanes of roots run in. With
-## every marked root cut, the lanes stop: it stands pinned and empty-handed until it tears itself free.
-static func _grove(world: World, t: Dictionary, slot: int, dt: float) -> bool:
+## It is down. The roots that stood there break under it, or hold, and it is run through.
+static func _felled(world: World, t: Dictionary, slot: int) -> void:
 	if slot < 0:
-		return false
-	var v: Dictionary = t.values
-	if not v.has("age"):
-		v.merge({"age": 0.0, "lanes": 0, "roots": [], "cut": 0})
-		_call_roots(world, slot, v)
-	v.age = float(v.age) + dt
-	var all_cut: bool = not (v.roots as Array).is_empty() and int(v.cut) >= (v.roots as Array).size()
-	if not all_cut and float(v.age) <= LANE_LAST and float(v.age) >= LANE_FIRST + int(v.lanes) * LANE_EVERY:
-		_run_lane(world, slot, int(v.lanes))
-		v.lanes = int(v.lanes) + 1
-	return true
-
-
-static func _call_roots(world: World, slot: int, v: Dictionary) -> void:
+		return
 	var e := world.enemies
-	var gen := int(e.gen[slot])
-	for p: Player in _living(world):
-		# Ahead of them as they face the tree, and to one side: it is seen coming.
-		var to := Vector2(e.pos[slot].x - p.position.x, e.pos[slot].z - p.position.z)
-		var way := to.normalized() if to.length_squared() > 0.01 else Vector2.from_angle(world.rng.randf() * TAU)
-		way = way.rotated((1.0 if world.rng.randf() < 0.5 else -1.0) * world.rng.randf_range(0.6, 0.9))
-		var at := p.position + Vector3(way.x, 0.0, way.y) * ROOT_FROM
-		at = world.level.clamp_inside(at)
-		if Vector2(at.x - p.position.x, at.z - p.position.z).length() < ROOT_FROM * 0.5:
-			at = world.level.clamp_inside(p.position - Vector3(way.x, 0.0, way.y) * ROOT_FROM)
-		at.y = world.level.height_at(at.x, at.z)
-		var root := e.spawn(ROOT, at, {}, Dials.enemy_health_growth(world.difficulty))
-		if root < 0:
-			continue
-		e.memories[root]["treant_root"] = {"boss": slot, "gen": gen, "age": 0.0, "burst": false}
-		(v.roots as Array).append([root, e.gen[root]])
-
-
-## A lane of roots from beyond one hero in at the tree, by turns through each of them.
-static func _run_lane(world: World, slot: int, count: int) -> void:
-	var heroes := _living(world).filter(func(p: Player) -> bool: return not world.enemy_attacks.is_up(p.position))
-	if heroes.is_empty():
+	var foot: Vector3 = t.points[0]
+	var size := float(t.length) / LENGTH
+	var under: Array = []
+	var shape: AttackShapeDef = Content.attack_shapes["treant_fall"]
+	for s: Dictionary in roots(world):
+		if shape.touches(t, foot, s.center, ROOT_SIZE.x * 0.5):
+			under.append(s)
+	var pinned := under.size() >= PINNED_BY
+	t.values.age = 0.0
+	t.values.lies = PINNED if pinned else LIES
+	if _is_tree(world, slot):
+		var head := foot + PlayerMotor.aim_dir(float(t.yaw), 0.0) * float(t.length) * 0.93
+		head.y = world.level.ground_along(foot, head.x, head.z)
+		var up := Vector3(0.0, LIES_AT * size, 0.0)
+		e.lay(slot, foot + up, head + up, THICK * size)
+	for s: Dictionary in under:
+		if pinned:
+			s.data.until = world.run_time + PINNED
+			s.data.pins = true
+		else:
+			break_root(world, s)
+	if not pinned:
 		return
-	var p: Player = heroes[count % heroes.size()]
-	var tree := world.enemies.pos[slot]
-	var away := Vector2(p.position.x - tree.x, p.position.z - tree.z)
-	var far := away.length()
-	var way := away / far if far > 0.1 else Vector2.from_angle(world.rng.randf() * TAU)
-	var length := clampf(far + LANE_PAST, LANE_LENGTH.x, LANE_LENGTH.y)
-	var from := tree + Vector3(way.x, 0.0, way.y) * length
-	from = world.level.clamp_inside(from)
-	_lane_next = {"yaw": atan2(way.x, way.y), "length": Vector2(from.x - tree.x, from.z - tree.z).length() - 3.0,
-		"boss": slot, "gen": world.enemies.gen[slot]}
-	if float(_lane_next.length) > 6.0:
-		world.enemy_attacks.cast(Content.enemy_attacks["treant_lane"], -1, from)
-	_lane_next = {}
+	world.push_event(["vfx", "treant_pinned", foot, {"yaw": t.yaw, "size": size, "seconds": PINNED,
+		"roots": under.map(func(s: Dictionary) -> Vector3: return s.center)}])
+	world.push_event(["bosssfx", "treant_roar_wounded", foot])
+	Combat.deal(world, {"kind": "none", "id": 0}, {"kind": "enemy", "id": slot}, e.max_hp[slot] * PINNED_COSTS, "physical",
+		0.0, {"source": "treant_pinned"})
 
 
-static func _aim_lane(_world: World, t: Dictionary) -> void:
-	if _lane_next.is_empty():
-		return
-	t.yaw = _lane_next.yaw
-	t.values.merge({"length": _lane_next.length, "boss": _lane_next.boss, "gen": _lane_next.gen}, true)
-
-
-static func _lane_outline(telegraph: Dictionary) -> Array:
-	var half := LANE_WIDTH * 0.5
-	var length := float(telegraph.values.get("length", LANE_LENGTH.x))
-	return [PackedVector2Array([Vector2(-half, 0.0), Vector2(-half, length), Vector2(half, length), Vector2(half, 0.0)])]
-
-
-# ---------------------------------------------------------------- the marked root
-
-
-## It crawls at the nearest hero, and once there swells and bursts. It withers if it gets nowhere, or with the tree.
-static func _crawl(turn: EnemyTurn) -> bool:
-	var memory: Dictionary = turn.memory.get("treant_root", {})
-	var e := turn.world.enemies
-	if memory.is_empty():
-		return false
-	memory.age = float(memory.age) + turn.delta
-	if memory.burst:
+static func _lies(world: World, t: Dictionary, slot: int, dt: float) -> bool:
+	t.values.age = float(t.values.get("age", 0.0)) + dt
+	if slot >= 0 and float(t.values.age) < float(t.values.get("lies", LIES)):
 		return true
-	if not _lives(turn.world, int(memory.boss), int(memory.gen)) or float(memory.age) > ROOT_LIFE:
-		e.kill(turn.enemy)
-		return true
-	turn.facing = turn.to_target()
-	if turn.distance <= ROOT_NEAR and not turn.world.enemy_attacks.is_up(turn.target_position):
-		memory.burst = turn.cast("treant_root_burst")
-	else:
-		turn.direction = turn.way()
-	return true
-
-
-## It has burst: it is spent.
-static func _burst(world: World, _t: Dictionary, slot: int) -> void:
 	if slot >= 0:
-		world.enemies.kill(slot)
+		world.enemies.stand_up(slot)
+	return false
 
 
-## A marked root cut down by somebody: the tree bleeds for it, and with all of them cut it gets no more lanes.
-static func _root_cut(ctx: Dictionary) -> void:
-	if ctx.def_id != ROOT:
+# ---------------------------------------------------------------- the roots
+
+
+## The roots that stand: [solid, ...].
+static func roots(world: World) -> Array:
+	if world.solids == null:
+		return []
+	return world.solids.list.values().filter(func(s: Dictionary) -> bool: return (s.data as Dictionary).has(KEY))
+
+
+static func break_root(world: World, s: Dictionary) -> void:
+	var foot: Vector3 = s.center - Vector3(0.0, (s.size as Vector3).y * 0.5, 0.0)
+	world.solids.remove(s.id)
+	world.push_event(["vfx", "treant_root_breaks", foot, {}])
+
+
+## Its arms are in the ground: from now on the roots go by themselves, some after every hero.
+static func _send_roots(world: World, _t: Dictionary, slot: int) -> void:
+	if slot < 0:
 		return
-	var world: World = ctx.world
-	var root: int = ctx.enemy
-	var memory: Dictionary = world.enemies.memories[root].get("treant_root", {})
-	if memory.is_empty() or not _lives(world, int(memory.boss), int(memory.gen)):
+	for p: Player in world.players.values():
+		if p.alive:
+			_root_next = {"boss": slot, "gen": world.enemies.gen[slot], "peer": p.peer_id, "from": world.enemies.pos[slot]}
+			world.enemy_attacks.cast(Content.enemy_attacks["treant_hunt"], -1, world.enemies.pos[slot])
+			if not world.enemy_attacks.casts.is_empty():
+				world.enemy_attacks.casts[-1].telegraph.values.merge(_root_next, true)
+			_root_next = {}
+
+
+static func _keeps(_world: World, _t: Dictionary, slot: int, _dt: float) -> bool:
+	return slot >= 0
+
+
+## One tick of what runs under the ground after one hero: every so often a root comes up where they are, and the next time
+## one comes up ahead of them.
+static func _hunt(world: World, t: Dictionary, _slot: int, dt: float) -> bool:
+	var v: Dictionary = t.values
+	var p: Player = world.players.get(int(v.get("peer", 0)))
+	if p == null or not p.alive or not _lives(world, int(v.boss), int(v.gen)):
+		return false
+	v.age = float(v.get("age", 0.0)) + dt
+	var count := int(v.get("count", 0))
+	if float(v.age) < count * ROOT_EVERY:
+		return true
+	if count >= ROOTS:
+		return false
+	v.count = count + 1
+	var at := p.position
+	# Under one who flies it is the other way round: only every third is ahead of them.
+	if (count % HERE_EACH == HERE_EACH - 1) == world.enemy_attacks.is_up(at):
+		var run := world.enemy_attacks.velocity_of(p.peer_id)
+		at += Vector3(run.x, 0.0, run.z).limit_length(12.0) * AHEAD
+	at = world.level.clamp_inside(at)
+	at.y = world.level.height_at(at.x, at.z)
+	_root_next = {"from": v.from, "boss": v.boss, "gen": v.gen}
+	var high := p.position.y - world.level.height_at(p.position.x, p.position.z) > ROOT_SIZE.y - 1.0
+	world.enemy_attacks.cast(Content.enemy_attacks["treant_root_high" if high else "treant_root"], -1, at)
+	_root_next = {}
+	v.from = at
+	return true
+
+
+static func _aim_root(_world: World, t: Dictionary) -> void:
+	t.values.merge(_root_next, true)
+
+
+## It has broken out: it stands there, in everybody's way. Under a hero who was not flung off it waits for them to go.
+static func _root_stands(world: World, t: Dictionary, _slot: int) -> void:
+	var tree := int(t.values.get("boss", -1))
+	if world.solids == null or not _lives(world, tree, int(t.values.get("gen", -1))):
 		return
-	var tree: int = memory.boss
+	var at: Vector3 = t.points[0]
+	var size := Vector3(ROOT_SIZE.x, float(t.values.get("tall", ROOT_SIZE.y)), ROOT_SIZE.z)
+	if world.alive_player_targets().any(func(target: Array) -> bool:
+			var feet: Vector3 = target[1]
+			return _flat(feet - at) < size.x * 0.5 + 0.7 and feet.y - at.y < size.y):
+		t.values.late = int(t.values.get("late", 0)) + 1
+		if int(t.values.late) <= 10:
+			world.after(0.2, _root_stands.bind(world, t, -1))
+		return
+	# None in its own trunk, nor in another root.
+	var e := world.enemies
+	if _flat(e.pos[tree] - at) < e.radius_of(tree) * 1.7 or (e.laid.has(tree) and
+			e.laid[tree].core(at).distance_to(at) < e.laid[tree].thick + 2.0):
+		return
+	var there := roots(world)
+	if there.any(func(s: Dictionary) -> bool: return _flat((s.center as Vector3) - at) < ROOT_SIZE.x):
+		return
+	there.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.data.until < b.data.until)
+	for i in there.size() - MOST_ROOTS + 1:
+		break_root(world, there[i])
+	world.solids.add({"center": at + Vector3(0.0, size.y * 0.5, 0.0), "size": size, "yaw": world.rng.randf() * TAU,
+		"color": TreantFx.BARK, "walkable": false, "data": {KEY: true, "until": world.run_time + ROOT_STANDS}})
+
+
+static func _flat(way: Vector3) -> float:
+	return Vector2(way.x, way.z).length()
+
+
+# ---------------------------------------------------------------- under the ground
+
+
+## Whether the enemy in `slot` is under the ground now.
+static func is_under(world: World, slot: int) -> bool:
+	var d: Dictionary = _under.get(slot, {})
+	# Told apart by when it was last kept down: an attack that was called off leaves nothing behind it.
+	return not d.is_empty() and d.gen == world.enemies.gen[slot] and world.run_time - float(d.seen) < 0.5
+
+
+static func _go_under(world: World, _t: Dictionary, slot: int) -> void:
+	if not _is_tree(world, slot):
+		return
+	_under[slot] = {"gen": world.enemies.gen[slot], "age": 0.0, "seen": world.run_time, "to": world.enemies.pos[slot]}
+	_keep_down(world, slot, world.enemies.pos[slot])
+
+
+## The body is held far under `over`, where no blow reaches it and it is in nobody's way.
+static func _keep_down(world: World, slot: int, over: Vector3) -> void:
+	var e := world.enemies
+	var at := world.level.clamp_inside(over)
+	at.y = world.level.height_at(at.x, at.z) - DEPTH
+	e.pos[slot] = at
+	e.vel[slot] = Vector3.ZERO
+	e.hold_time[slot] = 0.5
+	e.hold_at[slot] = at
+	e.hold_pull[slot] = 0.0
+
+
+## It comes under the ground at the nearest hero. There it breaks out (_surface).
+static func _comes(world: World, _t: Dictionary, slot: int, dt: float) -> bool:
+	var d: Dictionary = _under.get(slot, {})
+	if slot < 0 or d.is_empty() or d.gen != world.enemies.gen[slot]:
+		return false
+	d.seen = world.run_time
+	d.age = float(d.age) + dt
+	var at := world.enemies.pos[slot]
+	var near := Vector3.INF
+	for target: Array in world.alive_player_targets():
+		var feet: Vector3 = target[1]
+		if near == Vector3.INF or Vector2(feet.x - at.x, feet.z - at.z).length() < Vector2(near.x - at.x, near.z - at.z).length():
+			near = feet
+	if near != Vector3.INF:
+		var way := Vector3(near.x - at.x, 0.0, near.z - at.z)
+		at += way.limit_length(UNDER_SPEED * dt)
+		_keep_down(world, slot, at)
+		if way.length() > ARRIVES + UNDER_SPEED * dt and float(d.age) < UNDER_MOST:
+			return true
+	d.up = true
+	return false
+
+
+## It is under somebody: it grows up out of the ground at once, as tall as it is.
+static func _surface(world: World, slot: int, d: Dictionary) -> void:
+	var e := world.enemies
+	if not _lives(world, slot, int(d.gen)):
+		_under.erase(slot)
+		return
+	d.seen = world.run_time
+	if not d.has("cast"):
+		var at := e.pos[slot]
+		at = _off_the_point(world, at)
+		d.to = at
+		d.cast = world.enemy_attacks.cast(Content.enemy_attacks["treant_burst"], slot, at)
+		if not d.cast:
+			d.left = 0.0
+	var left := 0.0
 	for c: Dictionary in world.enemy_attacks.casts:
-		if c.slot != tree or c.def.id != "treant_grove" or not c.telegraph.values.has("roots"):
-			continue
-		var roots: Array = c.telegraph.values.roots
-		if not roots.any(func(r: Array) -> bool: return r[0] == root):
-			continue
-		c.telegraph.values.cut = int(c.telegraph.values.cut) + 1
-		var bled := world.enemies.max_hp[tree] * ROOT_BLEED / roots.size()
-		Combat.deal(world, ctx.attacker, {"kind": "enemy", "id": tree}, bled, "pure", 0.0, {"treant_root": true})
+		if c.slot == slot and c.def.id == "treant_burst":
+			left = float(c.time)
+	if left > READY:
+		_keep_down(world, slot, d.to)
+		return
+	e.pos[slot] = d.to
+	e.hold_time[slot] = 0.0
+	_under.erase(slot)
 
 
-## With the tree gone, so is what it had crawling about, and the lanes that were on their way.
-static func _fallen(ctx: Dictionary) -> void:
+## `at` on the ground, but not where the beam of the boss's point would run through it.
+static func _off_the_point(world: World, at: Vector3) -> Vector3:
+	var from := world.boss_fight.point()
+	var way := Vector3(at.x - from.x, 0.0, at.z - from.z)
+	if BossFight.has_point() and way.length() < BESIDE * 0.7:
+		at = world.level.clamp_inside(from + (way.normalized() if way.length() > 0.1 else Vector3.RIGHT) * BESIDE * 0.7)
+	at.y = world.level.height_at(at.x, at.z)
+	return at
+
+
+## Under the ground nothing reaches it.
+static func _on_blow(ctx: Dictionary) -> void:
+	if not _under.is_empty() and ctx.target.get("kind", "") == "enemy" and is_under(ctx.world, ctx.target.id):
+		ctx.cancel = true
+
+
+# ---------------------------------------------------------------- every tick
+
+
+static func _on_tick(ctx: Dictionary) -> void:
 	var world: World = ctx.world
-	if str(ctx.get("def_id", "")) != ID:
+	var dt := float(ctx.get("delta", NetConst.PHYS_DT))
+	var e := world.enemies
+	for slot: int in _under.keys():
+		if (_under[slot] as Dictionary).has("up"):
+			_surface(world, slot, _under[slot])
+	for c: Dictionary in world.enemy_attacks.casts:
+		if c.def.id == "treant_fall" and not c.struck:
+			_sweep(world, c, dt)
+	# Called off as it lay, it stands again.
+	for slot: int in e.laid.keys():
+		if _is_tree(world, slot) and not world.enemy_attacks.casts.any(func(c: Dictionary) -> bool:
+				return c.slot == slot and c.def.id == "treant_fall"):
+			e.stand_up(slot)
+	var trees: Array[int] = []
+	for i in e.size:
+		if e.alive[i] == 1 and e.etype[i] == e.type_of.get(ID, -1):
+			trees.append(i)
+	_keep_roots(world, trees)
+	for i in trees:
+		_grow(world, i, dt)
+
+
+## The longer the fight, the taller it is: by steps too small to be seen one by one (the clients ease them).
+static func _grow(world: World, slot: int, dt: float) -> void:
+	var e := world.enemies
+	if e.appearing[slot] > 0.0:
+		return
+	var memory: Dictionary = e.memories[slot]
+	memory.treant_age = float(memory.get("treant_age", 0.0)) + dt * e.time_of(slot)
+	# What it does is measured as it begins: it does not grow in the middle of a fall.
+	if is_under(world, slot) or world.enemy_attacks.casts.any(func(c: Dictionary) -> bool:
+			return c.slot == slot and c.def.id == "treant_fall"):
+		return
+	var was := float(memory.get("treant_grown", 1.0))
+	var now := lerpf(1.0, GROWS_TO, minf(float(memory.treant_age) / GROWS_OVER, 1.0))
+	if now > was * 1.02 or (now >= GROWS_TO and was < GROWS_TO):
+		memory.treant_grown = now
+		e.set_body(slot, e.own_size[slot] * now / was, e.own_time[slot])
+
+
+## Old roots rot away, and it breaks those it has grown over or come up among. Those that run it through stay till it is up.
+static func _keep_roots(world: World, trees: Array[int]) -> void:
+	var there := roots(world)
+	if there.is_empty():
 		return
 	var e := world.enemies
-	for i in e.size:
-		if e.alive[i] == 1 and e.def_of(i).id == ROOT:
-			var memory: Dictionary = e.memories[i].get("treant_root", {})
-			if not memory.is_empty() and not _lives(world, int(memory.boss), int(memory.gen)):
-				e.kill(i)
-	for c: Dictionary in world.enemy_attacks.casts.duplicate():
-		var values: Dictionary = c.telegraph.values
-		if c.def.id == "treant_lane" and not _lives(world, int(values.boss), int(values.gen)):
-			world.enemy_attacks.end_casts_of(-1, c.telegraph.id)
+	for s: Dictionary in there:
+		var at: Vector3 = s.center
+		var over := func(i: int) -> bool:
+			return not is_under(world, i) and _flat(e.pos[i] - at) < e.radius_of(i) * 1.5
+		if world.run_time >= float(s.data.until) or (not s.data.has("pins") and trees.any(over)):
+			break_root(world, s)
+
+
+## With the last tree go its roots.
+static func _on_death(ctx: Dictionary) -> void:
+	if ctx.def_id != ID:
+		return
+	var world: World = ctx.world
+	_under.erase(ctx.enemy)
+	for s: Dictionary in roots(world):
+		break_root(world, s)

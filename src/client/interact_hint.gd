@@ -34,7 +34,8 @@ static func _other(world: World, p: Player) -> String:
 	var def := MapObjects.def_of(object)
 	var name := Describe.label(def.name_key, def.id)
 	if def.hint.is_valid():
-		return "[%s] %s" % [key, def.hint.call(world, p, object)]
+		var words := str(def.hint.call(world, p, object))
+		return "[%s] %s" % [key, words] if words != "" else ""
 	var asked := world.objects.price_of(p, object)
 	if asked.price > 0:
 		var currency: CurrencyDef = Content.currencies.get(asked.currency)

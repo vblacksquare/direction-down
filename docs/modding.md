@@ -244,7 +244,8 @@ my_mod/
   mod.json
   main.gd
   lang/ru.json, lang/en.json
-  icons/          optional: <item or ability id>.svg (or .png), pack_<pack id>.svg (or .png)
+  icons/          optional: <item or ability id>.svg (or .png), pack_<pack id>.svg (or .png),
+                  hero_<character id>.png
 ```
 
 An icon is one of two kinds:
@@ -1340,6 +1341,23 @@ of one that keeps to itself: it reads the match, but
 One that breaks this may crash the server, and nothing can check it for you. `_stalk` above keeps to it. Without the
 field all is as before: the behaviour is asked on the main thread, one enemy after another, and may do anything.
 
+It and every function it calls also keep to [the rule for code on several threads](#code-that-several-threads-run).
+
+#### Code that several threads run
+
+Godot 4.8 crashes, now and then, when several threads run an operator for the first time at once and it does not know the
+types of both sides when the script is compiled ([godot#124010](https://github.com/godotengine/godot/issues/124010)).
+This goes for a `behavior_apart` behaviour and for every function you give to `WorkerThreadPool` or
+`LevelTerrain.each`, a lambda too. There:
+
+- give the type to what comes out of an `Array`, a `Dictionary` or a `Variant` before an operator meets it:
+  `var top: float = rise[3]`, `float(memory.get("waited", 0.0)) > 1.0`;
+- instead of `x == null` ask `is_instance_valid(x)` of an object and `typeof(x) == TYPE_NIL` of anything else;
+- instead of `%` and `/` between whole numbers, typed or not, write `posmod(a, b)` (never negative, unlike `%`) and
+  `int(float(a) / b)`, and for a `Vector2i`, `Vector3i` or `Vector4i` do so component by component. Only exported
+  release builds crash on these two, the editor never does, so a try in the editor shows nothing;
+- write `if` / `elif` instead of `match`.
+
 **Abilities.** `"enemy_range": 15.0` on an ability lets any enemy that carries its item use it, on its cooldown, at the
 nearest player within that distance. `use` then gets `{"kind": "enemy", ...}` as the caster: `world.ref_aim(caster)`
 points at the target, and `world.shot_ray(caster, origin, dir, range).body` is the player it hits. `play`, `predict` and
@@ -2156,6 +2174,7 @@ func _use_leap(world: World, caster: Dictionary, _stacks: int) -> void:
 | `primary` | The attack the stat `extra_rounds` is about. Default: the one bound to `mouse_left`. A throwing weapon holds that many more; any other goes off that many times more by itself, 0.1 s apart (sooner if its cooldown is shorter), free, with 40% of its damage and proc: `use` is called again with a `caster` that carries this `share`, which `Combat.deal` and projectiles count in, and `play` with `player.repeating` true |
 | `reach` | Metres it reaches; 0 = not aimed. The test bot uses it |
 | `zone` | Radius in metres of the circle the player lays on the ground first, within `reach`: the key shows it, the left button uses the ability there, the right one or the key again cancels. In `use` the place is `world.zone_point(caster, reach)`. 0 = goes off at once |
+| `choices` | Since API 1.38. What it can be used as, one at a time: `[{"id": "rail"}, {"id": "mortar", "icon": "mortar_shot"}]`. Held, its key opens a wheel of them, and letting it go uses the one pointed at; a short press uses the last one again (before the first use, the first). In `use` and `play` `player.choice_of(ability_id)` is its number, from 0 on; the other clients are not told it, so show them what was chosen by an effect or an event of your own. `name_key` is by default `ABILITY_<ID>_<CHOICE>_NAME`, `icon` (a picture in the mod's `icons` folder) the choice's id. A bot chooses at random. Not together with `zone` or `hold`. Hex's ultimate is one (`mods/core/hex.gd`) |
 | `movement` | A movement skill (the strafe): on the HUD's ability bar it stands after the weapons, in a box of its own (`movement`, see [Changing the interface](#changing-the-interface)) |
 | `special` | The character's special: last on the ability bar, after the passives |
 | `effects` | Status effects it puts on whoever it hits, `{effect id: stacks}`: its tip describes them. `use` still has to apply them |
@@ -2311,8 +2330,8 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
 - `player.hero_level`, `player.xp` and `Experience.needed(level)` tell where a hero stands, on the server and on clients.
   The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_bend_at`, `xp_bend_power`, `xp_split`,
   `xp_planet_levels` and `xp_over_share` and the dial `xp` set the pace (see [Rules](#rules)).
-- Since API 1.32 a kill of an enemy the director's waves or alarms sent gives less experience in a bigger crowd, by the
-  same divisor as its gold (`kill_gold_crowd_power`), a group shares a kill out evenly (`xp_split`), and one kill never
+- Since API 1.32 a kill of an enemy the director's waves or alarms sent gives less experience in a bigger crowd
+  (`kill_gold_crowd_power`; gold is not cut by the crowd), a group shares a kill out evenly (`xp_split`), and one kill never
   brings more than one level.
 - On one planet a hero gains `xp_planet_levels` levels at the full pace. After the last of them only `xp_over_share` of
   a kill's experience counts until the next planet; a kill that goes past the limit is cut only in the part past it.
@@ -2943,7 +2962,9 @@ the bow: its arrow is a projectile, use `projectile.hit`).
 Texts: `CHARACTER_<ID>_NAME`, `CHARACTER_<ID>_DESC`. The character selection shows them with the starting items
 (hidden ones only if they grant an ability: the weapons). Optional `color` on the character tints its card, pedestal and backlight there; `preview`
 on an ability says what its "show" button makes the hero do: `"attack"` (the default for an attack), `"heavy"`,
-`"throw"`, `"cast"` or `""` (no button).
+`"throw"`, `"cast"` or `""` (no button). Its portrait is `icons/hero_<id>.png`, 256×256 on a transparent background, shown in
+the selection, the lobby, the statistics and the results of a run, down to 24 pixels; without one only the name stands there.
+The game's are ink stencils on a torn plate of the hero's colour; `tools/icons/hero_portrait.py` makes one from a painted bust.
 
 **A model of its own.** `"model": "models/knight.glb"` on a character replaces the hero in the match, for every player,
 and in the character selection. It is drawn in metres as it was exported, standing on its origin and facing -Z, times the
@@ -3371,6 +3392,7 @@ player now, `{currency, price}`: a price is set for the planet and rises with wh
 | `body_size` | The solid box players and shots run into, `Vector3` in metres before `scale` (default 1.2 x 0.7 x 0.8); `Vector3.ZERO` to walk through it |
 | `obstacle` | Since API 1.18. `true`: the body is part of the ground too, so enemies go round it (or over it, up to 0.7 m high) and projectiles stop on it. Without it they pass through |
 | `upright` | Since API 1.19. `true` for a structure: it stands straight on a slope (let the model reach a metre below y = 0) and is placed on fairly level open ground with room for its whole body, apart from the others |
+| `turn` | Since API 1.37. `func(level, position) -> float`: which way it stands, radians round the vertical, the same for the model and the body; asked on the server and on every client, so it may depend on nothing else. Without it every one faces +Z |
 | `reach` | Since API 1.19. How far from its middle a player can use it, metres. By default 2.5, or 1.2 past the corner of a wider body |
 | `remove_on_use` | Gone once used; otherwise it stays, open and with its glow off |
 | `model`, `scale`, `color`, `rarity`, `glow` | A .glb with `body` and `neon` surfaces; `color` paints the body, the neon takes the colour of `rarity`, or `glow` without one. Without a model: a box |
@@ -3431,7 +3453,8 @@ blood (health for currency, sometimes an item), chance (currency for a chance at
 | `per_player` | The item is thrown out once for every living player |
 | `params` | Numbers of your own for your functions |
 | `can_use` | `func(world, player, object) -> String`, server: a text key why it refuses, `""` to go on. For a price of your own, check it here and take it in `on_use`. Of an object with `choose` it is asked again at every choice |
-| `hint` | `func(world, player, object) -> String`, client: the line after the interact key. Say the price and the reward with numbers |
+| `words`, `words_reach` | Since API 1.37. `func(world, object) -> String`, client: words over the picture of everybody within `words_reach` metres (default 30), slow to come and go like those of the fog past the border of the map, and instead of them. `""`: none for now, and the fog round it says nothing either |
+| `hint` | `func(world, player, object) -> String`, client: the line after the interact key. Say the price and the reward with numbers. `""`: no line at all |
 | `report` | `func(world, player, object, result) -> Array`, server: `[text key, values...]` the player is told after a try (`result`: `won, cost, health, gold, item, spent`) |
 | `bot` | `false`: test bots leave it alone |
 
@@ -3945,12 +3968,13 @@ api.enemy({"id": "frost_queen", "health": 2500.0, "radius": 1.5, "height": 4.0, 
 	"control_resist": 80.0, "model": "models/queen.glb", "boss": {
 		"phases": [
 			{"below": 1.0, "items": {"frost_heart": 1}, "name_key": "PHASE_COLD"},
-			{"below": 0.4, "items": {"treant_vines": 1}, "name_key": "PHASE_VINES"},  # the Rotten Tree's vines
+			{"below": 0.4, "items": {"treant_deeproots": 1}, "name_key": "PHASE_ROOTS"},  # the Rotten Tree's roots
 		],
 		"health_per_player": 0.8,      # share of health added per further player
 		"health_per_difficulty": 1.5,  # and per point of difficulty above 1
 		"health_difficulty_power": 1.0, # those points are taken to this power first: above 1 it grows ever faster (since API 1.31)
 		"arrival": "frost_ring",       # the blow it arrives with; its windup is the arrival time
+		# "beside": 17.0,              # it arrives this many metres beside its point, not in the beam there (since API 1.38)
 		"director_rate": 0.25,         # the director's pace during the fight
 		"drops": {"frost_crown": 1},   # what every living player is thrown when it falls (since API 1.12)
 		"roar": "boss_roar",           # the sound of its arrival and of a new phase
@@ -3976,8 +4000,8 @@ slow it.
 
 **Attacks** are telegraphed in the danger colour, warn with `warn_sound` and land `windup` seconds later; the
 server decides who is still inside. Each kind of attack of the base bosses has a warning of its own, so that a player
-learns it: `boss_call` (a boss arriving), `boss_warning` (a blow), `treant_warn_wave` (jump), `treant_warn_vines`,
-`treant_warn_spit`, `keeper_call`, `keeper_warn_blow`, `keeper_warn_spout`, `keeper_warn_wave`, `keeper_warn_lamp`,
+learns it: `boss_call` (a boss arriving), `boss_warning` (a blow), `treant_warn_fall` (to the side), `treant_warn_roots`,
+`treant_warn_sink`, `treant_warn_burst`, `keeper_call`, `keeper_warn_blow`, `keeper_warn_spout`, `keeper_warn_wave`, `keeper_warn_lamp`,
 `keeper_warn_flare`. A mod names any of them
 or brings its own; registering an id again (`api.sound`) replaces that warning. `shape`:
 
@@ -4059,8 +4083,8 @@ player dodges does not fling him. A hook sees and may change it as `tags.knock` 
 - A `wave` may draw its own ring (since API 1.19): `"wave_view": func(world, telegraph) -> GroundWave`, a `GroundWave` of your own with
   `run(seconds)`. Keep its front in the danger colour, so that the jump can be timed.
 
-**The Rotten Tree's looks** are `mods/core/treant_fx.gd`, all through these and the effects `treant_tremor`,
-`treant_cracks`, `treant_blow`, `treant_eruption`, `treant_roar`, `treant_flock`, `treant_fall` and `treant_shafts`: register one of
+**The Rotten Tree's looks** are `mods/core/treant_fx.gd` and `treant_roots_fx.gd`, all through these and the effects `treant_tremor`,
+`treant_cracks`, `treant_blow`, `treant_eruption`, `treant_roar`, `treant_flock`, `treant_fall`, `treant_shafts`, `treant_pinned` and `treant_root_breaks`: register one of
 those ids again (`api.vfx`) to redraw it, or an attack again to give it other looks.
 
 **Shapes of your own.** `outline` gives the area on the ground round each point of the attack, in metres: x to the right
@@ -4087,6 +4111,11 @@ it strikes on slopes too (looks of your own find that ground with `world.level.g
 work as for `circle`. `aim` may also leave `values` for its own `outline` (the Keeper's anchor aims its lanes this
 way), and `outline` and `aim` get the telegraph the clients get, so whatever is chosen there is what everybody sees.
 `mods/core/keeper.gd` has four such shapes.
+
+**A body that has fallen** (since API 1.38). On the server `world.enemies.lay(slot, from, to, thick)` has an enemy lie at full
+length between two points, `thick` metres in radius, until `world.enemies.stand_up(slot)`: shots, rays, blows and areas meet it
+there instead of in its upright column, and the clients are told. Its clip has to lie the same way; `mods/core/boss.gd` does both in
+its shape `treant_fall`. `world.enemies.body_at(slot, point)` gives the nearest point of its axis, standing or lying.
 
 **Animations.** `"anim": "slam"` on an attack plays the caster's own clips of that name: `slam` (windup and
 recovery, a socket marking the strike), for beams, waves, vines and volleys also `slam_loop` and `slam_end`. It works for any enemy
@@ -4299,7 +4328,7 @@ and the `boss.*` hooks, and whoever stands within 35 m sees a small bar at the t
 api.enemy({"id": "brute", "health": 900.0, "cost": 40.0, "weight": 0.2, "min_difficulty": 2.0, "radius": 1.0,
 	"height": 3.0, "boss": {"mini": true, "phases": [
 		{"below": 1.0, "items": {"treant_limbs": 1}},
-		{"below": 0.4, "items": {"treant_vines": 1}},
+		{"below": 0.4, "items": {"guardian_fetters": 1}},
 	]}})
 ```
 
@@ -4501,7 +4530,7 @@ console's stay. A value outside the limits is kept within them.
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 1 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (0.35 before API 1.32) (since API 1.29) |
 | `kill_gold_exponent` | 0 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run (1 before API 1.32) |
-| `kill_gold_crowd_power` | 1 | 0-3 | The gold and experience for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold, and then as many times more as fewer bodies come than a straight line of income would send (rule `director_rate_difficulty_power`, also to this power). Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
+| `kill_gold_crowd_power` | 1 | 0-3 | The experience for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power (gold is too, but only by a crowd below 1: more players or a lower `spawn_rate` pay more, bigger waves take nothing): the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold, and then as many times more as fewer bodies come than a straight line of income would send (rule `director_rate_difficulty_power`, also to this power). Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
 | `price_step` | 0.05 | 0-100 | Share of its first price a chest (or any object with `price_curve`) gets dearer with each one its buyer has bought in the run (since API 1.32) |
 | `price_bend` | 0.7 | 0-1000 | What the bend of that curve adds, as a share of the first price, at `price_bend_at` bought (since API 1.32) |
 | `price_bend_at` | 20 | 1-100000 | The number bought at which the bend takes over (since API 1.32) |
@@ -4635,6 +4664,7 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `picture` | A picture of it (`.png`, `.jpg`, `.webp`, best 1280x576) for the lobby's cards of the modes that begin here |
 | `journey_order` | 0 or more (100): [the journey](#the-journey) comes here; negative: it does not. The order of a run is drawn; only a mode with a planet of its own goes by this number |
 | `journey_end` | `true` (since API 1.35): a drawn journey ends here: it comes after the planets of a round, always, and nowhere from here ([the journey](#the-journey)) |
+| `journey_hidden` | `true` (since API 1.37), with `journey_end`: no ship flies to this end and round follows round; the party has to find a way of its own there (`world.journey.cross`) |
 | `green` | `true`: living green land, a run may begin here (since API 1.31) |
 | `weather_change` | The chance that the weather changes, once, while the level is played (0.2); 0: never |
 | `generator` | `func(run_seed, pieces, rules) -> LevelGenerator.Layout` instead of the game's |
@@ -4643,6 +4673,9 @@ api.mode({"id": "expedition", "planet": "ice"})
 | `shape` | `func(layout, pieces, rules, run_seed)`: reshapes the ground once the layout is made (the game's or a generator's), same rules as a generator: pure data, it may run on a worker thread |
 | `tide` | A sea that comes and goes: see below |
 | `boss` | The boss that waits on it, or an array of them: see [Bosses and finales](#bosses-and-finales) |
+
+What a generator or a `shape` gives to several threads keeps to
+[the rule for such code](#code-that-several-threads-run).
 
 A generator runs on the server and on every client and must make the same of the same arguments: take random numbers
 from a `RandomNumberGenerator` with that seed only. `LevelGenerator.blank(map_blocks, ring_blocks)` is flat ground to
@@ -4775,15 +4808,25 @@ api.journey(["ice", "", "ashen_coast"])                   # or the whole route; 
 **The end of the journey** (since API 1.35). A planet with `"journey_end": true` is where a drawn journey is over. It
 follows the four planets of the first round, always (fewer planets: all of them), and nothing is flown to from it: no
 next planet, no second round, no vote to fly home in its evacuation. It is out of the draw whatever its
-`journey_order`. The game has one of its own. With several such planets the run's seed draws one, so
-a mod may bring an end of its own beside the game's, or take the game's out (`api.remove("planet", id)`) and
-round follows round without end, as before. Stages are then counted on ("Stage 5", no "Loop 2"). A run saved further on,
-under the old rounds, flies to the end after the planet it stands on. A mod's fixed route (`api.journey`) and a mode with
-a `planet` of its own are not touched.
+`journey_order`. With several such planets the run's seed draws one. Stages are then counted on ("Stage 5", no
+"Loop 2"). A run saved further on, under the old rounds, flies to the end after the planet it stands on. A mod's fixed
+route (`api.journey`) and a mode with a `planet` of its own are not touched.
 
 ```gdscript
 api.planet({"id": "last_door", "journey_end": true, "boss": "keeper_of_the_door", ...})
 ```
+
+With `"journey_hidden": true` as well (since API 1.37) the ship never flies there: round follows round without end, and
+the journey is over only for a party that gets there by a way of its own. On the server:
+
+```gdscript
+if world.journey.can_cross():            # not aboard the ship, not burning, the run not over
+	world.journey.expect("last_door")    # begins to work it out, if the crossing comes only in some seconds
+	world.journey.cross("last_door")     # everybody alive or fallen, at once, as the next stage
+```
+
+`cross` takes the party to any planet, not only to an end: there is no flight between, the fallen come back as they do
+aboard, what gold is left becomes experience, and the planet left does not burn and does not count as cleared.
 
 A mode with a `planet` of its own begins its journey there and goes on in a fixed order: by `journey_order`, equal ones in
 the order of registration. `level.choose` may still change any stage, and the hook `evacuation.end` (`home`, mutable) may

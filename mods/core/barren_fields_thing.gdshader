@@ -6,6 +6,7 @@ render_mode cull_disabled;
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
+#define SOFT_LIGHT
 #include "res://src/client/painted_light.gdshaderinc"
 
 const vec3 PALETTE[16] = {
@@ -27,17 +28,31 @@ const vec3 PALETTE[16] = {
 	vec3(0.085, 0.14, 0.19)  // 15 faded blue paint
 };
 
+// The drawn boards (barren_fields/things, made by tools/textures/barren_fields.py). The models have no UVs: the picture is
+// laid on every face along its own horizontal and up its own slope, in the model's space, so that it goes round with the
+// sails. The palette keeps the colour: the drawing only says how much lighter or darker than its mean a spot is.
+uniform sampler2D wood_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D wood_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float wood_detail = 0.85;
+uniform float wood_relief = 0.6;
+// Metres the picture covers.
+const float WOOD_TILE = 2.2;
+
 varying vec3 colour;
+varying vec3 own_pos;
+varying vec3 own_nrm;
+varying flat vec2 own_board;
 varying vec3 world_pos;
 varying vec3 world_nrm;
 varying float swaying;
 varying flat int kind;
 
-float grain(float n) {
-	return fract(sin(n * 91.17) * 43758.5453);
-}
-
 void vertex() {
+	own_pos = VERTEX;
+	own_nrm = NORMAL;
+	// Every face takes another place of the picture, or the nails of a roof would stand in one line.
+	vec3 way = floor(normalize(NORMAL) * 60.0 + 0.5);
+	own_board = fract(sin(vec2(dot(way, vec3(12.99, 78.23, 37.72)), dot(way, vec3(39.35, 11.14, 83.16)))) * 43758.5453);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	swaying = COLOR.b;
 	if (COLOR.b > 0.0) {
@@ -63,12 +78,19 @@ void fragment() {
 	vec3 nrm = normalize(world_nrm);
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	vec3 c = colour;
-	// Along a wall: one plank is not the next, a sheet is ribbed and rusts in patches.
+	// Along a wall: a sheet is ribbed and rusts in patches.
 	float along = (abs(nrm.x) > abs(nrm.z) ? world_pos.z : world_pos.x);
 	float near = clamp(1.0 - fwidth(along) * 9.0, 0.0, 1.0);
-	if (kind <= 2 && abs(nrm.y) < 0.6) {
-		c *= mix(1.0, 0.74 + 0.44 * grain(floor(along * 4.2)), near);
-		c *= mix(1.0, 0.45, step(0.93, fract(along * 4.2)) * near);
+	if (kind <= 2) {
+		vec3 own = normalize(own_nrm);
+		vec3 across = abs(own.y) > 0.97 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), own));
+		vec3 up = cross(own, across);
+		vec2 uv = vec2(dot(own_pos, across), -dot(own_pos, up)) / WOOD_TILE + own_board;
+		vec3 mean = max(textureLod(wood_albedo, vec2(0.5), 12.0).rgb, vec3(0.004));
+		c *= mix(vec3(1.0), clamp(texture(wood_albedo, uv).rgb / mean, vec3(0.2), vec3(2.0)), wood_detail);
+		vec2 bumps = texture(wood_normal, uv).rg * 2.0 - 1.0;
+		vec3 bent = normalize(own + (across * bumps.x + up * bumps.y) * wood_relief);
+		NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(FRONT_FACING ? bent : -bent, 0.0)).xyz);
 	} else if (kind == 3 || kind == 4) {
 		c *= 1.0 + 0.2 * sin(along * 34.0) * near;
 		float patches = vnoise(world_pos.xz * 1.3 + world_pos.y * 1.9);

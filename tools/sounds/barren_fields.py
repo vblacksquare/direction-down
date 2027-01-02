@@ -1,6 +1,5 @@
 """The sounds of the Barren Fields, made from noise alone (no recording): the dry rustle of somebody pushing through
-the stalks, the rush of a whole field waking with a thud under it, the wind over the bare soil and a door left open
-that knocks in it.
+the stalks, the rush of a whole field waking with a thud under it, and the wind over the land.
 
 Run from the project root:
 
@@ -64,18 +63,6 @@ def wind(seconds, seed):
     return low / np.std(low) * gust + 0.22 * high / np.std(high) * gust * grit
 
 
-def knock(seed):
-    """A plank door against its frame, twice, the second one softer."""
-    rng = np.random.RandomState(seed)
-    seconds = 1.6
-    out = np.zeros(int(seconds * RATE))
-    for at, loud in ((0.05, 1.0), (0.62 + 0.1 * rng.rand(), 0.55)):
-        out += loud * (thud(seconds, at, 118.0, 0.07) + 0.6 * thud(seconds, at, 263.0, 0.035))
-        burst = crackle(rng, seconds, 40, 500.0, 3500.0, lambda t, a=at: 1.0 if abs(t * seconds - a - 0.02) < 0.03 else 0.0)
-        out += loud * 0.5 * burst / max(np.max(np.abs(burst)), 1e-9)
-    return out
-
-
 def write_loop(name, data, peak):
     """At half the rate: nothing of the wind lies above what that holds. Every second sample keeps it a circle."""
     data = data[::2]
@@ -118,12 +105,10 @@ def main():
     write("bf_wake_01.wav", 0.7 * rush + 0.55 * swell + 0.75 * ground, 0.9)
 
     write_loop("amb_barren_loop.wav", wind(16.0, 7), 0.6)
-    for k, seed in enumerate((5, 12, 23)):
-        write("bf_door_%02d.wav" % (k + 1), knock(seed), 0.7)
 
 
 # The sounds made here and what each is made by, for tools/ci/check_sounds.py.
-MAKES = {"bf_rustle": crackle, "bf_wake": thud, "amb_barren": wind, "bf_door": knock}
+MAKES = {"bf_rustle": crackle, "bf_wake": thud, "amb_barren": wind}
 
 
 if __name__ == "__main__":

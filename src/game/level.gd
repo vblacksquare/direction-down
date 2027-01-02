@@ -62,6 +62,9 @@ const BORDER_STEPS_LOW := 8
 ## Past the border the haze closes in: the fog ends this close when fully lost.
 const FOG_LOST_END := 55.0
 const FOG_LOST_BEGIN := 2.0
+## The fog that lies lower than FOG_HEIGHT, and from how far the haze begins where all of it is cleared (clear_fog).
+const FOG_HEIGHT_DENSITY := 0.012
+const CLEAR_BEGIN := 45.0
 const FOG_LOST_CURVE := 0.2
 const FOG_FADE_DISTANCE := 45.0
 ## How fast the fog follows the player (per second).
@@ -146,6 +149,13 @@ var _weather_view: WeatherView
 var _run_seed := 0
 ## The planet burning (show_burning): how far the air has turned, 0 to 1, and to what colours.
 var _burning := {}
+## How many times as light as its own the fog is where the player is (light_fog).
+var _fog_light := 1.0
+## How much of the fog is cleared where the player is, 0 to 1, and round what (clear_fog).
+var _fog_clear := 0.0
+var _fog_clear_at := Vector2.ZERO
+## What the whole picture is multiplied by where the player is (tint_picture).
+var _picture_tint := Color.WHITE
 ## Settings.graphics_revision the level was last dressed for.
 var _graphics_revision := -1
 
@@ -608,18 +618,48 @@ func update_outside(outside: float, delta: float) -> void:
 		return
 	var want := LevelNoise.smooth(0.0, FOG_FADE_DISTANCE, outside)
 	_fog_amount = lerpf(_fog_amount, want, 1.0 - exp(-FOG_FOLLOW * delta))
-	_env.fog_depth_end = lerpf(air.fog_end, minf(FOG_LOST_END, air.fog_end), sqrt(_fog_amount))
-	_env.fog_depth_begin = lerpf(air.fog_begin, FOG_LOST_BEGIN, _fog_amount)
-	_env.fog_depth_curve = lerpf(air.fog_curve, FOG_LOST_CURVE, _fog_amount)
-	_env.fog_density = lerpf(air.fog_max, 1.0, _fog_amount)
-	_env.fog_light_color = air.fog_color.lerp(air.fog_color_lost, _fog_amount)
-	_env.fog_sky_affect = lerpf(0.5, 1.0, _fog_amount)
+	# Where the fog is cleared one is not lost in it, and the haze begins farther off.
+	var lost := _fog_amount * (1.0 - _fog_clear)
+	var left := 1.0 - _fog_clear
+	_env.fog_depth_end = lerpf(air.fog_end, minf(FOG_LOST_END, air.fog_end), sqrt(lost))
+	_env.fog_depth_begin = lerpf(lerpf(air.fog_begin, FOG_LOST_BEGIN, lost), maxf(air.fog_begin, CLEAR_BEGIN), _fog_clear)
+	_env.fog_depth_curve = lerpf(air.fog_curve, FOG_LOST_CURVE, lost)
+	_env.fog_density = lerpf(air.fog_max, 1.0, lost)
+	_env.fog_height_density = FOG_HEIGHT_DENSITY * left
+	_env.fog_light_color = air.fog_color.lerp(air.fog_color_lost, lost) * _fog_light
+	_env.fog_sky_affect = lerpf(0.5, 1.0, lost)
+	if _mist_mat:
+		_mist_mat.density = air.mist_density * left
+	var tint: Color = air.tint * _picture_tint
+	if _ramp.gradient.get_color(1) != tint:
+		_ramp.gradient.set_color(1, tint)
 	# Darkens along with the haze: the two stay one fog.
 	if _border_mat:
-		_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, _fog_amount * 0.7))
+		_border_mat.set_shader_parameter("color", air.border_color.lerp(air.fog_color_lost, lost * 0.7) * _fog_light)
+		_border_mat.set_shader_parameter("opened", _fog_clear)
+		_border_mat.set_shader_parameter("opened_at", _fog_clear_at)
 	if _env.volumetric_fog_enabled:
-		_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, _fog_amount)
+		_env.volumetric_fog_density = lerpf(air.mist_air, air.mist_air_lost, lost) * left
 	_turn_air()
+
+
+## Client: the fog and the haze so many times as light as the planet's own, 1 for as they are: for a place out there that
+## has a light of its own. It lasts until it is set again.
+func light_fog(times: float) -> void:
+	_fog_light = maxf(times, 0.0)
+
+
+## Client: so much of the fog, 0 to 1, is gone for the player, and of the haze past the border round `at`: for a place
+## out there that the fog keeps off. It lasts until it is set again.
+func clear_fog(share: float, at: Vector3 = Vector3.ZERO) -> void:
+	_fog_clear = clampf(share, 0.0, 1.0)
+	_fog_clear_at = Vector2(at.x, at.z)
+
+
+## Client: the light of the whole scene, sky too, takes this colour: the picture is multiplied by it, on top of the
+## planet's own tint. White puts it back. For a place that changes the light round itself. It lasts until it is set again.
+func tint_picture(color: Color) -> void:
+	_picture_tint = color
 
 
 ## Client: the air and the light of the planet burning, over the planet's own (Hellfire.air). look: {"amount": 0 to
@@ -878,8 +918,8 @@ static func terrain_chunks(p_layout: LevelGenerator.Layout, parallel: bool) -> A
 	var out: Array = []
 	out.resize(across * across)
 	LevelTerrain.each(out.size(), func(index: int) -> void:
-		var gx0 := index % across * CHUNK
-		var gz0 := index / across * CHUNK
+		var gx0 := posmod(index, across) * CHUNK
+		var gz0 := int(float(index) / across) * CHUNK
 		var w := mini(CHUNK, quads - gx0)
 		var d := mini(CHUNK, quads - gz0)
 		var faces := PackedVector3Array()
@@ -936,8 +976,8 @@ static func vault_collision(p_layout: LevelGenerator.Layout, parallel: bool) -> 
 	var out: Array = []
 	out.resize(across * across)
 	LevelTerrain.each(out.size(), func(index: int) -> void:
-		var gx0 := index % across * CHUNK
-		var gz0 := index / across * CHUNK
+		var gx0 := posmod(index, across) * CHUNK
+		var gz0 := int(float(index) / across) * CHUNK
 		var faces := PackedVector3Array()
 		for j in mini(CHUNK, quads - gz0):
 			for i in mini(CHUNK, quads - gx0):
@@ -1089,7 +1129,7 @@ func in_roof(p: Vector3) -> bool:
 	if roofs.is_empty():
 		return false
 	var r: Variant = roofs.get(k)
-	return r != null and p.y >= (r as Vector2).x and p.y <= (r as Vector2).y
+	return typeof(r) != TYPE_NIL and p.y >= (r as Vector2).x and p.y <= (r as Vector2).y
 
 
 ## Where the roof or the vault over (x, z) begins, for a body `tall` metres high to stay under; INF with nothing there.
@@ -1101,7 +1141,7 @@ func ceiling(x: float, z: float, tall: float) -> float:
 	var k := _cell_of(x, z)
 	var over := vault[k] if k >= 0 and not vault.is_empty() else INF
 	var r: Variant = roofs.get(k)
-	if r == null or (r as Vector2).x - height_at(x, z) < tall + 0.3:
+	if typeof(r) == TYPE_NIL or (r as Vector2).x - height_at(x, z) < tall + 0.3:
 		return over
 	return minf(over, (r as Vector2).x)
 
@@ -1109,7 +1149,7 @@ func ceiling(x: float, z: float, tall: float) -> float:
 ## Whether `p` is on top of (or above) a roof. Nothing is over the vault.
 func over_roof(p: Vector3) -> bool:
 	var r: Variant = roofs.get(_cell_of(p.x, p.z))
-	return r != null and p.y >= (r as Vector2).y
+	return typeof(r) != TYPE_NIL and p.y >= (r as Vector2).y
 
 
 ## `p`, brought down under the roof over it if a body `tall` metres high would not fit under the roof from there.
@@ -1420,7 +1460,7 @@ func _environment() -> void:
 	_env.fog_depth_curve = air.fog_curve
 	_env.fog_sky_affect = 0.5
 	_env.fog_height = 3.0
-	_env.fog_height_density = 0.012
+	_env.fog_height_density = FOG_HEIGHT_DENSITY
 	_env.adjustment_enabled = true
 	_ramp = _cool_tint()
 	_env.adjustment_color_correction = _ramp

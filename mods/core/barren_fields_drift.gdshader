@@ -9,7 +9,7 @@ render_mode cull_disabled;
 
 // How far a metre of it swings.
 uniform float swing = 1.0;
-// Dust has no edge: where the vertex colour's alpha falls, only grains of it are left (barren_fields_tilth.gd).
+// Dust has no edge: where the vertex colour's alpha falls, only grains of it are left (barren_fields_dust.gd).
 uniform bool ragged = false;
 
 varying float cover;

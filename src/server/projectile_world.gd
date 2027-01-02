@@ -395,12 +395,21 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 	var far := r + enemies.max_radius * EnemyBody.THICK + 0.01
 	# An ally's shots never stop in allies, a player's only with friendly fire. With teams, another team's are fair game.
 	var spare := enemies.sides.allies > 0 and (owner[i] < 0 or not world.friendly_fire or world.teams.active)
+	var lying := not enemies.laid.is_empty()
+	if lying:
+		for e: int in enemies.laid:
+			if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS and _passes(i, e)):
+				continue
+			var gap := enemies.body_at(e, p).distance_to(p) - r - enemies.thick_of(e)
+			if gap <= best_gap and not _has_met(i, {"kind": "enemy", "id": e}):
+				best = e
+				best_gap = gap
 	if count < INDEX_FROM:
 		for e in enemies.size:
 			if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS and _passes(i, e)):
 				continue
 			var q := enemies.pos[e]
-			if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
+			if absf(q.x - p.x) > far or absf(q.z - p.z) > far or (lying and enemies.laid.has(e)):
 				continue
 			var gap := enemies.core_at(e, p.y).distance_to(p) - r - enemies.radius_of(e) * EnemyBody.THICK
 			if gap <= best_gap and not _has_met(i, {"kind": "enemy", "id": e}):
@@ -414,7 +423,7 @@ func _body_at(i: int, p: Vector3, r: float, targets: Array) -> Dictionary:
 					if enemies.alive[e] == 0 or (spare and enemies.sides.side[e] == EnemySides.PLAYERS and _passes(i, e)):
 						continue
 					var q := enemies.pos[e]
-					if absf(q.x - p.x) > far or absf(q.z - p.z) > far:
+					if absf(q.x - p.x) > far or absf(q.z - p.z) > far or (lying and enemies.laid.has(e)):
 						continue
 					var gap := enemies.core_at(e, p.y).distance_to(p) - r - enemies.radius_of(e) * EnemyBody.THICK
 					if (gap < best_gap or (gap == best_gap and e > best)) and not _has_met(i, {"kind": "enemy", "id": e}):
@@ -429,7 +438,7 @@ func _entity_body(i: int, p: Vector3, r: float) -> Dictionary:
 	var spare := not (owner[i] > 0 and world.friendly_fire)
 	var of_team := world.teams.of_body(world.decode_ref(owner[i]))
 	for body in world.entities.around(p, r, team[i], spare, of_team):
-		if body.id != own and not _has_met(i, body):
+		if int(body.id) != own and not _has_met(i, body):
 			return body
 	return {}
 
@@ -453,7 +462,7 @@ func _side_body(i: int, p: Vector3, r: float) -> Dictionary:
 	var of_team := world.teams.of_body(world.decode_ref(owner[i])) if world.teams.active else ""
 	for e: int in among:
 		if enemies.alive[e] == 1 and (sides.side[e] != team[i] or Teams.apart(of_team, sides.team_id(e))) \
-				and enemies.core_at(e, p.y).distance_to(p) <= r + enemies.radius_of(e) * EnemyBody.THICK \
+				and enemies.body_at(e, p).distance_to(p) <= r + enemies.thick_of(e) \
 				and not _has_met(i, {"kind": "enemy", "id": e}):
 			return {"kind": "enemy", "id": e}
 	return {}
@@ -472,7 +481,7 @@ func index_enemies() -> void:
 		var q := enemies.pos[e]
 		var key := floori(q.z / INDEX_CELL) * INDEX_ROW + floori(q.x / INDEX_CELL)
 		var list: Variant = near.get(key)
-		if list == null:
+		if typeof(list) == TYPE_NIL:
 			near[key] = [e]
 		else:
 			(list as Array).append(e)

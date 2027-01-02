@@ -71,10 +71,48 @@ func _run() -> void:
 	_check("the enemies' map lies on the stone (not: %s)" % [crooked], crooked.size(), 0)
 	if _body:
 		_body.free()
+	_check_softened()
 	_check_level()
 	await _check_spear()
 	print("[test] solid_pieces: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## A model with softened edges is as large as what it is solid as (its .sharp.res is not left from another model), and
+## one that a mod has put in its place is solid as the mod drew it.
+func _check_softened() -> void:
+	var off: Array[String] = []
+	var checked := 0
+	var planets: Array = [null]
+	planets.append_array(Content.planets.values())
+	var seen: Dictionary = {}
+	for planet in planets:
+		for piece: LevelPieceDef in PlanetDef.pieces_of(planet):
+			if piece.glb == "" or seen.has(piece.glb) or not ResourceLoader.exists(piece.glb.get_basename() + PieceSolid.SHARP):
+				continue
+			seen[piece.glb] = true
+			checked += 1
+			var scene := ModFiles.scene(piece.glb)
+			var drawn := _box(PieceSolid._faces(scene))
+			var solid := _box(PieceSolid.faces_of(piece.glb, scene))
+			# A boulder's foot goes down into the ground (soft_edges.py), nothing comes out anywhere else.
+			var room := solid.grow(0.2).expand(solid.position - Vector3(0.0, 0.45, 0.0))
+			if not room.encloses(drawn) or not drawn.grow(0.6).encloses(solid):
+				off.append(piece.id)
+			if checked == 1:
+				ModResourceLoader._packed[piece.glb] = true
+				_check("a mod's own model is solid as it is drawn", PieceSolid.faces_of(piece.glb, scene) == PieceSolid._faces(scene), true)
+				ModResourceLoader._packed.erase(piece.glb)
+				_check("... and the game's as it was when sharp", PieceSolid.faces_of(piece.glb, scene) == PieceSolid._faces(scene), false)
+	_check("softened models were looked at (%d)" % checked, checked > 300, true)
+	_check("softened models fit what they are solid as (not: %s)" % [off], off.size(), 0)
+
+
+static func _box(faces: PackedVector3Array) -> AABB:
+	var out := AABB(faces[0], Vector3.ZERO)
+	for v in faces:
+		out = out.expand(v)
+	return out
 
 
 ## In the level itself: where a turned piece's cell says stone, a ray down meets stone at that height.

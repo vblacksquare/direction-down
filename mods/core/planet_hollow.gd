@@ -8,6 +8,7 @@ const HollowLook := preload("hollow_look.gd")
 const HollowTeeth := preload("hollow_teeth.gd")
 const HollowWell := preload("hollow_well.gd")
 const AltarContent := preload("altars.gd")
+const Trees := preload("tree_dress.gd")
 
 const ID := "hollow"
 const DIR := "level/hollow"
@@ -44,9 +45,17 @@ const AMBIENCE := ["hw_deep", "hw_drop", "hw_rubble", "hw_creak", "hw_drops_wet"
 const LIFE := ["hw_motes", "hw_dust"]
 
 
+## The one sapling under the fallen roof: a thin stem and leaves paled by a light that reaches them seldom.
+const TREES := {
+	"bark": {"tint": Vector3(1.15, 1.08, 0.98), "moss_amount": 0.3},
+	"leaf": {"leaf_dark": Color(0.2, 0.27, 0.17), "leaf_mid": Color(0.4, 0.5, 0.29), "leaf_lit": Color(0.65, 0.72, 0.43)},
+}
+
+
 static func register(api: ModApi) -> void:
 	_sounds(api)
 	_moods(api)
+	Trees.register(api, ID, TREES)
 	# Out of the journey until it is finished.
 	api.planet({"id": ID, "journey_order": 300, "atmosphere": AIR, "rules": RULES, "common_pieces": false,
 		"blocks": DIR, "merge_pieces": true, "generator": HollowPlan.generate, "generator_threaded": true,

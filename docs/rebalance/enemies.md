@@ -31,7 +31,6 @@ hero and what else it does; a plain walker is 1.
 | Grabber | 150 | 748 | 0.9 | 14.3 | 18 | 1.26 | 14 |
 | Spitter * | 65 | 343 | 1.7 | 12.0 | 42 | 1.16 | 10 |
 | Locust (3.5 of them) | 55 | 278 | 1.2 | 24.6 | 30 | 1.22 | 6 each |
-| Cockerel | 160 | 520 | 1.5 | 20.5 | 20 | 0.97 | 15 |
 | Icebreaker | 170 | 540 | 1.1 | 15.8 | 20 | 1.27 | 15 |
 | Rimeling | 80 | 692 | 1.0 | 11.2 | 16 → 14 | 1.43 → 1.25 | 12 → 11 |
 | Hanger | 90 | 462 | 1.15 | 11.1 | 12 | 1.08 | 9 |
@@ -74,7 +73,6 @@ is awake (48% before). No small enemy went over 60 health.
 | Grabber | 0.9 | Strikes from 9 m under the feet and holds; slow, lies waiting, its ring can be jumped |
 | Spitter | 1.7 | Shoots from 23 m, splash, climbs to a perch; a slow lob |
 | Locust | 1.2 | Leaps 15 m and backs off; the leap is warned |
-| Cockerel | 1.5 | A shield in front and a crow that hurries those around |
 | Icebreaker | 1.1 | A crack to 13 m, hard to control; slow |
 | Rimeling | 1.0 | Very fast rushes, stands still between them |
 | Hanger | 1.15 | An opening blow of 26 from above |

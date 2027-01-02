@@ -245,7 +245,7 @@ func _stinger(turn: EnemyTurn) -> bool:
 	if turn.distance > DIVE_FAR - 2.0:
 		turn.direction = to
 		return true
-	var side := 1.0 if turn.enemy % 2 == 0 else -1.0
+	var side := 1.0 if (turn.enemy & 1) == 0 else -1.0
 	var out := clampf((turn.distance - STINGER_RING) / 4.0, -1.0, 1.0)
 	turn.direction = (to.rotated(Vector3.UP, side * PI * 0.5) + to * out).normalized() * 0.7
 	return true
@@ -257,13 +257,13 @@ func _shelter(turn: EnemyTurn) -> Vector3:
 	var e := turn.world.enemies
 	var memory := turn.memory
 	memory.look = float(memory.get("look", 0.0)) - turn.delta
-	if memory.look <= 0.0:
-		memory.look = 1.0 + float(turn.enemy % 7) * 0.05
+	if float(memory.look) <= 0.0:
+		memory.look = 1.0 + float(posmod(turn.enemy, 7)) * 0.05
 		var found := turn.world.enemy_roles.guard_near(turn.position, SHELTER_REACH, turn.enemy)
 		memory.guard = found
 		memory.gen = e.gen[found] if found >= 0 else 0
 	var guard: int = memory.get("guard", -1)
-	if guard < 0 or e.alive[guard] == 0 or e.gen[guard] != memory.gen:
+	if guard < 0 or e.alive[guard] == 0 or e.gen[guard] != int(memory.gen):
 		return Vector3.ZERO
 	var spot := e.pos[guard] - PlayerMotor.aim_dir(e.yaw[guard], 0.0) * SHELTER_BEHIND
 	var to := spot - turn.position

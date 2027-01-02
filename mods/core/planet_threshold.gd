@@ -1,7 +1,8 @@
 extends RefCounted
 ## The last stage of the chapter, the Threshold: the station of those who guarded the living planets, hanging over a
 ## black hole that has been swallowing it for longer than anyone remembers. One still holds it: the boss
-## "threshold_holder". Every run that flies on after its fourth planet comes here, and nowhere from here.
+## "threshold_holder". No ship flies here: the way in is the altar hidden in the fog of an earlier planet
+## (void_altar.gd), and nothing follows.
 
 const Site := preload("threshold_site.gd")
 const Hole := preload("threshold_hole.gd")
@@ -19,8 +20,8 @@ const FAUNA := {"golem": 0.2, "wisp": 0.2, "spider": 0.5, "hollow_listener": 0.2
 
 
 static func register(api: ModApi) -> void:
-	# Out of the draw: the journey comes here by itself, after the planets of a round.
-	api.planet({"id": ID, "journey_order": -1, "journey_end": true, "rules": Plan.RULES, "common_pieces": false,
+	# Out of the draw and off the ship's way: only the hidden altar leads here.
+	api.planet({"id": ID, "journey_order": -1, "journey_end": true, "journey_hidden": true, "rules": Plan.RULES, "common_pieces": false,
 		"blocks": DIR, "merge_pieces": true, "generator": Plan.generate, "generator_threaded": true, "fauna": FAUNA,
 		"weather": {"clear": 1.0}, "weather_change": 0.0, "boss": Site.BOSS, "atmosphere": Air.AIR,
 		"ambience": Sounds.AMBIENCE, "ambient_life": Sounds.LIFE})

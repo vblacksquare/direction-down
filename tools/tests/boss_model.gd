@@ -5,6 +5,7 @@ extends Node
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/boss_model.gd
 
+const Walker := preload("res://tools/tests/lib/walking_boss.gd")
 const DT := 1.0 / 30.0
 
 var _world: World
@@ -18,6 +19,7 @@ var _failed := 0
 
 func _ready() -> void:
 	Mods.load_all("server")
+	Walker.install()  # the shapes "vines" and "wave" are checked with its attacks
 	_world = World.new()
 	add_child(_world)
 	_world.setup_server(1)
@@ -50,9 +52,9 @@ func _check_model() -> void:
 		triangles += (mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	var golem := Models.mesh((Content.enemies["golem"] as EnemyDef).model).get_faces().size() / 3
 	_check("more detailed than a golem (%d and %d triangles)" % [triangles, golem], triangles > golem * 3 / 2, true)
-	_check("... and still low-poly", triangles < 7000, true)
+	_check("... and still low-poly", triangles < 9000, true)
 	_check("stands as tall as modelled", _anim.height, _def.height, 0.05)
-	_check("towers over a golem", [_def.radius, _def.height], [2.4, 10.6])
+	_check("towers over a golem", [_def.radius, _def.height], [1.9, 10.6])
 	_check("the vertex animation data reads", Models.vat_texture(_anim) != null, true)
 	var colored := 0
 	for i in mesh.get_surface_count():
@@ -70,9 +72,9 @@ func _check_model() -> void:
 
 
 func _check_timings() -> void:
-	for state: String in ["idle", "walk", "attack", "death"]:
+	for state: String in ["idle", "attack", "death"]:
 		_check("has its own %s" % state, _anim.has_own(state), true)
-	_check("walks at its own speed", _def.speed, _anim.move.speed, 0.1)
+	_check("it stands where it grew", [_anim.has_own("walk"), _def.speed], [false, 0.0])
 	var seen := 0
 	for attack: EnemyAttackDef in Content.enemy_attacks.values():
 		if not attack.id.begins_with("treant_") or attack.anim == "":
@@ -84,27 +86,29 @@ func _check_timings() -> void:
 			continue
 		_check("... which strikes with the telegraph", _anim.socket_of(attack.anim).get("time", -1.0),
 			attack.windup, 0.001)
-		if attack.duration > 0.0 and attack.shape in ["wave", "vines", "treant_grove"]:
+		if attack.id in ["treant_fall", "treant_roots", "treant_sink"]:
 			var loop: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_loop")
 			var end: EnemyAnim.Clip = _anim.clips.get(attack.anim + "_end")
 			_check("... loops while active", loop != null and loop.loop, true)
-			_check("... and ends in the recovery", end.duration() if end else -1.0, attack.recover, 0.05)
+			if attack.id == "treant_sink":
+				_check("... and does not rise from there", end, null)
+			else:
+				_check("... and ends in the recovery", end.duration() if end else -1.0, attack.recover, 0.05)
 		else:
 			_check("... and lasts until it has recovered", clip.duration(), attack.windup + attack.recover, 0.05)
-	_check("every attack with a clip checked", seen, 8)
+	_check("every attack with a clip checked", seen, 5)
 
 
 func _check_cast_anim() -> void:
-	var slam: EnemyAnim.Clip = _anim.clips["swipe_left"]
-	_check("a cast starts at the clip's start", CastAnim.at(_anim, "swipe_left", 0.95, 0.0, 0.0), [slam, 0.0])
-	_check("... strikes on time", CastAnim.at(_anim, "swipe_left", 0.95, 0.0, 0.95)[1], 0.95, 0.001)
-	_check("... a longer windup stretches it", CastAnim.at(_anim, "swipe_left", 1.9, 0.0, 0.95)[1], 0.475, 0.001)
-	_check("... and it ends", CastAnim.at(_anim, "swipe_left", 0.95, 0.0, 1.8), [])
-	_check("vines loop while active", CastAnim.at(_anim, "vines", 1.5, 6.0, 4.0)[0], _anim.clips["vines_loop"])
-	_check("... then end", CastAnim.at(_anim, "vines", 1.5, 6.0, 8.0)[0], _anim.clips["vines_end"])
-	_check("... and are over", CastAnim.at(_anim, "vines", 1.5, 6.0, 8.3), [])
-	_check("a joiner mid-vines sees the loop", CastAnim.at(_anim, "vines", 0.0, 3.0, 0.5)[0],
-		_anim.clips["vines_loop"])
+	var burst: EnemyAnim.Clip = _anim.clips["burst"]
+	_check("a cast starts at the clip's start", CastAnim.at(_anim, "burst", 1.6, 0.0, 0.0), [burst, 0.0])
+	_check("... strikes on time", CastAnim.at(_anim, "burst", 1.6, 0.0, 1.6)[1], 1.6, 0.001)
+	_check("... a longer windup stretches it", CastAnim.at(_anim, "burst", 3.2, 0.0, 1.6)[1], 0.8, 0.001)
+	_check("... and it ends", CastAnim.at(_anim, "burst", 1.6, 0.0, 3.0), [])
+	_check("fallen, it lies", CastAnim.at(_anim, "fall", 2.4, 6.0, 5.0)[0], _anim.clips["fall_loop"])
+	_check("... then rises", CastAnim.at(_anim, "fall", 2.4, 6.0, 8.9)[0], _anim.clips["fall_end"])
+	_check("... and is over it", CastAnim.at(_anim, "fall", 2.4, 6.0, 10.3), [])
+	_check("a joiner sees it lie", CastAnim.at(_anim, "fall", 0.0, 3.0, 0.5)[0], _anim.clips["fall_loop"])
 	_check("no clip, no cast", CastAnim.at(_anim, "nothing", 1.0, 0.0, 0.0), [])
 
 
@@ -146,18 +150,18 @@ func _check_view() -> void:
 	_show(5, "rotten_treant")
 	_run(0.2)
 	_check("standing, it idles", _clip(5), _anim.idle)
-	_view.casts.casts[5] = EnemyCasts.make("swipe_left", 0.95)
+	_view.casts.casts[5] = EnemyCasts.make("burst", 1.6)
 	_show(5, "rotten_treant", 1)  # the server counts the cast as an attack
-	_run(0.5)
-	_check("a cast plays its clip, not the basic attack", _clip(5), _anim.clips["swipe_left"])
+	_run(1.0)
+	_check("a cast plays its clip, not the basic attack", _clip(5), _anim.clips["burst"])
 	var rest: float = _def.charge.rest[0]
 	_check("... and its light rises to the blow", _light(5) > rest * 1.2, true)
-	_run(1.5)
+	_run(2.2)
 	_check("... and gives way to standing", _clip(5), _anim.idle)
 	_check("... the light sunk again", _light(5), rest, rest * 0.2)
 	_show(5, "rotten_treant", 2)
 	_run(0.2)
-	_check("a blow without a telegraph swipes", _clip(5), _anim.attack)
+	_check("a blow without a telegraph has a clip too", _clip(5), _anim.attack)
 	_run(2.0)
 	_view.react(5, "roar")
 	_run(0.2)
@@ -210,12 +214,8 @@ func _check_bearings() -> void:
 	_run(3.0)
 	_check("... and stoops", _clip(5), _anim.clips["idle@2"])
 	_view.cur[5][4] = 0.2
-	_view.cur[5][11] = 2.7
 	_run(0.1)
-	_check("nearly dead and walking", _clip(5), _anim.clips["walk@3"])
-	_view.cur[5][11] = 0.0
-	_run(3.0)
-	_check("it roars once it stands", _clip(5) in [_anim.clips["roar"], _anim.clips["idle@3"]], true)
+	_check("nearly dead, it roars again", _clip(5), _anim.clips["roar"])
 	_run(3.0)
 	_check("... and can barely stand", _clip(5), _anim.clips["idle@3"])
 	_view.cur[5][4] = 1.0
@@ -248,16 +248,19 @@ func _check_boss_view() -> void:
 	_check("... and lands as the boss", [_view.casts.figures.size(), _clip(3)], [0, _anim.clips["arrival"]])
 	_run(1.0)
 	_boss_view.end_telegraphs([1])
-	_boss_view.add_telegraph(telegraph.call(2, "treant_vines", 3, 1.5, 6.0))
+	_boss_view.add_telegraph(telegraph.call(2, "walker_vines", 3, 1.5, 6.0))
 	_show(4, "spider")
 	_run(3.0)
 	_check_vines()
-	_check("a telegraph starts the caster's clip", _clip(3), _anim.clips["vines_loop"])
 	_boss_view.end_telegraphs([2])
+	_boss_view.add_telegraph(telegraph.call(4, "treant_fall", 3, 2.4, 3.0))
+	_run(3.0)
+	_check("a telegraph starts the caster's clip", _clip(3), _anim.clips["fall_loop"])
+	_boss_view.end_telegraphs([4])
 	_run(0.1)
-	_check("vines cut short: it rises", _clip(3), _anim.clips["vines_end"])
-	_run(1.0)
-	_boss_view.add_telegraph(telegraph.call(3, "treant_slam", 3, 1.35, 1.5))
+	_check("cut short: it rises", _clip(3), _anim.clips["fall_end"])
+	_run(2.0)
+	_boss_view.add_telegraph(telegraph.call(3, "walker_slam", 3, 1.35, 1.5))
 	_check_wave()
 	_boss_view.end_telegraphs([3])
 	_view.cur.erase(4)
@@ -279,7 +282,7 @@ func _check_vines() -> void:
 		[true, false])
 	_check("... out of the ground, thorns and all", vines._mesh.get_surface_count(), 2)
 	_check("... ending round it", vines._path(vines.vines[0], 1.0)[-1].distance_to(vines.vines[0].tip) < 1.0, true)
-	_boss_view.add_telegraph({"id": 9, "attack": "treant_throw", "enemy": 4, "shape": "circle", "flown": true,
+	_boss_view.add_telegraph({"id": 9, "attack": "walker_throw", "enemy": 4, "shape": "circle", "flown": true,
 		"points": [_world.boss_fight.point()], "yaw": 0.0, "radius": 3.0, "windup": 0.9, "active": 0.0, "sound": ""})
 	_check("thrown, it is let go", vines.vines[0].freed >= 0.0, true)
 	_boss_view._process(GrabVines.SINK + 0.1)

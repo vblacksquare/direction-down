@@ -1,8 +1,9 @@
 extends Node
-## The journey's end (PlanetDef.journey_end, the Threshold): over a thousand seeds four different planets and then the
-## end, always; nothing is flown to from it. Without such a planet round follows round as before, a mod's route and a
-## mode with a planet of its own go on as before, runs saved under the old rounds come to the end. Exits with code 1 if
-## a check fails.
+## The journey's end (PlanetDef.journey_end). The game's, the Threshold, is hidden (journey_hidden): the ship never flies
+## there, the fifth stage is a planet like the others (the way there is the altar, see void_altar.gd). With an end on
+## the ship's way, as a mod may have it: over a thousand seeds four different planets and then the end, always; nothing
+## is flown to from it. Without such a planet round follows round as before, a mod's route and a mode with a planet of
+## its own go on as before, runs saved under the old rounds come to the end. Exits with code 1 if a check fails.
 ##
 ## Usage: godot --headless --path . --script res://tools/tests/run.gd -- res://tools/tests/chapter_end.gd
 
@@ -20,7 +21,10 @@ func _ready() -> void:
 	add_child(_world)
 	_world.setup_server(1)
 	_world.set_physics_process(false)
-	_check("the game has one end, the Threshold", Journey.ends(), [END] as Array[String])
+	_check_hidden()
+	# From here on the Threshold stands for an end the ship flies to.
+	(Content.planets[END] as PlanetDef).journey_hidden = false
+	_check("an end on the ship's way", Journey.ends(), [END] as Array[String])
 	_check("... which is not drawn among the planets", Journey.route().has(END), false)
 	_check_every_seed()
 	_check_server_walk()
@@ -35,6 +39,31 @@ func _ready() -> void:
 	_check_music()
 	print("[test] chapter_end: %s" % ("ok" if _failed == 0 else "%d failed" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The game as it is: no ship goes to the Threshold, and nothing goes on from it.
+func _check_hidden() -> void:
+	_check("the game's end is not on the ship's way", [Journey.ends(), Journey.route().has(END)],
+		[[] as Array[String], false])
+	var pool := Journey.route()
+	var wrong := {}
+	for run_seed in SEEDS:
+		var route := _route_of(run_seed, 9)
+		if route.any(func(id: String) -> bool: return not pool.has(id)):
+			wrong.get_or_add("not a planet of the story", run_seed)
+		if route[4] == route[3] or route[4] != "" and not (Content.planets[route[4]] as PlanetDef).green:
+			wrong.get_or_add("the fifth is not a green planet other than the fourth", run_seed)
+		for stage in 8:
+			var info := {"stage": stage, "planet": route[stage], "run": run_seed}
+			if not Journey.goes_on(info) or Journey.next_is_end(info) or Journey.planet_after(info) != route[stage + 1]:
+				wrong.get_or_add("the ship does not fly on to the next planet", run_seed)
+	_check("%d seeds: the fifth stage is a planet like the others, and so on" % SEEDS, wrong, {})
+	var there := {"stage": 4, "planet": END, "run": 1, "cleared": 3}
+	_check("at the Threshold the journey is over all the same", [Journey.over_at(there), Journey.goes_on(there)],
+		[true, false])
+	_check("... and it belongs to no round", [Journey.place_of(4, null, END), JourneyLabel.text_of(there)],
+		[Vector2i(0, 4), Describe.t("HUD_STAGE_CLEARED") % [5, 3]])
+	_check("... unlike the fifth planet", Journey.place_of(4), Vector2i(1, 0))
 
 
 static func _route_of(run_seed: int, stages: int) -> Array:

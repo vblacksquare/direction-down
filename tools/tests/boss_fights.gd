@@ -105,7 +105,7 @@ func _check_called() -> void:
 	_check("... and its hook names the fight", _heard, [["boss.phase", keeper, "test_phased"]])
 	_check("... its attacks too", "keeper_surge" in _world.enemy_attacks.attacks_of(keeper_slot), true)
 	_quiet()
-	_cast("treant_slam", tree_slot)
+	_cast("treant_fall", tree_slot)
 	_cast("keeper_claw", keeper_slot)
 	_heard.clear()
 	_finales.clear()
@@ -114,7 +114,7 @@ func _check_called() -> void:
 	_check("... heard with its fight", _heard, [["boss.killed", keeper, "test_phased"]])
 	_check("... nothing follows a called fight", [_finales, _world.run_over], [[], false])
 	_check("... the other's attack goes on", _world.enemy_attacks.casts.map(func(c: Dictionary) -> String:
-		return c.def.id), ["treant_slam"])
+		return c.def.id), ["treant_fall"])
 	_check("... its reward is thrown", _world.pickups.list.values().filter(
 		func(p: Dictionary) -> bool: return p.item == "keeper_chain").size(), 2)
 	_check("... no shard of a dead star on the ground", _world.pickups.list.values().filter(
@@ -244,7 +244,8 @@ func _check_point_moves() -> void:
 	boss.main.position += Vector3(60.0, 0.0, 0.0)
 	_tick(4.0)
 	var at := _world.enemies.pos[boss.slot]
-	_check("the point's boss comes where the point is now", Vector2(at.x - boss.point().x, at.z - boss.point().z).length(),
+	var there := boss.arrival_point("rotten_treant")
+	_check("the point's boss comes where the point is now", Vector2(at.x - there.x, at.z - there.z).length(),
 		0.0, 1.0)
 	_clear()
 

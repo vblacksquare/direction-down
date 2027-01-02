@@ -67,18 +67,18 @@ static func _trigger(world: World, p: Player, id: String) -> Trigger:
 func _sword() -> void:
 	var reach := {"reach": Toll.BLADE_LEVELS.reach}
 	# The wide blow comes after any two cuts and its light goes on without him.
-	_blade("blade_wave", {"damage": [40.0, 1.25], "wide_damage": [70.0, 2.25], "shot": [42.0, 1.5], "range": [14.0, 0.0, "UNIT_METRES", 24.0]}.merged(reach),
+	_blade("blade_wave", {"damage": [45.0, 1.25], "wide_damage": [79.0, 2.25], "shot": [48.0, 1.5], "range": [14.0, 0.0, "UNIT_METRES", 24.0]}.merged(reach),
 		{"steady": true, "landed": _wave})
 	# One blow, from above, into the ground.
-	_blade("blade_slab", {"damage": [75.0, 2.0], "radius": [3.0, 0.05, "UNIT_METRES", 5.0], "stun_time": [0.5, 0.0, "UNIT_SECONDS", 1.5]},
+	_blade("blade_slab", {"damage": [86.0, 2.0], "radius": [3.0, 0.05, "UNIT_METRES", 5.0], "stun_time": [0.5, 0.0, "UNIT_SECONDS", 1.5]},
 		{"one": true, "from_above": true, "period": [1.9, 1.9, 1.9], "lands": [0.75, 0.75, 0.75], "pace": Toll.LANDS[Toll.Blow.CUT] / 0.75, "whom": _under_slab, "landed": _slab})
 	# A notched edge: weaker blows that go on hurting after he has gone.
-	_blade("blade_wounds", {"damage": [30.0, 1.0], "wide_damage": [50.0, 1.75], "bleed": [5.4, 0.2]}.merged(reach), {"landed": _wounds})
+	_blade("blade_wounds", {"damage": [34.0, 1.0], "wide_damage": [57.0, 1.75], "bleed": [6.1, 0.2]}.merged(reach), {"landed": _wounds})
 	# The sword finds its way itself: a blow that would not reach takes him along.
 	_blade("blade_leap", {"damage": Toll.BLADE_LEVELS.damage, "wide_damage": Toll.BLADE_LEVELS.wide_damage, "range": [7.0, 0.25, "UNIT_METRES", 12.0]}
 		.merged(reach), {"before": _leap})
 	# Whoever he was a moment ago strikes once more.
-	_blade("blade_echo", {"damage": [40.0, 1.25], "wide_damage": [68.0, 2.0], "share": [30.0, 1.0, "%", 70.0]}.merged(reach), {"landed": _echo})
+	_blade("blade_echo", {"damage": [45.0, 1.25], "wide_damage": [77.0, 2.0], "share": [30.0, 1.0, "%", 70.0]}.merged(reach), {"landed": _echo})
 
 
 func _blade(id: String, numbers: Dictionary, how: Dictionary) -> void:
@@ -306,7 +306,7 @@ func _run() -> void:
 	# Not only out of harm's way: out of sight, and faster.
 	_passive("toll_run", "run_shroud", {"time": [5.0, 0.0, "UNIT_SECONDS"], "speed": [40.0, 2.0, "%", 80.0]}.merged(run), stats.merged({"triggers": {"tick": _unseen}}))
 	# The blow that comes out of the run is the one they do not get up from.
-	_passive("toll_run", "run_ambush", {"share": [110.0, 6.0, "%"]}.merged(run), stats.merged({"triggers": {"tick": _lurk, "damage_bonus": _ambush, "hit": _ambushed}}))
+	_passive("toll_run", "run_ambush", {"share": [95.0, 6.0, "%"]}.merged(run), stats.merged({"triggers": {"tick": _lurk, "damage_bonus": _ambush, "hit": _ambushed}}))
 	# Being dead does him good.
 	_passive("toll_run", "run_rest", {"heal": [8.0, 0.4], "rest": [4.5, -0.1, "UNIT_SECONDS", 3.5]}.merged(run), stats.merged({"triggers": {"tick": _mend}}))
 
@@ -374,26 +374,26 @@ func _mend(t: Trigger) -> void:
 
 func _debt() -> void:
 	var owes := {"hurt": toll.owe}
-	var debt := {"share": Toll.DEBT_LEVELS.share, "amp": Toll.DEBT_LEVELS.amp, "burn": Toll.DEBT_LEVELS.burn}
+	var debt := {"share": Toll.DEBT_LEVELS.share, "amp": Toll.DEBT_LEVELS.amp, "drain": Toll.DEBT_LEVELS.drain}
 	# Death itself has to wait.
 	_passive("toll_debt", "debt_respite", {"heal": [25.0, 1.0, "%", 60.0], "delay": [90.0, -1.0, "UNIT_SECONDS", 60.0]}.merged(debt),
 		{"triggers": owes.merged({"dying": _respite})})
 	# The more he is owed, the faster he collects.
 	_passive("toll_debt", "debt_anger", {"haste": [50.0, 2.0, "%", 100.0]}.merged(debt), {"triggers": owes.merged({"tick": _anger})})
 	# More is written down.
-	_passive("toll_debt", "debt_usury", {"share": [80.0, 1.0, "%", 100.0]}.merged(debt), {"triggers": owes})
+	_passive("toll_debt", "debt_usury", {"share": [90.0, 1.0, "%", 100.0]}.merged(debt), {"triggers": owes})
 	# What is put off burns slowly.
-	_passive("toll_debt", "debt_install", {"burn": [Toll.DEBT_BURN / 2.0, 0.0, "%"]}.merged(debt), {"triggers": owes})
+	_passive("toll_debt", "debt_install", {"drain": [Toll.DEBT_BURN / 2.0, -0.25, "%", 2.0]}.merged(debt), {"triggers": owes})
 	# While he is owed, those near him burn.
 	_passive("toll_debt", "debt_ash", {"damage": [14.0, 0.7], "radius": [4.0, 0.05, "UNIT_METRES", 6.0]}.merged(debt),
 		{"triggers": owes.merged({"tick": _ash})})
 
-	var back := {"back": Toll.LEVY_LEVELS.back}
+	var back := {"back": Toll.LEVY_LEVELS.back, "gain": Toll.LEVY_LEVELS.gain}
 	# An eye for an eye: what he is owed they get back.
 	_passive("toll_levy", "debt_eye", {"damage": [14.0, 0.7]}, {})
 	toll.debts["debt_eye"] = _an_eye
 	# What he takes back stays on his bones as well.
-	_passive("toll_levy", "debt_pledge", {"back": [12.0, 0.5, "%", 40.0], "barrier": [30.0, 1.5]}, {})
+	_passive("toll_levy", "debt_pledge", {"back": [12.0, 0.5, "%", 40.0], "barrier": [30.0, 1.5], "gain": Toll.LEVY_LEVELS.gain}, {})
 	toll.debts["debt_pledge"] = _pledge
 	# A life settles it all.
 	_passive("toll_levy", "debt_collector", back, {"triggers": {"kill": _settled}})
@@ -418,7 +418,7 @@ func _an_eye(world: World, p: Player, owed: int, met: Array[Dictionary]) -> void
 func _pledge(world: World, p: Player, owed: int, _met: Array[Dictionary]) -> void:
 	var t := _trigger(world, p, "debt_pledge")
 	var back := Toll.won_back(owed, t.value("back"))
-	var healed := toll.levy(world, p, back)
+	var healed := toll.levy(world, p, back, t.value("gain"))
 	t.barrier(back, 8.0, t.value("barrier"))
 	# What there was no room for stays on him as barrier, and is paid as well.
 	toll.write_off(world, p, back - healed)
@@ -427,10 +427,10 @@ func _pledge(world: World, p: Player, owed: int, _met: Array[Dictionary]) -> voi
 func _chalice(world: World, p: Player, owed: int, _met: Array[Dictionary]) -> void:
 	var t := _trigger(world, p, "levy_chalice")
 	var back := Toll.won_back(owed, t.value("back"))
-	var healed := toll.levy(world, p, back)
+	var healed := toll.levy(world, p, back, t.value("gain"))
 	for other: Player in world.players.values():
 		if other != p and other.alive and other.position.distance_to(p.position) <= t.value("radius"):
-			world.ref_heal({"kind": "player", "id": other.peer_id}, back * t.value("gift") / 100.0, {"kind": "player", "id": p.peer_id})
+			world.ref_heal({"kind": "player", "id": other.peer_id}, back * (1.0 + t.value("gain") / 100.0) * t.value("gift") / 100.0, {"kind": "player", "id": p.peer_id})
 	# A whole one still pays for what the others drink.
 	toll.write_off(world, p, back - healed)
 
@@ -438,7 +438,7 @@ func _chalice(world: World, p: Player, owed: int, _met: Array[Dictionary]) -> vo
 func _toll_mana(world: World, p: Player, owed: int, _met: Array[Dictionary]) -> void:
 	var t := _trigger(world, p, "levy_toll")
 	var back := Toll.won_back(owed, t.value("back"))
-	var healed := toll.levy(world, p, back)
+	var healed := toll.levy(world, p, back, t.value("gain"))
 	world.restore_mana({"kind": "player", "id": p.peer_id}, back * t.value("mana") / 100.0)
 	toll.write_off(world, p, back - healed)
 

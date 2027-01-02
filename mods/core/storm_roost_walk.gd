@@ -128,7 +128,7 @@ static func _walk(open: PackedByteArray, side: int, first: int, climb: bool) -> 
 	var seen := PackedByteArray()
 	for z in side:
 		seen.append_array(within if z >= first and z < side - first else past)
-	var middle := (side / 2) * side + side / 2
+	var middle := (side >> 1) * side + (side >> 1)
 	var queue := PackedInt32Array()
 	queue.resize(side * side)
 	queue[0] = middle

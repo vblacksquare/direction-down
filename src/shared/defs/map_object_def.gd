@@ -67,6 +67,11 @@ var hint: Callable
 ## Server: func(world, player, object, result: Dictionary) -> Array: [text key, values...] the player is told after
 ## a try; [] for nothing. result: won, cost, health, gold, item, spent.
 var report: Callable
+## Client: func(world, object) -> String: words that stand over the picture of whoever is within `words_reach` metres of
+## it, as those of the fog past the border of the map do, and instead of them (BorderWords); "" while it has none:
+## the fog round it is silent then too.
+var words: Callable
+var words_reach := 30.0
 # --- Choices (trade) ---------------------------------------------------------
 ## With `choose`, a use costs nothing and opens a panel on the player's screen (TradePanel) after `on_use`.
 ## Client: func(world, player, object) -> Array of rows {"key": int or String, "item": item id, "cost": int,
@@ -92,6 +97,9 @@ var remove_on_use := false
 var body_size := Vector3(1.2, 0.7, 0.8)
 ## A structure: it stands straight whatever the slope, and is put on level ground with room for its whole body.
 var upright := false
+## func(level: Level, position: Vector3) -> float: how far it is turned about its middle, radians (0: its front to +z).
+## Asked on the server and on every client, which must come to the same.
+var turn: Callable
 ## How far from its middle (metres) a player can use it; 0: MapObjects.RANGE, or more round a body wider than that.
 var reach := 0.0
 # --- Looks and sound (clients) ----------------------------------------------
@@ -165,6 +173,8 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	params = d.get("params", {})
 	can_use = d.get("can_use", Callable())
 	hint = d.get("hint", Callable())
+	words = d.get("words", Callable())
+	words_reach = float(d.get("words_reach", words_reach))
 	report = d.get("report", Callable())
 	choices = d.get("choices", Callable())
 	choose = d.get("choose", Callable())
@@ -190,6 +200,7 @@ func _init(d: Dictionary = {}, p_mod_id: String = "") -> void:
 	update = d.get("update", Callable())
 	obstacle = bool(d.get("obstacle", false))
 	upright = bool(d.get("upright", false))
+	turn = d.get("turn", Callable())
 	reach = float(d.get("reach", 0.0))
 	mark = str(d.get("mark", "dot"))
 	ping = str(d.get("ping", ""))

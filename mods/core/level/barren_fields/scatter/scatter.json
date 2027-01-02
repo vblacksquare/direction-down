@@ -11,12 +11,10 @@
   "pebble": [
     "tuft_a.glb",
     "clods_a.glb",
-    "clods_b.glb",
     "stones_a.glb"
   ],
   "debris": [
-    "planks.glb",
-    "crock.glb",
+    "stones_b.glb",
     "straw_heap.glb"
   ]
 }

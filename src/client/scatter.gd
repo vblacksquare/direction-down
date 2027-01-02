@@ -307,7 +307,7 @@ func _thin(groups: Dictionary) -> void:
 			continue
 		var buf: PackedFloat32Array = data[1]
 		var kept := PackedFloat32Array()
-		for i in buf.size() / 16:
+		for i in buf.size() >> 4:
 			if floori((i + 1) * _other_share + 0.5) > floori(i * _other_share + 0.5):
 				kept.append_array(buf.slice(i * 16, i * 16 + 16))
 		data[1] = kept
@@ -457,8 +457,8 @@ func _scatter_grass(x0: float, z0: float, groups: Dictionary) -> void:
 
 ## True when grass may grow somewhere on the patch round (x, z).
 func _any_grass(x: float, z: float) -> bool:
-	for dz in [-0.6, 0.6]:
-		for dx in [-0.6, 0.6]:
+	for dz: float in [-0.6, 0.6]:
+		for dx: float in [-0.6, 0.6]:
 			if _density(x + dx, z + dz) > 0.02:
 				return true
 	return false
@@ -479,7 +479,7 @@ func _scatter_flowers(x0: float, z0: float, groups: Dictionary) -> void:
 			if d < 0.6 or _rand(ci, cj, 23) > d * d * 0.55 or _blocked(x, z):
 				continue
 			# Flowers grow in small clumps of the same colour.
-			var variant := int(_rand(ci / 2, cj / 2, 24) * variants.size())
+			var variant := int(_rand(int(ci / 2.0), int(cj / 2.0), 24) * variants.size())
 			var count := 2 + int(_rand(ci, cj, 25) * 4.0)
 			for k in count:
 				var fx := x + (_rand(ci, cj, 30 + k) - 0.5) * 3.2

@@ -4,8 +4,12 @@ extends RefCounted
 ## its walls, and the materials of its own models, by their names: "ice", "snow", "shade" and "eye" (tools/blender/frozen_blocks.py).
 
 const Geography := preload("frozen_geography.gd")
+const TreeDress := preload("tree_dress.gd")
 const IceShader := preload("frozen_ice.gdshader")
 const LakeShader := preload("frozen_lake.gdshader")
+
+## The wood of the trees the frost killed (tree_dress.gd): black, cold, no moss on it.
+const TREES := {"bark": {"tint": Vector3(0.64, 0.7, 0.86), "colour_kept": 0.3, "moss_amount": 0.0, "normal_depth": 1.6}}
 
 ## How far under the edge of the land the ice reaches (metres), and how far over the floor of the lake it lies.
 const UNDER := 1.5
@@ -14,6 +18,7 @@ const SIDES := 120
 
 
 static func register(api: ModApi, planet: String) -> void:
+	TreeDress.register(api, planet, TREES)
 	var view := _View.new()
 	view.planet = planet
 	# A lambda, not the method itself: a method's callable would not keep the object alive.

@@ -22,7 +22,7 @@ func begin(w: World) -> void:
 func input(p: Player, t: float, delta: float) -> Array:
 	var out := fight(p, t, delta)
 	if t > 1.0 and p.player_name == "KORA" and t < 1.1 or t > 5.5 and p.player_name == "MIRA" and t < 5.6:
-		out[NetConst.F_ABILITIES] = [ability("overrun")]
+		out[NetConst.F_ABILITIES] = [ability("stomp")]
 	if t > 3.0 and p.player_name == "ASH" and t < 3.1 or t > 7.4 and p.player_name == "VOLT" and t < 7.5:
 		out[NetConst.F_ABILITIES] = [ability("ghost_grasp")]
 	return out

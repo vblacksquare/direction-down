@@ -158,6 +158,13 @@ func _look(from: int, to: int) -> Array:
 	var enemy_heights := _enemy_heights
 	var feet := _feet
 	var sizes := _sizes
+	# Those that lie stretched out, two ends each: a shot near one is left to ProjectileWorld.
+	var lying := PackedVector3Array()
+	var thick := PackedFloat32Array()
+	for laid: LaidBody in enemies.laid.values():
+		lying.append(laid.from)
+		lying.append(laid.to)
+		thick.append(laid.thick)
 	for i in range(from, to):
 		var p := starts[i]
 		var v := speeds[i]
@@ -184,6 +191,9 @@ func _look(from: int, to: int) -> Array:
 						open = false
 						break
 			else:
+				for k in thick.size():
+					if Geometry3D.get_closest_point_to_segment(p, lying[k * 2], lying[k * 2 + 1]).distance_to(p) <= r + thick[k] + SLACK:
+						open = false
 				for z in range(floori((p.z - far) / cell), floori((p.z + far) / cell) + 1):
 					for x in range(floori((p.x - far) / cell), floori((p.x + far) / cell) + 1):
 						for e: int in near.get(z * ProjectileWorld.INDEX_ROW + x, NOBODY):

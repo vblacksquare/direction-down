@@ -590,7 +590,8 @@ func _strike(c: Dictionary) -> bool:
 		return true
 	var sides := world.enemies.sides
 	for target: Array in sides.victims(c.slot, world.alive_player_targets()):
-		if _inside(def, t, target[1], sides.width_of(target[0])):
+		# (A mod's shape may have met somebody on its way down.)
+		if not c.hits.has(target[0]) and _inside(def, t, target[1], sides.width_of(target[0])):
 			_hit(c, target[0])
 			c.hits[target[0]] = INF  # a wave that follows passes it by
 	if def.shove:
