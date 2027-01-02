@@ -75,8 +75,8 @@ static func shade_pieces(level: Node3D) -> void:
 			var own := look.duplicate() as ShaderMaterial
 			own.shader = Rock
 			own.set_shader_parameter("meet", 0.4)
-			GroundBlend.register(own)
 			GroundColors.apply(own)
+			GroundBlend.register(own)
 			made[look] = own
 		mi.set_surface_override_material(0, made[look])
 

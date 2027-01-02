@@ -10,15 +10,15 @@
       "albedo": "grass_albedo.png",
       "normal": "grass_normal.png",
       "orm": "grass_orm.png",
-      "tile_m": 3.0,
-      "note": "peat turf: matted dead grass, rusty moss"
+      "tile_m": 3.6,
+      "note": "peat turf: tussocks of dead sedge and rusty moss on black peat"
     },
     "straw": {
       "albedo": "straw_albedo.png",
       "normal": "straw_normal.png",
       "orm": "straw_orm.png",
-      "tile_m": 3.2,
-      "note": "last year's sedge, lying flat"
+      "tile_m": 3.8,
+      "note": "last year's sedge, combed flat"
     },
     "mud": {
       "albedo": "mud_albedo.png",
@@ -32,21 +32,28 @@
       "normal": "sand_normal.png",
       "orm": "sand_orm.png",
       "tile_m": 2.8,
-      "note": "pale silt of the shores"
+      "note": "pale silt of the shores, with water marks"
     },
     "rock": {
       "albedo": "rock_albedo.png",
       "normal": "rock_normal.png",
       "orm": "rock_orm.png",
       "tile_m": 5.0,
-      "note": "dark stone furred with moss"
+      "note": "old wet stone with moss in its hollows"
     },
     "moss": {
-      "albedo": "grass_albedo.png",
-      "normal": "grass_normal.png",
-      "orm": "grass_orm.png",
-      "tile_m": 4.1,
-      "note": "peat turf: matted dead grass, rusty moss"
+      "albedo": "moss_albedo.png",
+      "normal": "moss_normal.png",
+      "orm": "moss_orm.png",
+      "tile_m": 3.4,
+      "note": "cushions of sphagnum, olive and rust"
+    },
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 6.4,
+      "note": "the ancients' courses, damp, moss in the joints"
     },
     "ash": {
       "albedo": "mud_albedo.png",

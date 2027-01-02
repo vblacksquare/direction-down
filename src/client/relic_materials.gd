@@ -25,6 +25,8 @@ const GLOW := Color(1.0, 0.42, 0.1)
 const GLOW_ENERGY := 2.4
 
 static var _made: Dictionary = {}
+## The looks the mods brought for materials of their own models.
+static var _added: Dictionary = {}
 
 
 ## Gives every mesh under `root` its textured materials.
@@ -40,6 +42,18 @@ static func dress(root: Node) -> void:
 				mi.set_surface_override_material(i, made)
 
 
+## The material a known name is drawn with on the level shown, for a planet that wants it otherwise (it is made anew for
+## the next planet); null for an unknown name.
+static func of(name: String) -> ShaderMaterial:
+	return null if LevelTextures.terrain().is_empty() else _material(name) as ShaderMaterial
+
+
+## Teaches the level the name of one more material, for the models of a mod; `look` as in LOOKS.
+static func add(name: String, look: Array) -> void:
+	_added[name] = look
+	_made.erase(name)
+
+
 ## Forgets the materials (tests, and a mod list that changed).
 static func reset() -> void:
 	_made.clear()
@@ -47,7 +61,8 @@ static func reset() -> void:
 
 static func _material(name: String) -> Material:
 	if not _made.has(name):
-		_made[name] = _seam() if name == "native_glow" else _textured(LOOKS[name]) if LOOKS.has(name) else null
+		var look: Array = LOOKS.get(name, _added.get(name, []))
+		_made[name] = _seam() if name == "native_glow" else _textured(look) if not look.is_empty() else null
 		if name in INDOORS:
 			(_made[name] as ShaderMaterial).set_shader_parameter("indoors", 1.0)
 	return _made[name]
@@ -58,7 +73,6 @@ static func _textured(look: Array) -> ShaderMaterial:
 	var layer := LevelTextures.LAYERS.find(look[0])
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/client/relic.gdshader")
-	GroundBlend.register(m)
 	m.set_shader_parameter("albedo_tex", tex.albedo)
 	m.set_shader_parameter("normal_tex", tex.normal)
 	m.set_shader_parameter("orm_tex", tex.orm)
@@ -73,6 +87,7 @@ static func _textured(look: Array) -> ShaderMaterial:
 	m.set_shader_parameter("glow_color", GLOW)
 	m.set_shader_parameter("glow_energy", GLOW_ENERGY * float(look[4]) if tex.glow else 0.0)
 	GroundColors.apply(m)
+	GroundBlend.register(m)
 	return m
 
 

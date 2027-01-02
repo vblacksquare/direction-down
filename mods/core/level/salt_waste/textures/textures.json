@@ -10,36 +10,36 @@
       "albedo": "grass_albedo.png",
       "normal": "grass_normal.png",
       "orm": "grass_orm.png",
-      "tile_m": 15.0,
-      "note": "the crust of the sea floor, cracked into plates"
+      "tile_m": 11.0,
+      "note": "the crust of the sea floor: thin plates of salt drifted over grey silt"
     },
     "moss": {
       "albedo": "moss_albedo.png",
       "normal": "moss_normal.png",
       "orm": "moss_orm.png",
       "tile_m": 7.0,
-      "note": "damp crust, small grey plates"
+      "note": "damp silt with the rings the brine left"
     },
     "straw": {
       "albedo": "straw_albedo.png",
       "normal": "straw_normal.png",
       "orm": "straw_orm.png",
-      "tile_m": 5.0,
+      "tile_m": 6.0,
       "note": "blistered white salt"
     },
     "mud": {
       "albedo": "mud_albedo.png",
       "normal": "mud_normal.png",
       "orm": "mud_orm.png",
-      "tile_m": 3.6,
+      "tile_m": 5.0,
       "note": "brine-soaked salt, films of water"
     },
     "sand": {
       "albedo": "sand_albedo.png",
       "normal": "sand_normal.png",
       "orm": "sand_orm.png",
-      "tile_m": 2.6,
-      "note": "coarse salt grit"
+      "tile_m": 4.0,
+      "note": "coarse salt grit blown into ripples"
     },
     "rock": {
       "albedo": "rock_albedo.png",
@@ -54,6 +54,13 @@
       "orm": "bone_orm.png",
       "tile_m": 4.0,
       "note": "bleached bone"
+    },
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 6.4,
+      "note": "structures: the ancients' courses with salt in the joints"
     },
     "ash": {
       "albedo": "sand_albedo.png",

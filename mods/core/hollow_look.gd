@@ -7,7 +7,12 @@ extends RefCounted
 const CAVE := "res://mods/core/hollow_cave.gdshader"
 const WATER := "res://mods/core/hollow_water.gdshader"
 const Shapes := preload("hollow_shapes.gd")
+const PlanetLook := preload("planet_look.gd")
 const TEXTURES := "level/hollow/cave/"
+## The floor's picture and the ancients' courses (tools/textures/hollow.py).
+const DRAWN := "level/hollow/textures/"
+const STONES := {"native_stone": {"tint": Color(0.9, 0.9, 0.92), "detail": 0.75, "normal_strength": 0.45,
+	"colourful": 1.0}}
 ## Beats a second of the root's light, at its calmest and at its worst.
 const PACE := Vector2(0.07, 0.3)
 ## The run's difficulty at which the root is at its worst.
@@ -85,6 +90,10 @@ static var _bone: ShaderMaterial
 const BONE := Color(0.5, 0.475, 0.42)
 
 
+## How light the floor is beside the colour of its rock.
+const FLOOR_TONE := 1.05
+
+
 static func stone(mod_dir: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = load(CAVE)
@@ -150,17 +159,32 @@ static func _dry_out(mi: MeshInstance3D, surface: int, drawn: ShaderMaterial) ->
 		else:
 			# Cut stone stands a step lighter than the cave's own, or in the dark it is a black block.
 			dry.set_shader_parameter("tint", (dry.get_shader_parameter("tint") as Color) * 1.6)
-		# No earth climbs its foot: the floor here is bare stone, and the ground's own colours would be a meadow's.
-		dry.set_shader_parameter("ground_size", 0.0)
+		GroundBlend.register(dry)
 		dry.set_meta("is_dry", true)
 		drawn.set_meta("dry", dry)
 	mi.set_surface_override_material(surface, drawn.get_meta("dry"))
+
+
+## What stands in the cave goes into its floor: `floor` is the colour of the rock and the drawing of what lies on it.
+static func stand(floor: Array) -> void:
+	for material: ShaderMaterial in [_bare, _pale, _bark, _bone]:
+		if material == null:
+			continue
+		material.set_shader_parameter("stands", 1.0)
+		material.set_shader_parameter("floor_rock", floor[0])
+		material.set_shader_parameter("floor_tex", floor[1])
+		GroundBlend.register(material)
+	# The rest is met by the floor in one colour: the ground's sets are not drawn down here.
+	GroundBlend.look({"ground_plain": Color((floor[0] as Color) * FLOOR_TONE, 1.0)})
 
 
 static func register(api: ModApi, planet: String) -> void:
 	var look := _Look.new()
 	look.planet = planet
 	look.dir = api.mod.dir
+	api.level_textures(DRAWN, planet)
+	# Before the look's own handler, which makes dry copies of these materials.
+	PlanetLook.register(api, planet, {}, STONES)
 	# Lambdas, not the methods themselves: a method's callable would not keep the object alive.
 	api.on("level.atmosphere", func(ctx: Dictionary) -> void: look.mood = str(ctx.mood))
 	api.on("level.dressed", func(ctx: Dictionary) -> void: look.take(ctx))
@@ -192,6 +216,9 @@ class _Look:
 		stone.set_shader_parameter("rock", wear[0])
 		stone.set_shader_parameter("vein_energy", wear[1])
 		stone.set_shader_parameter("wet", wear[2])
+		stone.set_shader_parameter("floor_tex", ModFiles.texture(dir.path_join(Look.DRAWN + "floor_albedo.png")))
+		stone.set_shader_parameter("floor_normal", ModFiles.texture(dir.path_join(Look.DRAWN + "floor_normal.png")))
+		stone.set_shader_parameter("strewn", 1.0)
 		ctx.materials.terrain = stone
 		_trail(level, stone)
 		var water := ShaderMaterial.new()
@@ -203,6 +230,7 @@ class _Look:
 			if child.scene_file_path.contains("/level/hollow/vista/"):
 				RelicMaterials.dress(child)
 		Look.clad(level, dir)
+		Look.stand([wear[0], stone.get_shader_parameter("floor_tex")])
 		Look._bare.set_shader_parameter("rock", wear[0])
 		Look._bare.set_shader_parameter("wet", wear[2])
 		_roots = Shapes.build(level, Look._bare, dir)

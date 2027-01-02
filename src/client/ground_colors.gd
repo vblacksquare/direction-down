@@ -26,6 +26,9 @@ static func use(air: Dictionary) -> void:
 	var next := {}
 	for p: String in PARAMS:
 		next[p] = air[PARAMS[p]]
+	# A plain vec3 in the shaders, as it may be brighter than white. Given a Color, a copy of the material would lose it.
+	var stone: Color = next.slab_stone
+	next.slab_stone = Vector3(stone.r, stone.g, stone.b)
 	grass_amount = float(air.grass_amount)
 	cloud_depth = float(air.cloud_depth)
 	clump_depth = float(air.clump_depth)
@@ -60,6 +63,11 @@ static func rain(amount: float) -> void:
 ## The depth of the clumps of the near ground, 0 with the setting off.
 static func clumps() -> float:
 	return clump_depth if Settings.values.ground_clumps else 0.0
+
+
+## Shader parameter -> value, on the level shown.
+static func all() -> Dictionary:
+	return _colors
 
 
 static func apply(m: ShaderMaterial) -> void:

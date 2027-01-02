@@ -161,8 +161,8 @@ The game also adds a huge planet or moon in the sky (a sky element, not a model)
 ## The Ashen Coast, the second planet
 
 Its pieces (`ac_` prefix) come from `tools/blender/coast_blocks.py`, which uses the builders of `level_blocks.py`, and
-its ground textures from `tools/blender/coast_textures.py`; both write into `mods/core/level/ashen_coast/`. A piece of
-it is registered for that planet only, and the planet takes no common pieces (`common_pieces` false).
+its ground and stone textures from `tools/textures/ashen_coast.py`; both write into `mods/core/level/ashen_coast/`. A
+piece of it is registered for that planet only, and the planet takes no common pieces (`common_pieces` false).
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python tools/blender/coast_blocks.py
@@ -380,7 +380,39 @@ coordinates, craters, river, and `target_rect` / `spawn_rect` (x, z in metres), 
 The terrain is cut into 20 m chunks, each one trimesh (`ConcavePolygonShape3D`, not a `HeightMapShape3D`: Jolt
 wants square height maps and the diagonal of its triangles is not ours), built from the final height field.
 Props are `StaticBody3D`s on layer 1: the mesh of the piece's model as it is seen, to its very top (`PieceSolid`;
-`*_decor` and `*_leaves` nodes are not solid), or its `boxes` when it has no model. `Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
+`*_decor` and `*_leaves` nodes are not solid), or its `boxes` when it has no model. A file `<model>.solid.res` next
+to the model (an `ArrayMesh` in the piece's own space) is solid instead of the model, which is then only drawn: the
+trees of the game were remade over the solid they had before. `tools/old_solids.sh` writes those files, and
+`tools/blender/solids/<model>.npz` with the same faces, from the commit before the trees were remade. A Blender builder
+that finds the `.npz` of a piece fits the drawn wood to it at every height (`tree_kit.conform`): wood that stands far
+outside it is cut away, and what of it the new model leaves bare is drawn in bark, so that nothing is walked on, climbed,
+shot or hidden behind that cannot be seen (`tools/tests/tree_solid.gd`). Rebuilding a model does not rewrite these
+files; delete both to make the model itself solid again.
+
+The builders leave every stone with sharp edges. `tools/soften.sh <folders or files>`, run over what they wrote, takes
+them off (`tools/blender/soft_edges.py`):
+
+* a stone that bulges everywhere is made anew as if a ball had rolled over it, of up to 55 cm on what was cut and up to
+  90 on natural rock, never more than about a third of its thinnest side; stones built in one piece are first split at
+  their joints, and toward the next stone, also one that is a part of its own and only lies against it, each is rounded only a little, so
+  that no gap opens;
+* every other shape has a bevel along each hard edge, as wide as its faces leave room;
+* boulders, loose lumps, the roots and the loose stone of the Hollow are rounded whole, and the foot of a boulder goes up to
+  40 cm down into the ground, or it would touch it in one place and seem to float;
+* rock the salt has eaten, a dense grid of small faces, is drawn smooth, and stays within about half a metre of what it was;
+* snow is laid anew on the rounded stones that had it, and icicles move to the stone they hang from, or go where there is
+  none near.
+
+What the hero stands on stays drawn close under their feet: a part whose top would sink more than 25 cm over more than a
+fifth of it is rounded less, and the top of a boulder stays within 16 cm of the old one. Firewood, pots and crates thinner than 30 cm only get the soft light.
+
+The light turns softly over all of it (`SOFT_LIGHT` in `painted_light.gdshaderinc` also widens the steps between lit and
+shaded on stone). The script first writes `<model>.sharp.res`, the model as it was: that stays solid, so the bevels are only drawn and a level
+of a given seed plays as before. A model that a mod puts in the place of the game's (`overrides/`) is solid as the mod
+drew it, or as the `.sharp.res` beside it in the mod says. After rebuilding a model run it again over that file. Creatures are left alone,
+the Storm Mother too: the UVs of their models are the numbers of their vertices.
+
+`Level.heights` (0.5 m cells) holds, per cell, the terrain at the cell
 centre read on the same triangles, and the top of any prop over it: of the mesh within the boxes and of what goes on up
 from there without a break (a spire, a tower, the tip of a rock), so climbers follow a player to its top. What only hangs
 over the boxes (an arch, a lintel, the slab of a tier over open air) is not in it, and enemies pass under. Flyers go by
@@ -388,6 +420,21 @@ the boxes alone (`Level.hover_at`). Outside the generated square `height_at` rea
 `Level.is_water` keeps chests and enemy spawns out of it.
 
 ### Visuals (clients)
+
+Where anything meets the ground the line is hidden, all of it drawn only. Stone, bark, rock and containers include
+`ground_blend.gdshaderinc` (`stand_on_ground`): up to about 30 cm the ground lies against their foot with its own colour,
+its own drawing and its own light at that spot, and its dust fades out above. `GroundBlend` gives every such material the
+height, the weights and the texture sets of the terrain; `GroundBlend.look` is for a planet that draws its ground otherwise
+(`PlanetLook` passes its `detail` and `colourful` on). A material of a mod takes part by including the file and being
+given to `GroundBlend.register`. The cave stone of the Hollow does the same by itself (`hollow_cave.gdshader`, `stands`).
+
+Along the line lies a skirt, a low ragged bank of earth, moss or drifted snow with grass, reeds or straw growing out of it
+(`mods/core/tree_ground.gd`, one instance per 1.5 m of line, thinned by the setting `grass_density`, at most `MOST` on a
+level). It finds the line in the model of every piece at the height of the real ground, and along the great roots: of its
+wood (`tree_bark`, `tree_dead`, `tree_end`, `bark`, `deadwood`, or the bark shader) and of whatever else stands there
+(every material but those of `LOOSE`, and not in `*_decor` nodes), lower and sparser at stone, and hardly any on paving.
+Where the foot of wood hangs over its ground or the bed of the water, roots of its own bark reach down to it. A planet's
+look is `TreeGround.styles[id]`; `"stones": false` there leaves stone and walls without skirts.
 
 `TerrainView` makes one indexed mesh per 20 m chunk (shared vertices, smooth normals) from the same height field.
 Per sample it computes a colour from noise at unrelated scales (three grass tones, meadow, dry patches), rock on
@@ -480,6 +527,7 @@ machine metal (`alloy`), `rock` and `bone`, projected from three sides in world 
 a much larger second sample that hides the repeat, the colour of the meadow on what faces up (it ties the stones to
 the ground), and calm surfaces: 30% of the drawing on rocks, 14% on what the ancients built, which is drawn by its
 form alone. The glow of the engraving is off (`LOOKS`); light sits only in the slots of the models. `native_glow` gets `relic_seam.gdshader`: uneven, slowly breathing seams.
+A mod gives a material of its own models a look with `RelicMaterials.add(name, look)`, `look` as in `RelicMaterials.LOOKS`.
 
 The models (`level_blocks.py`) follow one language of form: few, heavy, simple masses with a silhouette that reads from
 afar, never piles of small blocks. Three tones in the vertex colours draw them: a dark body (`TONE_DARK`), calm

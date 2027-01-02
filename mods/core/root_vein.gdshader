@@ -29,7 +29,7 @@ void fragment() {
 	ALBEDO = weathered(col, world_pos, 1.0);
 	ROUGHNESS = 0.7;
 	// Only the deep cracks along its middle are alight.
-	float core = smoothstep(0.6, 0.0, edge + (vnoise(world_pos.xz * 2.3) - 0.5) * 0.7) * smoothstep(0.55, 0.2, alb.a);
+	float core = smoothstep(0.6, 0.0, edge + (vnoise(world_pos.xz * 2.3) - 0.5) * 0.7) * smoothstep(0.34, 0.14, alb.a);
 	// A swell of light every dozen metres, walking against UV.y: toward the door the vein begins at.
 	float pulse = pow(max(0.5 + 0.5 * sin(UV.y * 0.52 + TIME * 1.3), 0.0), 4.0);
 	EMISSION = glow_color * glow_energy * core * COLOR.r * (0.22 + 0.78 * pulse);

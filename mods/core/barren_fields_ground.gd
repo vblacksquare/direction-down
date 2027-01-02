@@ -1,13 +1,11 @@
 extends RefCounted
-## Client: what lies over the ground of the Barren Fields and takes no part in the game: dead weeds along the fences
-## and tracks, reeds in the dry canal, stones turned up by the plough, thistles and flattened straw, and the fallen
-## wires of the poles. Where each lies the planet's generator tells (Layout.notes "bf_drifts" and "bf_wires",
-## barren_fields_plan.gd); only the look is here.
+## Client: what lies over the ground of the Barren Fields and takes no part in the game: dead weeds, reeds in the dry
+## canal, loose stones, thistles and flattened straw. Where each lies the planet's generator tells (Layout.notes
+## "bf_drifts", barren_fields_plan.gd); only the look is here.
 
-const Wires := preload("res://mods/core/barren_fields_wires.gd")
 const Plan := preload("barren_fields_plan.gd")
 const Drift := preload("barren_fields_drift.gdshader")
-const Tilth := preload("barren_fields_tilth.gd")
+const Dust := preload("barren_fields_dust.gd")
 const MODELS := "res://mods/core/models/barren_fields/%s.glb"
 ## The models of every kind, and how far each swings in the wind.
 const KINDS := {
@@ -20,7 +18,6 @@ const KINDS := {
 ## Drawn in squares this wide, out to this far.
 const SQUARE := 50.0
 const SEEN := 95.0
-const WIRE := Color(0.05, 0.045, 0.042)
 
 
 static func register(api: ModApi, planet: String) -> void:
@@ -34,8 +31,7 @@ static func register(api: ModApi, planet: String) -> void:
 		holder.name = "BarrenGround"
 		level.add_child(holder)
 		_drifts(holder, level)
-		_wires(holder, level.layout, level.layout.notes.get("bf_wires", []))
-		Tilth.build(holder, level, level.layout.notes.get("bf_ways", [])))
+		Dust.build(holder, level))
 
 
 static func _mesh(name: String) -> Mesh:
@@ -99,39 +95,3 @@ static func _drifts(holder: Node3D, level: Level) -> void:
 		drawn.visibility_range_end = SEEN + SQUARE * 0.7
 		drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(drawn)
-
-
-## Two wires from pole to pole, sagging; a broken one runs from its pole to the ground.
-static func _wires(holder: Node3D, layout: LevelGenerator.Layout, wires: Array) -> void:
-	if wires.is_empty():
-		return
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for w: Array in wires:
-		for points: PackedVector3Array in Wires.strands(layout, w):
-			for k in points.size() - 1:
-				_stick(st, points[k], points[k + 1], 0.022)
-	var drawn := MeshInstance3D.new()
-	drawn.mesh = st.commit()
-	var material := StandardMaterial3D.new()
-	material.albedo_color = WIRE
-	material.roughness = 0.7
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	drawn.material_override = material
-	drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	drawn.visibility_range_end = 0.0
-	holder.add_child(drawn)
-
-
-static func _stick(st: SurfaceTool, a: Vector3, b: Vector3, r: float) -> void:
-	var dir := (b - a).normalized()
-	var u := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
-	var v := dir.cross(u)
-	var ring: Array[Vector3] = [u * r, (-u * 0.5 + v * 0.87) * r, (-u * 0.5 - v * 0.87) * r]
-	for k in 3:
-		var p := ring[k]
-		var q := ring[(k + 1) % 3]
-		var n := (p + q).normalized()
-		for corner: Vector3 in [a + p, b + p, b + q, a + p, b + q, a + q]:
-			st.set_normal(n)
-			st.add_vertex(corner)

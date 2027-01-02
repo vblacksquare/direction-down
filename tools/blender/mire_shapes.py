@@ -11,6 +11,7 @@ import math
 import numpy as np
 
 import level_blocks as lb
+import mire_trees as trees
 import scene_blocks as scene
 
 FOOT = -1.3  # under the bed of the bog
@@ -290,29 +291,108 @@ def leaning_tower(seed):
     return build
 
 
-def root_plate(wood, seed):
+def root_plate(seed):
     """A tree that was bigger than any: it went over, and its roots stand up like a wheel as high as a house."""
     def build(f, p):
         rng = lb.look_rng(seed)
         p.structure_pad(0.0, 0.0, 10.0, 12.0)
         hub = (0.0, 6.0, 3.0)
-        lb.icosphere(p.aerial, hub, 4.2, "bone", rng, 1.15, 0.2, lambda *_: tuple(c * 0.55 for c in wood))
+        spare = lb.Mesh()  # takes what is only drawn from `rng`, so the wheel keeps its spokes and its boxes
+        lb.icosphere(spare, hub, 4.2, "bone", rng, 1.15, 0.2)
         for x in (-3.2, 0.0, 3.2):
             p.solid_box(x, 3.0, 3.0, 3.0, -0.3, 7.0, "bone", tint=0.3)
+        dice = np.random.RandomState(seed + 3)
+        # The plate itself: a wall of wood that closes the boxes in, humped along its top.
+        plate = [(-4.0, 0.4, 3.0), (-3.9, 5.8, 3.0), (-2.4, 6.9, 3.1), (0.0, 6.5, 3.0), (2.4, 7.0, 2.9), (3.9, 5.7, 3.0),
+                 (4.0, 0.3, 3.0)]
+        trees.web_root(p.aerial, plate, [0.95, 1.7, 1.8, 2.0, 1.75, 1.7, 0.95], seed + 1, trees.dry_ground, -0.4, 20.0, 9,
+                       ribs=1.5, mat=trees.tk.DEAD, base=1.5)
         for k in range(15):
             a = 2 * math.pi * k / 15 + rng.uniform(-0.18, 0.18)
             reach = rng.uniform(8.0, 12.6)
             mid = (math.cos(a) * reach * 0.55, hub[1] + math.sin(a) * reach * 0.52, hub[2] + rng.uniform(-0.6, 1.4))
             tip = (math.cos(a + rng.uniform(-0.25, 0.25)) * reach, hub[1] + math.sin(a) * reach, hub[2] + rng.uniform(-0.4, 2.4))
             tip = (max(min(tip[0], 14.5), -14.5), max(tip[1], -0.8), tip[2])
-            lb.sweep(p.aerial, [hub, mid, tip], [1.6, 0.72, 0.1], 6, "bone", col_fn=lambda q, t: wood, rng=rng)
+            lb.sweep(spare, [hub, mid, tip], [1.6, 0.72, 0.1], 6, "bone", rng=rng)
+            # A root of the wheel: out from the middle, crooked, parted at its end.
+            start = (math.cos(a) * 1.0, hub[1] + math.sin(a) * 1.0, hub[2] + 1.6)
+            front = (mid[0], mid[1], mid[2] + 0.9)
+            far = tuple(front[i] + (tip[i] - front[i]) * 0.55 + dice.uniform(-0.8, 0.8) for i in range(3))
+            trees.wood(p.aerial, [start, front, far, tip], [1.45, 0.86, 0.46, 0.08], seed + 10 + k, 7, 0.22, smooth=True,
+                       step=2.4, cap0="point", twist=0.5)
+            if k % 2 == 0:
+                turn = a + dice.choice((-1.0, 1.0)) * dice.uniform(0.35, 0.6)
+                end = (math.cos(turn) * reach * 0.86, max(hub[1] + math.sin(turn) * reach * 0.86, -0.5), tip[2] - 0.6)
+                trees.wood(p.aerial, [front, far, end], [0.55, 0.34, 0.05], seed + 30 + k, 5, 0.14, cap0=None, twist=0.6)
+            if math.sin(a) > 0.2 and k % 2:
+                trees.drape(p.aerial, [front, far], 2.6, seed + 50 + k, 0.95, 2.0)
         trunk_pts = [(0.0, 5.0, 2.0), (0.6, 3.4, -5.0), (-0.8, 2.0, -11.5), (-1.6, 0.6, -12.8)]
-        lb.sweep(p.aerial, trunk_pts, [3.1, 2.5, 1.9, 1.5], 10, "bone", col_fn=lambda q, t: wood, rng=rng, caps=(False, True))
+        lb.sweep(spare, trunk_pts, [3.1, 2.5, 1.9, 1.5], 10, "bone", rng=rng, caps=(False, True))
+        fine = [trunk_pts[0], (0.25, 4.7, -0.1), (0.4, 4.4, -1.5), trunk_pts[1], (-0.1, 2.7, -8.2), trunk_pts[2], trunk_pts[3]]
+        radii = [2.75, 2.65, 2.55, 2.45, 2.25, 1.95, 1.6]
+        first = len(p.aerial.v)
+        trees.web_root(p.aerial, fine, radii, seed + 2, trees.dry_ground, -0.4, 20.0, 12, 0.86, mat=trees.tk.DEAD, base=1.65, wall_from=1)
+        # The way under the trunk by the plate stays open (no boxes stand there): neither wall nor ribs go down into it.
+        trees._ribs(p.aerial, fine[2:], radii[2:], seed + 2, trees.dry_ground, -0.4, 20.0, 0.86, 1.7, 1.65)
+        # Moss has taken its back: "near the ground" is what the wood's shader grows it by.
+        back_z, back_y = [q[2] for q in fine][::-1], [q[1] + 0.35 * r for q, r in zip(fine, radii)][::-1]
+        for i in range(first, len(p.aerial.v)):
+            shade, near, tone = p.aerial.col[i]
+            over = float(np.clip((p.aerial.v[i][1] - np.interp(p.aerial.v[i][2], back_z, back_y)) / 1.5, 0.0, 1.0))
+            p.aerial.col[i] = (shade, max(near, over * 0.9), tone)
+        for k, ang in enumerate((0.4, 1.35, 2.3, 2.9)):
+            along = [(q[0] + math.cos(ang + i * 0.5) * r * 1.0, q[1] + math.sin(ang + i * 0.5) * r * 1.0, q[2])
+                     for i, (q, r) in enumerate(zip(fine, radii))]
+            trees.wood(p.aerial, along, [r * 0.2 for r in radii], seed + 70 + k, 6, 0.18, cap0="point", twist=0.6)
         for z, x, top in ((-2.0, 0.3, 5.6), (-6.0, 0.4, 5.0), (-10.0, -0.5, 4.0), (-11.9, -1.3, 2.4)):
             p.solid_box(x, z, 3.2, 3.6, -0.3, top, "bone", tint=0.3)
-        for start, ang in (((0.6, 3.8, -6.0), 0.3), ((-0.5, 3.0, -10.0), 2.8)):
-            end = (start[0] + math.cos(ang) * 7.0, start[1] + 5.0, start[2] + math.sin(ang) * 3.0)
-            lb.sweep(p.aerial, [start, end], [0.9, 0.12], 6, "bone", col_fn=lambda q, t: wood, rng=rng)
+        # Not a wall of bark: roots cross its sides aslant with dark hollows between them, and moss hangs off its back.
+        spine = [np.array(q, float) for q in fine]
+        for k, (t, side) in enumerate(((0.3, 1.0), (0.42, -1.0), (0.55, 1.0), (0.68, -1.0), (0.78, 1.0), (0.9, -1.0))):
+            i = min(int(t * (len(spine) - 1)), len(spine) - 2)
+            part = t * (len(spine) - 1) - i
+            q = spine[i] + (spine[i + 1] - spine[i]) * part
+            r = radii[i] + (radii[i + 1] - radii[i]) * part
+            along_ = spine[i + 1] - spine[i]
+            along_[1] = 0.0
+            along_ /= max(float(np.linalg.norm(along_)), 1e-6)
+            across = np.array((-along_[2], 0.0, along_[0])) * side
+            lean = along_ * dice.choice((-1.0, 1.0)) * dice.uniform(0.8, 1.6)
+            trees.wood(p.aerial, [q + (0.0, r * 0.95, 0.0), q + across * r * 0.92 + (0.0, r * 0.35, 0.0) + lean * 0.5,
+                                  np.array((q[0], q[1] * 0.35, q[2])) + across * (r * 0.92) + lean,
+                                  np.array((q[0], -0.3, q[2])) + across * (r * 1.02) + lean * 1.4],
+                       [r * 0.2, r * 0.24, r * 0.2, r * 0.1], seed + 120 + k, 6, 0.2, cap0="point", twist=0.8)
+            # The hollow beside it: a dark mouth sunk in the side.
+            mouth_at = q + across * (r * 0.89) - lean * 0.5 + (0.0, -r * 0.1, 0.0)
+            ring_ = [p.aerial.vert(mouth_at + along_ * math.cos(a) * r * 0.3 + np.array((0.0, math.sin(a) * r * 0.42, 0.0))
+                                   + across * 0.06, trees.HOLLOW) for a in np.linspace(0, 2 * math.pi, 8)[:-1]]
+            middle = p.aerial.vert(mouth_at - across * r * 0.2, trees.HOLLOW)
+            for n in range(len(ring_)):
+                p.aerial.tri(ring_[n], ring_[(n + 1) % len(ring_)], middle, "bone", 1.0, mouth_at - across * r * 3.0)
+        trees.drape(p.aerial, [(-2.6, 7.2, 3.2), (0.0, 6.9, 3.4), (2.8, 7.2, 3.1)], 3.0, seed + 97, 0.95, 2.0)
+        trees.drape(p.aerial, [(-1.6, 5.4, -4.0), (-2.2, 4.4, -8.0), (-2.6, 3.2, -11.0)], 2.4, seed + 98, 0.9, 1.9)
+
+        # Torn and hollow where it broke off.
+        end, back = np.array(trunk_pts[3]), np.array(trunk_pts[2])
+        d = (end - back) / np.linalg.norm(end - back)
+        u = np.cross(d, (0.0, 1.0, 0.0))
+        u /= np.linalg.norm(u)
+        v = np.cross(d, u)
+        ring = [end + (u * math.cos(q) + v * math.sin(q)) * 1.65 for q in np.linspace(0, 2 * math.pi, 13)[:-1]]
+        trees.tk.splinters(p.aerial, ring, end, d, 1.65, seed + 4, trees.tk.DEAD, trees.dry_ground, reach=0.5, floor=False)
+        mouth = [p.aerial.vert(end + (q - end) * 0.7 - d * 0.5, trees.HOLLOW) for q in ring]
+        deep = p.aerial.vert(end - d * 1.0, trees.HOLLOW)
+        for k in range(len(ring)):
+            p.aerial.tri(mouth[k], mouth[(k + 1) % len(ring)], deep, "bone", 1.0, end - d * 5.0)
+        for k, (start, ang) in enumerate((((0.6, 3.8, -6.0), 0.3), ((-0.5, 3.0, -10.0), 2.8))):
+            reach = math.hypot(math.cos(ang) * 7.0, math.sin(ang) * 3.0)
+            turn = math.atan2(math.sin(ang) * 3.0, math.cos(ang) * 7.0)
+            trees.bough(p.aerial, p.aerial, start, turn, reach * 1.15, 0.95, seed + 80 + k, 0.7, 0.0, twigs=3, sides=7,
+                        points=6)
+        axis = lambda y: (0.5, -4.4)
+        trees.fungi(p.aerial, axis, lambda y: 2.7, 0.15, 2.4, 1.1, 4, seed + 90)
+        trees.fungi(p.aerial, axis, lambda y: 2.7, 3.0, 2.0, 0.9, 3, seed + 95)
+        trees.drape(p.aerial, [(2.6, 5.0, -2.0), (2.5, 3.8, -6.0), (1.4, 3.0, -9.5)], 2.6, seed + 96, 0.9, 1.9)
         return -0.7 * np.exp(-(f.X ** 2 / 40.0 + (f.Z - 7.0) ** 2 / 14.0)) * f.window(2.0)
 
     return build
@@ -354,7 +434,7 @@ def giant_catalogue(add, wood, pale):
 
     piece("stilts_3x3_a", (3, 3), 0.3, stilts(wood, 7201))
     piece("tower_3x3_a", (3, 3), 0.3, leaning_tower(7211))
-    piece("roots_3x3_a", (3, 3), 0.3, root_plate(wood, 7221))
+    piece("roots_3x3_a", (3, 3), 0.3, root_plate(7221))
     piece("skull_3x3_a", (3, 3), 0.3, great_skull(pale, 7231))
 
 
@@ -566,7 +646,7 @@ def vista_catalogue(add, wood, pale, trunk):
     def grove(f, p):
         for n, (x, z, r, h) in enumerate(((-6.0, -2.0, 0.7, 17.0), (-2.4, 4.6, 0.5, 12.0), (0.4, -4.0, 0.95, 23.0),
                                           (3.6, 1.0, 0.45, 10.0), (6.4, -5.6, 0.6, 15.0), (7.0, 5.4, 0.35, 8.0))):
-            trunk(p, x, z, r, h, 7411 + n, branches=5, wet=True)
+            trunk(p, x, z, r, h, 7411 + n, branches=5, wet=True, tight=True)
         return 0.0 * f.X
 
     def gate(f, p):

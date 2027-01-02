@@ -10,15 +10,15 @@
       "albedo": "grass_albedo.png",
       "normal": "grass_normal.png",
       "orm": "grass_orm.png",
-      "tile_m": 3.4,
-      "note": "forest floor: cushions of moss and fallen leaves"
+      "tile_m": 3.2,
+      "note": "forest floor: moss, low grass, a few fallen leaves"
     },
     "straw": {
       "albedo": "straw_albedo.png",
       "normal": "straw_normal.png",
       "orm": "straw_orm.png",
       "tile_m": 3.0,
-      "note": "leaf litter over root fibres"
+      "note": "the litter of fallen leaves"
     },
     "mud": {
       "albedo": "mud_albedo.png",
@@ -38,15 +38,15 @@
       "albedo": "rock_albedo.png",
       "normal": "rock_normal.png",
       "orm": "rock_orm.png",
-      "tile_m": 6.0,
-      "note": "old stone under moss and lichen"
+      "tile_m": 4.6,
+      "note": "old stone, moss in its hollows"
     },
     "moss": {
       "albedo": "moss_albedo.png",
       "normal": "moss_normal.png",
       "orm": "moss_orm.png",
       "tile_m": 3.0,
-      "note": "deep moss"
+      "note": "deep moss in cushions"
     },
     "ash": {
       "albedo": "mud_albedo.png",
@@ -54,6 +54,13 @@
       "orm": "mud_orm.png",
       "tile_m": 4.2,
       "note": "black wet loam"
+    },
+    "hull": {
+      "albedo": "hull_albedo.png",
+      "normal": "hull_normal.png",
+      "orm": "hull_orm.png",
+      "tile_m": 6.4,
+      "note": "the coursed stone of the ancients, green in the joints"
     }
   }
 }

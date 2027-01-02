@@ -21,22 +21,30 @@ uniform float metallic = 0.0;
 uniform float moss = 0.5;
 uniform vec3 glow_color : source_color = vec3(1.0, 0.42, 0.1);
 uniform float glow_energy = 0.0;
+// How many tiles apart the pieces of the drawing lie that two stones of a wall get (0: it runs on over all of them).
+uniform float shuffle = 0.0;
+// How much of the drawing's own colours shows, where only its light and shade do otherwise.
+uniform float colourful = 0.0;
 // 1: neither rain nor ash gets here.
 uniform float indoors = 0.0;
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
 #include "res://src/client/ground_blend.gdshaderinc"
+#define SOFT_LIGHT
 #include "res://src/client/painted_light.gdshaderinc"
 
 varying vec3 world_pos;
 varying vec3 world_nrm;
+varying flat vec3 own_piece;
 varying vec3 cloud_tint;
 varying float mist;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_nrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	// The alpha of the vertex colour tells the single stones of a wall apart (SOFT_EDGED in level_blocks.py).
+	own_piece = shuffle * fract(floor(COLOR.a * 255.0 + 0.5) * vec3(0.3819, 0.7236, 0.1459));
 	// Where clouds pass, stone takes only half their shade and stands a tone lighter: against the pale haze it would
 	// read as a black cut-out. None of this indoors.
 	vec3 sky = mix(vec3(1.0), cloud_light(world_pos, CAMERA_POSITION_WORLD, TIME), 0.5) * mix(1.0, 1.3, cloud_shade);
@@ -65,7 +73,7 @@ float vnoise3(vec3 p) {
 
 void fragment() {
 	vec3 nrm = normalize(world_nrm);
-	vec3 pos = world_pos / tile;
+	vec3 pos = world_pos / tile + own_piece;
 	vec3 b = pow(abs(nrm), vec3(8.0));
 	b /= b.x + b.y + b.z;
 	// u and v (down the image) of the three sides: along the wall and down it; from above x and z.
@@ -89,16 +97,21 @@ void fragment() {
 	float mean = max(dot(base, vec3(0.333)), 0.001);
 	float stain = clamp(broad / mean, 0.45, 1.6);
 	float drawn = clamp(dot(alb.rgb, vec3(0.333)) / mean, 0.3, 1.8);
-	pert *= normal_strength;
+	// Where the surface itself turns (a worn edge, a round stone) the relief gives way: on the brink between light and
+	// shade it would tear the edge to rags.
+	float bend = length(fwidth(nrm)) / max(length(fwidth(world_pos)), 0.0001);
+	pert *= normal_strength * (1.0 - 0.9 * smoothstep(0.04, 0.4, bend));
 
-	vec3 col = base * tint * mix(1.0, drawn, detail) * mix(1.0, stain, 0.4) * COLOR.rgb * 1.35;
+	vec3 hues = mix(vec3(drawn), clamp(alb.rgb / max(base, vec3(0.001)), vec3(0.2), vec3(2.0)), colourful);
+	vec3 col = base * tint * mix(vec3(1.0), hues, detail) * mix(1.0, stain, 0.4) * COLOR.rgb * 1.35;
 
 	// What faces up is overgrown in the colour of the meadow, with a ragged edge that hangs a little over the sides.
 	float lie = smoothstep(0.5, 0.62, nrm.y + (vnoise3(world_pos * 0.7) * 0.6 + vnoise3(world_pos * 3.1) * 0.4 - 0.5) * 0.7)
 			* clamp(moss * 1.4, 0.0, 1.0);
 	col = mix(col, meadow_color(world_pos.xz, 0.5, 0.0) * 0.95, lie);
 
-	col = meet_ground(col, world_pos, 0.38, 1.0);
+	vec3 lit = normalize(nrm + pert);
+	stand_on_ground(col, lit, world_pos, 0.28, 1.0);
 
 	float wet = weather_wet * (1.0 - indoors);
 	ALBEDO = mix(weathered(col, world_pos, nrm.y), col, indoors) * cloud_tint;
@@ -107,7 +120,7 @@ void fragment() {
 	SPECULAR = max(0.25 * metallic, 0.3 * wet) * (1.0 - lie);
 	AO = mix(1.0, orm.r, 0.6);
 	AO_LIGHT_AFFECT = 0.3;
-	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nrm + pert), 0.0)).xyz);
+	NORMAL = normalize((VIEW_MATRIX * vec4(lit, 0.0)).xyz);
 	if (glow_energy > 0.0) {
 		float alive = smoothstep(0.66, 0.8, vnoise3(world_pos * vec3(0.16, 0.11, 0.16)));
 		float breath = 0.7 + 0.3 * sin(TIME * 0.6 + dot(world_pos, vec3(0.21, 0.13, 0.17)));

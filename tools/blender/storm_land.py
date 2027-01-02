@@ -15,6 +15,7 @@ import math
 import numpy as np
 
 import level_blocks as lb
+import tree_kit as tk
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -805,32 +806,181 @@ def scene_pen(sb, seed):
     return build
 
 
+# ---------------------------------------------------------------------------------------------------------
+# The trees: flagged by a wind that has never let up, holding to the rock
+# ---------------------------------------------------------------------------------------------------------
+
+def wind_pad(m, centre, rx, wind, seed, light=1.0, cards=None, flat=0.4, stretch=1.7, core=True):
+    """A cloud of leaves (tree_kit.pad) combed out to leeward: flat, long down the wind, its tail sagging."""
+    made = lb.Mesh()
+    tk.pad(made, (0.0, 0.0, 0.0), rx, rx * flat, seed, light, cards, core)
+    way = np.array((wind[0], 0.0, wind[1]))
+    side = np.array((-wind[1], 0.0, wind[0]))
+    centre = np.array(centre, float)
+    for i, v in enumerate(made.v):
+        v = np.array(v)
+        u, s, y = float(v @ way), float(v @ side), float(v[1])
+        u *= stretch if u > 0 else 0.85
+        made.v[i] = tuple(centre + way * u + side * s * 0.85 + (0.0, y - max(u, 0.0) * 0.13, 0.0))
+    for i, n in made.nrm.items():
+        n = np.array(n)
+        turned_ = way * float(n @ way) / stretch + side * float(n @ side) / 0.85 + (0.0, n[1], 0.0)
+        made.nrm[i] = tuple(turned_ / max(float(np.linalg.norm(turned_)), 1e-9))
+    moved = {}
+    for i in range(len(made.f)):
+        m.take(made, i, moved)
+
+
+def gripping(x, z, angle, rng, girth):
+    """The way of a root from the ground up a face of the block of stone a tree stands on (0.8 m square, 1.5 m high)
+    to its top: four points, the ground first."""
+    def face(a, out):
+        return 0.4 / max(abs(math.cos(a)), abs(math.sin(a))) + out
+
+    reach = rng.uniform(1.6, 2.4)
+    low, mid = angle - rng.uniform(0.5, 1.0), angle - rng.uniform(0.0, 0.5)
+    return [(x + math.cos(low) * reach, -0.1, z + math.sin(low) * reach),
+            (x + math.cos(mid) * face(mid, girth * 0.9), rng.uniform(0.4, 0.75), z + math.sin(mid) * face(mid, girth * 0.9)),
+            (x + math.cos(angle) * face(angle, girth * 0.25), rng.uniform(1.1, 1.35), z + math.sin(angle) * face(angle, girth * 0.25)),
+            (x + math.cos(angle + 0.5) * girth * 0.7, 1.6, z + math.sin(angle + 0.5) * girth * 0.7)]
+
+
+def wind_tree(m, seed, axis, girth, wind, height, roots=None, flare=None):
+    """A tree the wind has held down all its life: a leader that follows `axis` (points from its foot to its tip, swept
+    over to `wind`), two strands wound round its foot that part from it as boughs reaching the same way, bare forks,
+    and flat crowns combed out to leeward with a few leaves torn off them. `roots` [[points]] are the ways the strands
+    come up from the ground (one each, ending at the foot of the axis); `flare` (points, radii) is a core that must
+    be covered. Everything goes into `m` (drawn only)."""
+    rng = np.random.RandomState(seed + 7000)
+    axis = [np.array(q, float) for q in axis]
+    way = np.array((wind[0], 0.0, wind[1]))
+    side = np.array((-wind[1], 0.0, wind[0]))
+    small = height < 3.5
+    sides = 4 if small else 5
+    step = max(height * 0.4, 1.6)  # few rings: these stand in numbers
+
+    def at(t):
+        return tk.along(axis, t)[0]
+
+    def wound(t, angle, far):
+        return at(t) + np.array((math.cos(angle) * far, 0.0, math.sin(angle) * far))
+
+    if flare:
+        tk.tube(m, flare[0], flare[1], seed + 1, sides + 1, tk.BARK, 0.07, twist=0.9, shade=0.6, cap0=None, step=step)
+    first = rng.uniform(0, 6.28)
+    strands = []
+    for k in range(3):
+        a = first + 2 * math.pi * k / 3
+        low = [np.array(q, float) for q in roots[k]]
+        pts = low + [wound(0.16, a + 1.1, girth * 0.52), wound(0.32, a + 2.4, girth * 0.46)]
+        radii = [girth * 0.2] + [girth * (0.5 + 0.2 * i / max(len(low) - 2, 1)) for i in range(len(low) - 1)]
+        radii += [girth * 0.66, girth * 0.6]
+        if k == 0:  # the leader: on to the tip of the tree
+            pts += [wound(0.48, a + 3.4, girth * 0.24), at(0.66), at(0.84), at(1.0)]
+            radii += [girth * 0.58, girth * 0.42, girth * 0.24, girth * 0.06]
+        else:
+            fork = wound(0.46, a + 3.4, girth * 0.34)
+            reach, across, rise = ((0.55, 0.2, 0.17), (0.4, -0.25, 0.28))[k - 1]
+            end = fork + way * height * reach * rng.uniform(0.85, 1.15) + side * height * across \
+                + np.array((0.0, height * rise, 0.0))
+            span = end - fork
+            long = float(np.linalg.norm(span))
+            one = fork + span * 0.32 + np.array((0.0, long * 0.2, 0.0)) + rng.uniform(-1, 1, 3) * long * 0.07
+            two = fork + span * 0.68 + np.array((0.0, long * 0.06, 0.0)) + rng.uniform(-1, 1, 3) * long * 0.09
+            pts += [fork, one, two, end]
+            radii += [girth * 0.56, girth * 0.36, girth * 0.22, girth * 0.06]
+        strands.append(tk.tube(m, pts, radii, seed + 31 * (k + 1), sides, tk.BARK, 0.22, twist=1.5, step=step))
+
+    # A third bough low on the weather side of the crown, and the stump of one the wind took.
+    spurs = []
+    if not small:
+        a = at(0.4)
+        b = a + way * height * 0.34 - side * height * rng.uniform(0.05, 0.14) + (0.0, height * 0.06, 0.0)
+        spurs.append(tk.tube(m, tk.crooked(a, b, seed + 51, 0.14, 0.1, 4), [girth * 0.42, girth * 0.28, girth * 0.16,
+                                                                           girth * 0.05], seed + 52, sides, tk.BARK,
+                             0.18, step=step))
+    a = at(0.52)
+    b = a - way * height * 0.09 + side * height * 0.05 + (0.0, height * 0.09, 0.0)
+    tk.tube(m, [a, (a + b) / 2 + way * height * 0.02, b], [girth * 0.3, girth * 0.17, girth * 0.02], seed + 60, 4,
+            tk.BARK, 0.15, cap0=None, smooth=False)
+
+    # Bare forks along the boughs.
+    limbs = [strands[1], strands[2], strands[0]]
+    for n, (spine, rad) in enumerate(limbs[:2 if small else 3]):
+        for k, t in enumerate((0.68, 0.84)):
+            q, d = tk.along(spine, t)
+            tip = q + (way * rng.uniform(0.4, 0.9) + side * (0.7 if k % 2 else -0.7) + (0.0, rng.uniform(-0.1, 0.7), 0.0)) \
+                * height * rng.uniform(0.07, 0.13)
+            r = max(tk.radius_at(rad, t) * 0.65, 0.015)
+            tk.tube(m, [q, (q + tip) / 2 + rng.uniform(-1, 1, 3) * height * 0.015, tip], [r, r * 0.6, 0.01],
+                    seed + 70 + n * 3 + k, 3, tk.BARK, 0.0, cap0=None, smooth=False)
+
+    # The crowns: flat shelves at the ends of the boughs, streaming off.
+    unit = height * 0.16
+    lead, one, two = strands[0][0], strands[1][0], strands[2][0]
+    crowns = [(tk.along(lead, 0.98)[0], 1.1, 1.0), (tk.along(one, 0.98)[0], 1.0, 0.85), (tk.along(two, 0.98)[0], 1.05, 0.95)]
+    if not small:
+        crowns += [(tk.along(lead, 0.8)[0] + (0.0, unit * 0.35, 0.0), 1.1, 1.0),
+                   (tk.along(spurs[0][0], 0.97)[0], 0.75, 0.75),
+                   (tk.along(two, 0.74)[0] + way * unit * 0.3, 0.8, 0.85)]
+    # Each is a few tufts one over another with sky between them, not one mat: (down the wind, up, across, size).
+    tufts = ((0.0, 0.34, 0.0, 0.74), (1.05, 0.0, 0.5, 0.58), (0.7, -0.42, -0.55, 0.5), (1.85, -0.22, -0.05, 0.36))
+    for n, (centre, size, light) in enumerate(crowns):
+        rx = unit * size
+        for k, (down, up, across, part) in enumerate(tufts[:3] if small else tufts):
+            r = rx * part * rng.uniform(0.85, 1.15)
+            at = centre + way * rx * down + side * rx * across * rng.uniform(0.6, 1.3) + (0.0, rx * up, 0.0)
+            wind_pad(m, at, r, wind, seed + 80 + n * 5 + k, light * (1.06 if up > 0.0 else 0.86),
+                     int(np.clip(round(5 + r * 6), 6, 11)), 0.4, 1.75, False)
+            if k:  # the twig it grows on
+                tk.tube(m, [centre - (0.0, rx * 0.12, 0.0), (centre + at) / 2 + (0.0, rx * 0.06, 0.0), at - way * r * 0.5],
+                        [max(rx * 0.07, 0.015), max(rx * 0.045, 0.012), 0.01], seed + 150 + n * 5 + k, 3, tk.BARK, 0.0,
+                        cap0=None, smooth=False)
+    for n in range(4 if small else 8):  # leaves torn off
+        centre = crowns[rng.randint(len(crowns))][0] + way * rng.uniform(1.6, 2.6) * unit \
+            + side * rng.uniform(-0.8, 0.8) * unit + (0.0, rng.uniform(-0.7, 0.5) * unit, 0.0)
+        wind_pad(m, centre, unit * rng.uniform(0.12, 0.2), wind, seed + 120 + n, 0.8, 1, 0.5, 1.4, False)
+
+
 def scene_trees(sb, seed):
     """Trees the wind has bent flat, with a nest wedged in the crook of the biggest."""
     def build(f, p):
         rng = np.random.RandomState(seed)
-        for x, z, height, lx in ((-3.4, -1.0, 6.4, 4.6), (1.6, 2.6, 4.4, 3.2), (3.0, -3.4, 2.8, 2.2), (-1.0, 4.8, 2.0, 1.6)):
+        for n, (x, z, height, lx) in enumerate(((-3.4, -1.0, 6.4, 4.6), (1.6, 2.6, 4.4, 3.2), (3.0, -3.4, 2.8, 2.2),
+                                                (-1.0, 4.8, 2.0, 1.6))):
             p.structure_pad(x, z, 0.7, 0.7)
             girth = 0.085 * height ** 0.8
+            knee = min(height * 0.3, 1.5)
             foot = lb.Mesh()
-            lb.sweep(foot, [(x + 0.1, -0.2, z), (x - 0.05, 0.6, z), (x - 0.18, min(height * 0.3, 1.5), z + 0.05)],
-                     [girth * 1.6, girth * 1.15, girth], 6, "twig", tint=0.75)
-            hard(p, foot)
-            trunk = [(x - 0.18, min(height * 0.3, 1.5) - 0.1, z + 0.05), (x - 0.1, height * 0.55, z - 0.1),
-                     (x + lx * 0.12, height * 0.76, z + 0.15), (x + lx * 0.35, height * 0.84, z + 0.3),
-                     (x + lx * 0.66, height * 0.97, z + 0.35), (x + lx, height * 0.93, z + 0.7)]
-            lb.sweep(p.decor, trunk, [girth, girth * 0.82, girth * 0.7, girth * 0.55, girth * 0.34, 0.04], 6, "twig", tint=0.75)
-            for i in range(int(7 * height)):
-                t = rng.uniform(0.05, 1.05)
-                at = np.array([x + lx * t, height * (0.72 + 0.24 * t) + rng.uniform(-0.2, 0.3), z + 0.7 * t])
-                end = at + np.array([rng.uniform(0.3, 1.4), rng.uniform(-0.2, 0.35), rng.uniform(-1.0, 1.0)])
-                sb.twig(p.decor, at, end, 0.012 * height * (1.25 - t), rng)
-            for k in range(4):
-                a = rng.uniform(0, 2 * math.pi)
-                reach = rng.uniform(0.8, 1.8)
-                lb.sweep(p.decor, [(x, 0.45, z), (x + reach * 0.5 * math.cos(a), 0.18, z + reach * 0.5 * math.sin(a)),
-                                   (x + reach * math.cos(a + 0.4), -0.1, z + reach * math.sin(a + 0.4))],
-                         [girth * 0.7, girth * 0.4, 0.03], 5, "twig", tint=0.7)
+            lb.sweep(foot, [(x + 0.1, -0.2, z), (x - 0.05, 0.6, z), (x - 0.18, knee, z + 0.05)],
+                     [girth * 1.6, girth * 1.15, girth], 6, tk.BARK, tint=0.75)
+            hard(p, foot)  # hidden inside the trunk: what stops a walker
+            trunk = [(x - 0.18, knee, z + 0.05), (x - 0.1, height * 0.55, z - 0.1), (x + lx * 0.12, height * 0.76, z + 0.15),
+                     (x + lx * 0.35, height * 0.84, z + 0.3), (x + lx * 0.66, height * 0.97, z + 0.35),
+                     (x + lx, height * 0.93, z + 0.7)]
+            roots = []
+            first = np.random.RandomState(seed + n + 7000).uniform(0, 6.28)  # where wind_tree starts its strands
+            for k in range(3):
+                a = first + 2 * math.pi * k / 3
+                reach = girth * rng.uniform(3.6, 5.0)
+                roots.append([(x + math.cos(a - 0.8) * reach, -0.12, z + math.sin(a - 0.8) * reach),
+                              (x + math.cos(a - 0.35) * girth * 2.1, girth * 0.4, z + math.sin(a - 0.35) * girth * 2.1),
+                              (x + math.cos(a) * girth * 1.1, girth * 1.5, z + math.sin(a) * girth * 1.1),
+                              (x - 0.12 + math.cos(a + 0.6) * girth * 0.7, knee, z + math.sin(a + 0.6) * girth * 0.7)])
+            flare = ([(x + 0.1, -0.2, z), (x - 0.05, 0.6, z), (x - 0.18, knee, z + 0.05), (x - 0.14, height * 0.5, z - 0.08)],
+                     [girth * 1.72, girth * 1.24, girth * 1.06, girth * 0.6])
+            drawn = lb.Mesh()
+            wind_tree(drawn, seed + n, [(x - 0.1, 0.0, z)] + trunk, girth, (0.99, 0.14), height, roots, flare)
+            moved = {}
+            for i in range(len(drawn.f)):
+                p.decor.take(drawn, i, moved)
+            # Stones the roots hold.
+            for k in range(3):
+                a = first + 2 * math.pi * (k + 0.5) / 3
+                far = girth * rng.uniform(2.2, 3.2)
+                size = girth * rng.uniform(0.8, 1.35)
+                chunk(p.decor, (x + far * math.cos(a), size * 0.15, z + far * math.sin(a)), (size, size * 0.55, size * 0.75),
+                      rng, "rock", a, 0.2, rng.uniform(-0.2, 0.2), 0.9, 3)
         nest = lb.Mesh()
         sb.nest_ring(nest, 0.0, 0.0, 1.3, 0.55, 90, 0.065, seed)
         move(p.decor, nest, (-2.0, 5.2, -0.8))

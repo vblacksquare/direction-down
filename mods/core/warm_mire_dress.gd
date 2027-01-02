@@ -5,6 +5,20 @@ extends RefCounted
 
 const Land := preload("warm_mire_land.gd")
 const WATER := preload("warm_mire_water.gdshader")
+const TreeView := preload("tree_view.gd")
+
+## The drowned trees (tools/blender/mire_trees.py): weathered wood, pale and fine in the grain, greened from below,
+## shelf fungi on it and rags of olive moss.
+const TREES := {
+	"dead": {"tint": Vector3(1.34, 1.34, 1.24), "colour_kept": 0.36, "moss_amount": 0.55,
+			"moss_tint": Vector3(1.15, 1.22, 0.85), "normal_depth": 0.55, "soften": 0.34},
+	# The bark that is left on the fallen giant.
+	"bark": {"tint": Vector3(1.05, 1.02, 0.92), "colour_kept": 0.55, "moss_amount": 0.8, "moss_tint": Vector3(1.15, 1.22, 0.85)},
+	# The wood of a break, and the shelf fungi: ochre against the grey.
+	"end": {"tint": Vector3(1.12, 0.9, 0.6), "colour_kept": 0.85, "moss_amount": 0.06},
+	"leaf": {"leaf_dark": Color(0.11, 0.125, 0.07), "leaf_mid": Color(0.2, 0.22, 0.115), "leaf_lit": Color(0.34, 0.36, 0.18),
+			"moss_dark": Color(0.15, 0.165, 0.09), "moss_lit": Color(0.41, 0.42, 0.22)},
+}
 
 ## Everything is kept in squares of this side, metres, so that what is far off is not drawn.
 const CHUNK := 48.0
@@ -114,6 +128,10 @@ static func dress(ctx: Dictionary) -> void:
 	var level: Level = ctx.level
 	if not level.layout.has_meta("mire"):
 		return
+	var trees := TreeView.materials(TREES)
+	# Bare of its bark: the straight grain of a broken tree, not the plates of a living one.
+	(trees[TreeView.DEAD] as ShaderMaterial).set_shader_parameter("bark_albedo", load(TreeView.DIR + "wood_albedo.png"))
+	TreeView.dress(level, trees)
 	var ground: Variant = ctx.materials.get("terrain")
 	if ground is ShaderMaterial:
 		# The line the game draws along the top of a tide: here a dark rim of rot, not a crust of salt.

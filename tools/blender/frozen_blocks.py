@@ -26,6 +26,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import level_blocks as lb  # noqa: E402
+import tree_kit as tk  # noqa: E402
 
 DEFAULT_OUT = "mods/core/level/frozen_reach"
 
@@ -57,6 +58,8 @@ def frost_weather(m, ground, seed, moss=0.5):
     broad = lb.value_noise(seed, xs, zs, 5.0) * 0.5 + lb.value_noise(seed + 1, xs + ys * 0.7, zs - ys, 1.7) * 0.5
     fine = lb.value_noise(seed + 2, xs * 1.3 + ys, zs * 1.3, 0.55)
     for i, (x, y, z) in enumerate(m.v):
+        if i in m.raw:  # the wood of the trees (tree_kit): its colour is read by its shader
+            continue
         k = 0.76 + 0.17 * float(broad[i]) + 0.08 * float(fine[i])
         r, g, b = (c * k for c in m.col[i])
         mix = 0.5 * math.exp(-max(y - ground(x, z), 0.0) / (0.7 + 0.5 * max(float(broad[i]), 0.0)))
@@ -66,7 +69,7 @@ def frost_weather(m, ground, seed, moss=0.5):
 def rime(src, dst, least_up=0.72):
     """Snow on every face of `src` that looks up: a copy of it lifted off, in the material "snow"."""
     for face, mat in zip(src.f, src.mat):
-        if mat in ("snow", "ice", "shade", "eye"):
+        if mat in ("snow", "ice", "shade", "eye") or mat in tk.WOOD:
             continue
         a, b, c = (np.array(src.v[i]) for i in face)
         normal = np.cross(b - a, c - a)
@@ -807,6 +810,7 @@ def main():
     if "--out" not in argv:
         sys.argv += (["--"] if "--" not in sys.argv else []) + ["--out", DEFAULT_OUT]
     lb.MATERIALS.update(MATERIALS)
+    lb.MATERIALS.update(tk.MATERIALS)
     lb.SPECS.clear()
     lb.catalogue = catalogue
     lb.weather = frost_weather

@@ -12,6 +12,7 @@ uniform float reach = 0.11;  // metres the ground climbs up it
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/ground_blend.gdshaderinc"
+#define SOFT_LIGHT
 #include "res://src/client/painted_light.gdshaderinc"
 
 varying vec3 local_pos;
@@ -37,9 +38,13 @@ void fragment() {
 	float ragged = vnoise(world_pos.xz * 5.0 + world_pos.y * 3.0) * 0.6 + vnoise(side * 17.0) * 0.4;
 	float lie = smoothstep(0.62, 0.72, world_nrm.y * 0.62 + ragged * 0.4 - 0.1);
 	c = mix(c, meadow_color(world_pos.xz, 0.5, 0.0) * 0.95, lie * 0.7 * moss);
-	ALBEDO = mix(c, meet_ground(c, world_pos, reach, 1.0 - blades), moss);
+	vec3 stood = c;
+	vec3 lit = normalize(world_nrm);
+	stand_on_ground(stood, lit, world_pos, reach, 1.0 - blades);
+	ALBEDO = mix(c, stood, moss);
 	ROUGHNESS = 0.9;
 	// Blades are lit like the ground they grow on.
+	NORMAL = mix(NORMAL, (VIEW_MATRIX * vec4(lit, 0.0)).xyz, moss);
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, blades));
 	SPECULAR = 0.0;
 }
