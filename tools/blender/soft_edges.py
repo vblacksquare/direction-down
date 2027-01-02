@@ -100,7 +100,7 @@ TURNS = math.cos(math.radians(62.0))  # across an edge that turns less than this
 BROAD = math.cos(math.radians(34.0))  # ... where both its faces are broad: over more, light would smear in wedges
 PLACE = 1e4  # vertices this close (1 / m) are one
 
-COUNTS = {"rounded": 0, "rolled": 0, "parts": 0, "in places": 0, "given up": 0, "closed": 0, "torn": 0}
+COUNTS = {"rounded": 0, "rolled": 0, "parts": 0, "in places": 0, "given up": 0, "closed": 0, "torn": 0, "one body": 0}
 
 KINDS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -413,6 +413,26 @@ def _sinks(points, faces, now):
     return lost > STAND_MISS * len(spots)
 
 
+def _inner(tree, points, rows):
+    """Whether a flat part is the wall two welded stones share: in front of it, too, one is inside a stone. Nobody saw it,
+    and between the stones as they are now it would stick out. `tree`: of the part without what is flat."""
+    inside = asked = 0
+    for tri in points[rows].astype(float):
+        way = np.cross(tri[1] - tri[0], tri[2] - tri[0])
+        size = np.linalg.norm(way)
+        if size < 1e-6:
+            continue
+        way /= size
+        along = (tri[1] - tri[0]) / max(np.linalg.norm(tri[1] - tri[0]), 1e-9)
+        # Aslant, to the sides of the stone: straight ahead there may be the next such wall.
+        for turn in range(8):
+            look = way * 0.35 + along * math.cos(turn * math.pi / 4) + np.cross(way, along) * math.sin(turn * math.pi / 4)
+            hit, normal, _, _ = tree.ray_cast((tri.mean(axis=0) + way * 2e-3).tolist(), look.tolist())
+            asked += 1
+            inside += hit is not None and np.array(normal[:]) @ look > 0.0
+    return inside > 0.8 * asked
+
+
 def _touching(points, parts):
     """For each part (rows of three places) the planes [normal, distance] in which another part lies against it."""
     planes, boxes = [], []
@@ -662,6 +682,12 @@ def _rolled(points, faces, corners, wide, joints=(), touching=False, against=())
     return out_p, out_n, out_c
 
 
+def joints_of(joints, used):
+    """Edges in the numbers of `used`, those of them that are left."""
+    number = {int(v): k for k, v in enumerate(used)}
+    return [(number[a], number[b]) for a, b in joints if a in number and b in number]
+
+
 def soften_part(points, faces, corners, bevel, rounded=False, worn=False, loose=False, lumps=False, joints=(), eaten=False, against=()):
     """One part. `corners`: a row of numbers (colour, UV) for each corner of each face. Returns places, normals and rows,
     three to a triangle."""
@@ -720,15 +746,32 @@ def soften_part(points, faces, corners, bevel, rounded=False, worn=False, loose=
             stones = _stones(points, faces, True)
             # A few faces by themselves are the flat lid of a stone: the stone is left open there, and not rounded.
             if 1 < len(stones) <= MOST_STONES and all(len(mine) >= 8 or _flat(points[np.asarray(faces)[mine]]) for mine, _ in stones):
-                bm.free()
-                got = [[], [], []]
+                got, body, all_round = [[], [], []], [], True
                 touch = _touching(points, [np.asarray(faces)[mine] for mine, _ in stones])
-                for (mine, shared), beside in zip(stones, touch):
+                flat = [len(mine) < 8 for mine, _ in stones]
+                bulk = [mine for (mine, _), thin in zip(stones, flat) if not thin]
+                bulk = BVHTree.FromPolygons(points.tolist(), np.asarray(faces)[np.concatenate(bulk)].tolist()) if bulk else None
+                before = dict(COUNTS)
+                for (mine, shared), beside, thin in zip(stones, touch, flat):
+                    if thin and bulk and _inner(bulk, points, np.asarray(faces)[mine]):
+                        continue
+                    body.append(mine)
                     used, own = np.unique(np.asarray(faces)[mine], return_inverse=True)
+                    made = COUNTS["rolled"] + COUNTS["rounded"]
                     row = soften_part(points[used], own.reshape(-1, 3), corners[mine], bevel, False, worn, loose, False,
                                       () if worn else shared, False, [*beside, *against])
+                    all_round = all_round and COUNTS["rolled"] + COUNTS["rounded"] > made
                     for all_, its in zip(got, row):
                         all_ += its
+                bm.free()
+                if len(body) < len(stones) and not all_round:
+                    # Some stones of an arch round and some not, it would look broken: one body, without the walls inside.
+                    COUNTS.update(before)
+                    COUNTS["one body"] += 1
+                    mine = np.sort(np.concatenate(body))
+                    used, own = np.unique(np.asarray(faces)[mine], return_inverse=True)
+                    return soften_part(points[used], own.reshape(-1, 3), corners[mine], bevel, False, worn, loose, False,
+                                       joints_of(joints, used), False, against)
                 return tuple(got)
             stones = _stones(points, faces)
             got = [[], [], []] if 1 < len(stones) <= MOST_STONES else None
