@@ -21,15 +21,23 @@ import igl
 import numpy as np
 import scipy.sparse as sp
 from scipy.ndimage import gaussian_filter, map_coordinates
-from scipy.sparse.csgraph import connected_components
+from scipy.sparse.csgraph import connected_components, dijkstra
+from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 
 SOLIDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "solids")
 TILE = (2.0, 4.0)  # metres of bark round a limb and along it (tree_kit.TILE)
-CELL = 0.085  # m, of the grid the parts are melted together on
+CELL = 0.085  # m, of the grid the parts are melted together on, for a tree up to BIG metres long; wider for a giant
+CELL_THIN = 0.05  # m, the same for a tree with thin bare boughs, which would be lost between the points of a wider one
+BIG = 24.0
+WOOD = ("tree_bark", "tree_dead")
 BLEND = 0.16  # m, how wide two strands flow into each other
 BLEND_OLD = 0.4  # m, the same between the strands and the old solid
 SUNK = 0.04  # m, how far the old solid lies under its own surface
+THIN = 0.3  # m, a limb of a smaller radius is not sunk but made a little thicker, for the smoothing takes that off
+STOUT = 1.8  # m, from this radius on the plates of the bark grow with the limb, WIDEST times at the most
+WIDEST = 2.6
+OUT = (0.05, 0.28)  # m, how far wood may stand out of the old solid at the ground, where things are put, and from 1 m up
 MEET = 0.3  # m, how wide the bark of one limb goes over into that of the next
 TWIST = 0.34  # how far the grain leans round a limb, metres for each metre along it
 PATCH = 0.03  # a part with UVs this near to flat ones is a patch of the old solid (tree_kit._skin)
@@ -100,6 +108,9 @@ class Part:
     def __init__(self, points, faces):
         used, back = np.unique(faces, return_inverse=True)
         self.v, self.f = points[used].astype(float), back.reshape(-1, 3)
+        a, b, c = (self.v[self.f[:, k]] for k in range(3))
+        area = np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2.0
+        self.radius = 2.0 * abs(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6.0) / max(area, 1e-9)
 
     def wind(self):
         """A line through the middle of the limb, which its bark is wound round."""
@@ -126,15 +137,64 @@ class Part:
         self.side = side / np.linalg.norm(side)
         self.other = np.cross(way, self.side)
         centre = np.stack([np.interp(t, at, self.line[:, k]) for k in range(3)], 1)
-        self.turns = max(int(round(2 * np.pi * np.median(np.linalg.norm(p - centre, axis=1)) / TILE[0])), 1)
+        wide = np.median(np.linalg.norm(p - centre, axis=1))
+        self.path = self.bend(p, wide)
+        if self.path is not None:
+            wide = np.median(np.linalg.norm(p - self.along(p)[1], axis=1))
+        self.tile = np.array(TILE) * np.clip(wide / STOUT, 1.0, WIDEST)
+        self.turns = max(int(round(2 * np.pi * wide / self.tile[0])), 1)
+
+    def bend(self, p, wide):
+        """The middle of a limb that bends, as points one after another; None for one that is nearly straight."""
+        p = p[:2500]
+        near, which = cKDTree(p).query(p, 9)
+        link = sp.csr_matrix((near[:, 1:].ravel(), (np.repeat(np.arange(len(p)), 8), which[:, 1:].ravel())), shape=(len(p),) * 2)
+        far = dijkstra(link, directed=False, indices=int(((p - self.middle) @ self.way).argmin()))
+        if not np.isfinite(far).all() or far.max() < 5.0 * wide:
+            return None
+        at = np.linspace(far.max() * 0.04, far.max() * 0.96, max(int(far.max() / max(wide, 0.3)), 6))
+        weight = np.exp(-((far[None] - at[:, None]) / (at[1] - at[0])) ** 2)
+        path = (weight[..., None] * p[None]).sum(1) / weight.sum(1)[:, None]
+        if np.linalg.norm(np.diff(path, axis=0), axis=1).sum() < 1.12 * np.linalg.norm(path[-1] - path[0]):
+            return None
+        # On past both ends, and a side that is carried along the bends without turning round them.
+        path = np.concatenate([[2 * path[0] - path[1]], path, [2 * path[-1] - path[-2]]])
+        step = np.diff(path, axis=0)
+        self.gone = np.concatenate([[0], np.cumsum(np.linalg.norm(step, axis=1))])
+        ways = step / np.linalg.norm(step, axis=1, keepdims=True)
+        ways = np.concatenate([ways[:1], ways[1:] + ways[:-1], ways[-1:]])
+        ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+        side, sides = self.side, []
+        for way in ways:
+            side = side - way * (side @ way)
+            side = side / np.linalg.norm(side)
+            sides.append(side)
+        self.sides, self.others = np.array(sides), np.cross(ways, sides)
+        return path
+
+    def along(self, p):
+        """(how far along the bent middle points are, the middle there, its two sides there)."""
+        a, step = self.path[:-1], np.diff(self.path, axis=0)
+        t = np.clip(np.einsum("ijk,jk->ij", p[:, None] - a[None], step) / (step ** 2).sum(1), 0.0, 1.0)
+        on = a[None] + t[..., None] * step[None]
+        k = ((p[:, None] - on) ** 2).sum(-1).argmin(1)
+        rows = np.arange(len(p))
+        t = t[rows, k][:, None]
+        between = lambda x: x[k] * (1.0 - t) + x[k + 1] * t
+        return between(self.gone[:, None])[:, 0], on[rows, k], between(self.sides), between(self.others)
 
     def uv_at(self, p):
         """UVs of points, u only but for whole turns."""
-        t = (p - self.middle) @ self.way
-        off = p - np.stack([np.interp(t, self.at, self.line[:, k]) for k in range(3)], 1)
-        turn = np.arctan2(off @ self.other, off @ self.side) / (2 * np.pi)
-        along = np.interp(t, self.at, self.long)
-        return np.stack([turn * self.turns + along * TWIST / TILE[0], along / TILE[1]], 1)
+        if self.path is not None:
+            along, middle, side, other = self.along(p)
+            off = p - middle
+            turn = np.arctan2((off * other).sum(1), (off * side).sum(1)) / (2 * np.pi)
+        else:
+            t = (p - self.middle) @ self.way
+            off = p - np.stack([np.interp(t, self.at, self.line[:, k]) for k in range(3)], 1)
+            turn = np.arctan2(off @ self.other, off @ self.side) / (2 * np.pi)
+            along = np.interp(t, self.at, self.long)
+        return np.stack([turn * self.turns + along * TWIST / self.tile[0], along / self.tile[1]], 1)
 
     def distance(self, p):
         return np.sqrt(np.maximum(igl.point_mesh_squared_distance(p, self.v, self.f)[0], 0.0))
@@ -149,15 +209,16 @@ def melt(into, other, blend):
     return np.minimum(into, other) - h * h * blend * 0.25
 
 
-def field(parts, low, shape, blend, sunk=0.0):
+def field(parts, low, shape, cell, blend, sunk=0.0):
+    """The distance to the surface of the parts melted together, at every point of the grid."""
     out = np.full(shape, 1.0)
     for part in parts:
-        a = np.maximum(((part.v.min(0) - 0.6 - low) / CELL).astype(int), 0)
-        b = np.minimum(((part.v.max(0) + 0.6 - low) / CELL).astype(int) + 1, shape)
+        a = np.maximum(((part.v.min(0) - 1.0 - low) / cell).astype(int), 0)
+        b = np.minimum(((part.v.max(0) + 1.0 - low) / cell).astype(int) + 1, shape)
         box = tuple(np.s_[i:j] for i, j in zip(a, b))
-        axes = [low[k] + CELL * np.arange(a[k], b[k]) for k in range(3)]
+        axes = [low[k] + cell * np.arange(a[k], b[k]) for k in range(3)]
         p = np.stack(np.meshgrid(*axes, indexing="ij"), -1)
-        d = part.signed(p.reshape(-1, 3)).reshape(p.shape[:3]) + sunk
+        d = part.signed(p.reshape(-1, 3)).reshape(p.shape[:3]) + (sunk if part.radius > THIN or sunk == 0.0 else -0.25 * cell)
         out[box] = melt(out[box], np.clip(d, -1.0, 1.0), blend)
     return out
 
@@ -213,7 +274,7 @@ def soften(path, want):
     pid = os.path.basename(path)[:-4]
     mesh = next(m for m in glb.head["meshes"] if m["name"] == pid + "_props")
     names = [glb.head["materials"][p["material"]]["name"] for p in mesh["primitives"]]
-    prim = mesh["primitives"][names.index("tree_bark")]
+    prim = mesh["primitives"][next(i for i, name in enumerate(names) if name in WOOD)]
     at = prim["attributes"]
     points, uv = glb.read(at["POSITION"]), glb.read(at["TEXCOORD_0"])
     faces = glb.read(prim["indices"]).reshape(-1, 3).astype(int)
@@ -231,20 +292,37 @@ def soften(path, want):
     old = data["faces"].reshape(-1, 3).astype(float)
     old_points, old_faces, old_of = parts_of(old, np.arange(len(old)).reshape(-1, 3)[:, ::-1])
     limbs = [Part(old_points, old_faces[old_of == k]) for k in range(old_of.max() + 1)]
+    # The old solid holds the stones and walls of the model too: a limb is what lies nearer to the wood than to those.
+    rest = [Part(glb.read(p["attributes"]["POSITION"]), glb.read(p["indices"]).reshape(-1, 3).astype(int))
+            for p, name in zip(mesh["primitives"], names) if name not in WOOD and name != "tree_end"]
+    if rest:
+        wood = Part(points, faces)
+        far = lambda part, p: np.median(part.distance(p))
+        limbs = [limb for limb in limbs if far(wood, limb.v[limb.f].mean(1)) < min(far(o, limb.v[limb.f].mean(1)) for o in rest)]
     for limb in limbs:
         limb.wind()
+    print(f"{pid}: {sum(limb.path is not None for limb in limbs)} limbs bend, bark up to {max(limb.tile[0] for limb in limbs) / TILE[0]:.1f} times as wide")
     print(f"{pid}: {len(strands)} strands, {len(limbs)} limbs of the old solid, {len(faces)} faces")
 
     everything = np.concatenate([p.v for p in strands + limbs])
     low = everything.min(0) - 0.7
-    shape = tuple(((everything.max(0) + 0.7 - low) / CELL).astype(int) + 1)
-    d = melt(field(strands, low, shape, BLEND), field(limbs, low, shape, BLEND, SUNK), BLEND_OLD)
-    d = gaussian_filter(d, 0.7)
-    v, f, _, _ = marching_cubes(d, 0.0)
-    v = v * CELL + low
+    long = float(np.ptp(everything, axis=0).max())
+    bare = names[mesh["primitives"].index(prim)] == "tree_dead"
+    cell = CELL_THIN if bare and long < BIG else CELL * min(max(long / BIG, 1.0), 1.8)
+    shape = tuple(((everything.max(0) + 0.7 - low) / cell).astype(int) + 1)
+    d = melt(field(strands, low, shape, cell, BLEND), field(limbs, low, shape, cell, BLEND, SUNK), BLEND_OLD)
     wide, deep = (int(x) for x in data["size"])
     heights = data["heights"].reshape(deep * 10 + 1, wide * 10 + 1)
     ground = lambda p: map_coordinates(heights, [p[:, 2] + deep * 5, p[:, 0] + wide * 5], order=1, mode="nearest")
+    # Near the ground things are put beside the solid: no wood stands far out of it there.
+    x, z = (low[k] + cell * np.arange(shape[k]) for k in (0, 2))
+    flat = np.stack(np.meshgrid(x, [0.0], z, indexing="ij"), -1).reshape(-1, 3)
+    over = (low[1] + cell * np.arange(shape[1]))[None, :, None] - ground(flat).reshape(len(x), 1, len(z))
+    stop = field(limbs, low, shape, cell, BLEND) - np.interp(over, [0.45, 1.0], OUT) - np.maximum(over - 1.6, 0.0)
+    d = -melt(-d, -stop, BLEND)
+    d = gaussian_filter(d, 0.7)
+    v, f, _, _ = marching_cubes(d, 0.0)
+    v = v * cell + low
     f = f[((v[:, 1] - ground(v))[f] > -UNDER).any(1)]
     # Crumbs that hang by themselves are no wood.
     _, piece = connected_components(sp.coo_matrix((np.ones(2 * len(f)), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(len(v),) * 2), directed=False)
@@ -252,13 +330,16 @@ def soften(path, want):
     used, back = np.unique(f, return_inverse=True)
     v, f = v[used], back.reshape(-1, 3)
     v, _ = relax(v, f, 8)
-    v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), target_count=want, agg=3)
+    want = want or int(max(min(len(faces) * 1.75, 24000), min(len(faces), 60000), 12000 if long > BIG else 0))
+    v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), target_count=min(want, len(f) - 1), agg=3)
+    if len(f) > want * 1.3:
+        v, f = fast_simplification.simplify(v, f, target_count=want, agg=6)
     v, f = v.astype(float), f.astype(int)
     v, near = relax(v, f, 1)
 
     # Normals of the melted body itself, not of its faces.
     smooth = gaussian_filter(d, 1.3)
-    where = ((v - low) / CELL).T
+    where = ((v - low) / cell).T
     n = np.stack([map_coordinates(np.gradient(smooth, axis=k), where, order=1) for k in range(3)], 1)
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
     if (np.einsum("ij,ij->i", np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), n[f].mean(1)) < 0).mean() > 0.5:
@@ -307,7 +388,7 @@ def soften(path, want):
 if __name__ == "__main__":
     args = argparse.ArgumentParser()
     args.add_argument("models", nargs="+")
-    args.add_argument("--faces", type=int, default=11000)
+    args.add_argument("--faces", type=int, default=0, help="how many to aim at; 0: by how many the model has")
     args = args.parse_args()
     for model in args.models:
         soften(model, args.faces)

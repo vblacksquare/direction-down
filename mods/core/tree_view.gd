@@ -54,9 +54,8 @@ static func materials(look: Dictionary = {}) -> Dictionary:
 	return {BARK: bark, DEAD: dead, END: end, LEAF: leaf_material(look.get("leaf", {}))}
 
 
-## Gives every surface under `level` whose material is named in `drawn` that material. `only`: the path of one model, to
-## dress its surfaces and no others (before the rest: a surface is dressed once).
-static func dress(level: Node, drawn: Dictionary, only: String = "") -> void:
+## Gives every surface under `level` whose material is named in `drawn` that material.
+static func dress(level: Node, drawn: Dictionary) -> void:
 	var done := {}
 	for node: Node in level.find_children("*", "GeometryInstance3D", true, false):
 		var mesh: Mesh = null
@@ -65,8 +64,7 @@ static func dress(level: Node, drawn: Dictionary, only: String = "") -> void:
 		elif node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh:
 			mesh = (node as MultiMeshInstance3D).multimesh.mesh
 		# Not the far scenery: its trunks are the size of hills, and seen through haze.
-		if mesh == null or done.has(mesh) or not mesh.resource_path.begins_with(only) \
-				or mesh.get_aabb().get_longest_axis_size() > 150.0:
+		if mesh == null or done.has(mesh) or mesh.get_aabb().get_longest_axis_size() > 150.0:
 			continue
 		done[mesh] = true
 		for i in mesh.get_surface_count():
