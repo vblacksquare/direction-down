@@ -186,6 +186,7 @@ static func set_vat(mat: ShaderMaterial, anim: EnemyAnim, texture: Texture2D) ->
 	mat.set_shader_parameter("vat_texture", texture)
 	mat.set_shader_parameter("vat_ids_per_row", anim.ids_per_row)
 	mat.set_shader_parameter("vat_rows_per_frame", anim.rows_per_frame)
+	mat.set_shader_parameter("vat_grounded", anim.grounded)
 
 
 ## The vertex animation texture of a model, or null when its data is missing or damaged.

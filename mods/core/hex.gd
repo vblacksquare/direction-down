@@ -353,7 +353,7 @@ func pierce(world: World, caster: Dictionary, from: Vector3, way: Vector3, reach
 	for i in e.size:
 		if e.alive[i] == 0 or e.spared(i) or first.kind == "enemy" and first.id == i:
 			continue
-		if EnemyBody.along(from, way, far, e.pos[i], e.height_of(i), e.radius_of(i)) > near:
+		if e.ray_at(i, from, way, far) > near:
 			Combat.deal(world, caster, {"kind": "enemy", "id": i}, damage, "physical", 0.0, {"source": source})
 
 
@@ -403,8 +403,7 @@ func _use_rail(world: World, caster: Dictionary, level: int) -> void:
 		for i in world.enemies.size:
 			if world.enemies.alive[i] == 0 or first.enemy == i:
 				continue
-			if EnemyBody.along(from, way, far, world.enemies.pos[i], world.enemies.height_of(i), world.enemies.radius_of(i),
-					RAIL_WIDE) > 0.0:
+			if world.enemies.ray_at(i, from, way, far, RAIL_WIDE) > 0.0:
 				hits.append({"kind": "enemy", "id": i})
 		# Players of other teams stand in its way like enemies.
 		var team := world.team_of(caster.id)

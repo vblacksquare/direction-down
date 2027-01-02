@@ -156,7 +156,7 @@ func _check_attacks_after_the_boss() -> void:
 		_world.boss_fight.step(2.0 * DT)
 	var other := _world.enemies.spawn("golem", _world.boss_fight.point() + Vector3(8.0, 0.0, 0.0),
 		{"treant_limbs": 1}, 1.0)
-	_world.enemy_attacks.cast(Content.enemy_attacks["treant_slam"], other, _world.enemies.pos[other])
+	_world.enemy_attacks.cast(Content.enemy_attacks["treant_fall"], other, _world.enemies.pos[other])
 	Combat.deal(_world, {"kind": "player", "id": 1}, {"kind": "enemy", "id": _world.boss_fight.slot}, 1e9, "pure", 0.0)
 	_check("the run goes on after the boss", [_world.boss_fight.stage, _world.run_over], ["dead", false])
 	_check("... with no telegraph left", _world.enemy_attacks.casts.size(), 0)

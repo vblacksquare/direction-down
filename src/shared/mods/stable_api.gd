@@ -129,7 +129,7 @@ const LIST := {
 		"fx_melee": "Client: a blow and what it hits",
 		"fx_throw": "Client: throws a projectile's model",
 		"fx_root": "Client: the node effects hang on, for `Fx.play`",
-		"drawn_enemy": "Client, since 1.19: an enemy as it is drawn now: `{\"def_id\", \"position\", \"yaw\", \"size\", \"health\"}`, or {}",
+		"drawn_enemy": "Client, since 1.19: an enemy as it is drawn now: `{\"def_id\", \"position\", \"yaw\", \"size\", \"health\"}`, or {}. Since 1.38, while it lies stretched out, `lying` is the middle of its body",
 		"boss_state": "Client, since 1.19: what it knows of a boss fight: `stage`, `def_id`, `slot`, `phase`, `hp`, `max_hp`, or {}",
 		"lay_body": "Client, since 1.35: the model of an enemy type laid in the world as a body of no enemy (what stays where something fell): it plays `clip` once, from `since` seconds into it, and holds its end until the level or the fight's state is gone. Move it by its `at` and `yaw`. `size`: times its model, 0 for the definition's own (a death view's `scale` keeps the size it died at). Null while the model is not loaded: ask again on a later frame",
 		"body_lies": "Client, since 1.35: whether a body of `lay_body` is still there",

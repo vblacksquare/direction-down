@@ -217,7 +217,7 @@ func _spawn() -> void:
 		* (1.0 + float(from.get("health_per_player", 0.0)) * (players - 1)) * health_mult
 	# The boss point's boss comes where the point is now: the call may have come while the last level still stood.
 	if id == 0:
-		position = world.boss_fight.point()
+		position = world.boss_fight.arrival_point(def_id)
 	world.boss_fight.spawning = true
 	var at := world.enemies.spawn(def_id, position, {}, mult)
 	world.boss_fight.spawning = false

@@ -97,7 +97,7 @@ func _layer(source: MultiMeshInstance3D, color: Color) -> MultiMeshInstance3D:
 	var ink := source.get_meta("ink") as ShaderMaterial
 	if ink and ink.get_shader_parameter("vat_texture") != null:
 		mat.set_shader_parameter("use_vat", true)
-		for name: String in ["vat_texture", "vat_ids_per_row", "vat_rows_per_frame"]:
+		for name: String in ["vat_texture", "vat_ids_per_row", "vat_rows_per_frame", "vat_grounded"]:
 			mat.set_shader_parameter(name, ink.get_shader_parameter(name))
 	var out := MultiMeshInstance3D.new()
 	out.multimesh = mm

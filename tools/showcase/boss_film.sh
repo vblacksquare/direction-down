@@ -3,6 +3,7 @@
 #
 #   boss_film.sh <out.mp4> [server and client arguments...]
 #     --film-mode=away     a player far off who looks elsewhere while it arrives
+#     --film-mode=under    only the way the Tree goes under the ground and comes up elsewhere
 #     --film-crowd=N       N spiders round the fight
 #     --film-measure       no movie: the client logs how long its frames took
 #   FILM (boss_film): another director in this folder that extends boss_film.gd (guardian_film).
@@ -37,6 +38,10 @@ sed -i '' -E 's/^(const PEER_TIMEOUT_M(IN|AX)_MS := ).*/\190000/' "$copy/src/gam
 sed -i '' 's#^Sfx="\*res://src/autoload/sfx.gd"#&\
 BossFilm="*res://tools/showcase/'"$film"'.gd"#' "$copy/project.godot"
 grep -q '^BossFilm=' "$copy/project.godot"
+# The mouse is never caught without a window, and a hero whose mouse is not caught does not listen to the keys.
+sed -i '' 's/elif Input\.mouse_mode == Input\.MOUSE_MODE_CAPTURED or sheet_open/elif true or sheet_open/' "$copy/src/game/player.gd"
+# Seen from beside the fight, nothing is opened for the sake of a hero the camera does not follow.
+sed -i '' 's/enemy_view\.watch(middle,/enemy_view.watch(middle if local.camera.current else null,/' "$copy/src/client/view_control.gd"
 # --resolution does nothing without a window.
 sed -i '' "s#^window/stretch/mode=#window/size/viewport_width=${WIDTH:-1280}\\
 window/size/viewport_height=${HEIGHT:-720}\\

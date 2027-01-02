@@ -37,7 +37,7 @@ func _register() -> void:
 	var api := ModApi.new(ModInfo.from_file("res://mods/core/mod.json"))
 	api.enemy({"id": "t_apart", "weight": 0.0, "health": 40.0, "flock": true})
 	api.enemy({"id": "t_apart_boss", "health": 900.0, "speed": 3.0, "warband": false, "items": {},
-		"boss": {"phases": [{"below": 1.0, "attacks": ["treant_slam", "treant_vines"]}]}})
+		"boss": {"phases": [{"below": 1.0, "attacks": ["guardian_lash", "guardian_hurl"]}]}})
 	# The boss of a mod fights with a head as well.
 	Mods._activate(ModInfo.from_file("res://mods_src/pawnbroker/mod.json"))
 	for def: EnemyDef in Content.enemies.values():
@@ -693,6 +693,8 @@ func _check_boss_choice() -> void:
 		_check("... wastes no blow on the ground on one overhead (%s)" % high, ground, [])
 		if (nature.get("extra", []) as Array).size() > 1:
 			_check("... but gets at her", high.has(nature.extra[1]), true)
+		if id == "rotten_treant":
+			continue  # it has no volley: it falls on whoever flies (treant.gd)
 		var over := _fight(id, "ruda", 2.0, 20.0, 14.0)
 		_check("... with the volley the game gave it as well, also right overhead (%s)" % over, over.keys().any(func(a: String) -> bool:
 			return (Content.enemy_attacks[a] as EnemyAttackDef).shape == "volley"), true)

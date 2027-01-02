@@ -4,6 +4,19 @@ The rules every boss of the game keeps to since December 29, 2026. Denis found t
 make their intelligence and abilities cooler". The model is Risk of Rain 2, whose ordinary bosses have no phases at all.
 Numbers of health and damage: [../rebalance/bosses.md](../rebalance/bosses.md). Keys: [../modding.md](../modding.md), "Bosses and finales".
 
+## Two attacks are enough (since January 1, 2027)
+
+Denis found the bosses of December 29 samey all the same: giants that walk up to the hero, with five to seven attacks made by
+one list of jobs, nearly all answered by stepping off a red circle. In Risk of Rain 2 "even two are enough to be cool".
+So they are remade one by one, each after he has agreed to it, and for a remade one this goes before what is written below:
+
+- **Two attacks that work together**, one of which no other boss has. What the first leaves, the second uses, and the hero can turn it
+  against the boss.
+- **A body and a way of moving of its own.** Not one more giant that walks up.
+- **Fewer blows, heavier ones**: up to about 60 of 100 health with a windup of two seconds or more. The damage a minute stays near 114.
+
+Remade: [the Rotten Tree](rotten_treant.md). The others are still as the rules below made them.
+
 ## No phases
 
 - One entry in `phases`, `{"below": 1.0, "items": {...}}`, without `name_key`. Every ability is there from the first second.
@@ -14,7 +27,7 @@ Numbers of health and damage: [../rebalance/bosses.md](../rebalance/bosses.md). 
 
 ## What makes one worth fighting
 
-1. **Four to six abilities, each with a job of its own.** Two that are answered the same way are one ability.
+1. **Four to six abilities, each with a job of its own** (until it is remade, see above). Two that are answered the same way are one ability.
    - *Pressure*: short cooldown, cheap, keeps the hero moving.
    - *Distance*: it closes in, drags the hero to it, or takes a better place. Kiting it in a circle must not be the whole fight.
    - *Ground*: something that stays a while (a pool, spikes, roots, a wall) and takes room away.

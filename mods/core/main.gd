@@ -1036,7 +1036,7 @@ func _seize(world: World, caster: Dictionary, at: Vector3, radius: float, second
 	var caught: Array[int] = []
 	var crushed: Array[int] = []
 	for i in enemies.size:
-		var way := enemies.core_at(i, at.y) - at if enemies.alive[i] == 1 and not enemies.spared(i) else Vector3.INF
+		var way := enemies.body_at(i, at) - at if enemies.alive[i] == 1 and not enemies.spared(i) else Vector3.INF
 		if Vector2(way.x, way.z).length() > radius or absf(way.y) > GRASP_REACH_Y:
 			continue
 		haunt(world, caster, {"kind": "enemy", "id": i}, InnatePack.GHOSTLY_MOST)

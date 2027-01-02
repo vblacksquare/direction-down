@@ -55,7 +55,8 @@ func _check_boss(id: String) -> void:
 	var e := _world.enemies
 	var at := _world.boss_fight.point()
 	var slot := e.spawn(id, at, {}, 1.0)
-	_check("%s is half as large again" % id, e.scale_of(slot), LARGER, NEAR)
+	# (The Rotten Tree is larger still, and grows: treant.gd.)
+	_check("%s is half as large again" % id, e.scale_of(slot), 1.62 if id == "rotten_treant" else LARGER, NEAR)
 	_check("... to hit it as well", [e.height_of(slot) / def.height, e.radius_of(slot) / def.radius],
 		[e.scale_of(slot), e.scale_of(slot)])
 	_check("... as its type says before it is there", def.size_scale(), e.scale_of(slot))

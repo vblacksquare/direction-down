@@ -1,6 +1,6 @@
-"""The Rotten Tree (the first planet's boss): a dead colossus of a tree that got up, and is coming. Hunched far forward,
-its shoulders and hump over its head; a crown of broken antler boughs; arms that reach the ground, one ending in long
-claws of pale dead wood, the other in a club of burls; no face, only a hooded maw of splinters; its chest torn open from
+"""The Rotten Tree (the first planet's boss): a dead colossus that could not be felled, grown into the ground and growing
+still. A cracked trunk that flares into roots; above it a hump of shoulders over its head; a crown of broken antler
+boughs; two arms it holds up for its boughs, one ending in long claws of pale dead wood, the other in a club of burls; no face, only a hooded maw of splinters; its chest torn open from
 the throat down. Damp dark bark, bone-pale dead wood where it broke, dull moss and dead fungus. The one accent is the
 cold light deep in the maw and the chest, and in the cracks that run over it: nearly dark at rest, it rises before a blow
 and as it is worn down (materials named "charge*", see docs/modding.md). No red: that is the colour of danger.
@@ -34,14 +34,10 @@ MATERIALS = {
 }
 
 SIDES = {"r": 1.0, "l": -1.0}
-# Joints of the two arms (shoulder, elbow, wrist) and legs (hip, knee, ankle): the sides are not alike.
+# Joints of the two arms (shoulder, elbow, wrist): the sides are not alike.
 ARMS = {
     "r": (Vector((2.1, 0.3, 6.75)), Vector((3.6, -0.2, 4.35)), Vector((3.2, 1.7, 1.75))),
     "l": (Vector((-2.15, 0.2, 6.6)), Vector((-3.4, -0.05, 4.4)), Vector((-3.15, 1.65, 2.05))),
-}
-LEGS = {
-    "r": (Vector((1.05, -0.95, 3.0)), Vector((1.72, 0.1, 1.8)), Vector((1.82, -0.72, 0.52))),
-    "l": (Vector((-1.1, -0.95, 2.95)), Vector((-1.78, 0.05, 1.74)), Vector((-1.9, -0.82, 0.55))),
 }
 PELVIS = Vector((0.0, -0.9, 3.1))
 WAIST = Vector((0.05, -0.65, 4.1))
@@ -53,9 +49,9 @@ BRANCH = Vector((0.4, -1.3, 7.2))  # the dead boughs of the back
 # The two halves of the torn chest, and where they swing.
 RIBS = {"r": Vector((0.95, 0.55, 4.85)), "l": Vector((-0.95, 0.55, 4.85))}
 
-BONES = ["pelvis", "chest", "head", "jaw", "eye_r", "eye_l", "heart", "crown", "bough", "branch", "rib_r", "rib_l"] + [
+BONES = ["base", "stem", "pelvis", "chest", "head", "jaw", "eye_r", "eye_l", "heart", "crown", "bough", "branch", "rib_r", "rib_l"] + [
     "%s_%s" % (part, side) for side in SIDES
-    for part in ("upper", "fore", "hand", "fingers", "thigh", "shin", "foot", "toes", "heel")]
+    for part in ("upper", "fore", "hand", "fingers")]
 BONE_LAYERS = ("bone", "bone_second", "bone_share")
 ANCHOR_LAYER, HANG_LAYER = "hang_anchor", "hang_length"
 
@@ -278,8 +274,8 @@ def build(m):
     _back(m, g)
     _arm_claw(m, g)
     _arm_burl(m, g)
-    for side in SIDES:
-        _leg(m, g, side)
+    _stem(m, g)
+    _collar(m, g)
     # quads may have a face turned the wrong way round a twisted ring
     for f in m.bm.faces:
         f.smooth = True
@@ -588,40 +584,86 @@ def _arm_burl(m, g):
         g.hang(at, long, wide, bone, "moss_rag" if i != 1 else "bark_dark", seed=i + 71, rings=5)
 
 
-def _leg(m, g, side):
-    """A leg of roots grown together, bent under the weight, and a foot of roots that grip the ground."""
-    hip, knee, ankle = LEGS[side]
-    s = SIDES[side]
-    t, n, f, toes, heel = ("%s_%s" % (part, side) for part in ("thigh", "shin", "foot", "toes", "heel"))
-    thick = 1.0 if s > 0 else 1.14
-    braided = s > 0
-    g.tube([hip + Vector((-s * 0.22, 0, 0.42)), hip, hip.lerp(knee, 0.55), knee + Vector((0, 0, 0.06))],
-           [r * thick for r in (0.6, 0.76, 0.5, 0.56)], [("pelvis", t, 0.4), t, t, t], segments=9, rough=0.11,
-           seed=90 + int(s), twist=0.24 * s, cracks=() if braided else ((2, 0, 3, 0.2),))
-    g.tube([knee + Vector((0, 0, 0.14)), knee.lerp(ankle, 0.45), ankle + Vector((0, 0, 0.1)), ankle + Vector((0, 0.02, -0.38))],
-           [r * thick for r in (0.52, 0.42, 0.6, 0.9)], [n, n, (n, f, 0.6), f], segments=9, rough=0.12, seed=93 + int(s),
-           twist=0.2 * s, cracks=() if braided else ((2, 0, 3, 0.18),))
-    if braided:
-        g.tube([hip + Vector((0.15, 0.4, 0.4)), hip.lerp(knee, 0.5) + Vector((0.46, -0.2, 0)), knee + Vector((0.14, -0.48, 0))],
-               [0.34, 0.3, 0.23], [t, t, t], "bark_dark", 7, 0.1, seed=96)
-        g.tube([knee + Vector((0.1, -0.48, 0.07)), knee.lerp(ankle, 0.55) + Vector((0.4, 0.28, 0)), ankle + Vector((0.2, 0.52, -0.2))],
-               [0.25, 0.27, 0.22], [n, n, f], "bark_dark", 7, 0.1, seed=97)
-    g.knot(knee + Vector((s * 0.03, 0.28, 0.0)), (0.48 * thick, 0.42 * thick, 0.6 * thick), n, "bark", seed=98 + int(s))
-    g.bough([knee + Vector((s * 0.3, 0.2, 0.1)), knee + Vector((s * 0.78, 0.42, 0.55)), knee + Vector((s * 0.95, 0.4, 1.05))],
-            0.17, n, seed=101 + int(s), pale=0.6)
-    g.hang(knee + Vector((s * 0.4, 0.42, 0.06)), 1.1, 0.15, n, seed=99 + int(s))
-    # the roots of the foot: (angle round from the front, outwards, degrees; length; thickness)
-    spread = ((-30, 1.75, 0.42), (28, 1.45, 0.36), (88, 1.35, 0.32), (158, 1.15, 0.34), (228, 0.9, 0.28)) if s > 0 else \
-             ((-6, 1.55, 0.48), (58, 1.65, 0.34), (132, 1.05, 0.36), (196, 1.45, 0.38), (290, 0.98, 0.34))
-    for k, (angle, long, r) in enumerate(spread):
-        a = math.radians(angle) * s
-        out = Vector((math.sin(a), math.cos(a), 0))
-        side_way = Vector((out.y, -out.x, 0))
-        bend = 0.18 * math.sin(k * 2.1 + s)
-        bone = toes if out.y > -0.2 else heel
-        base = ankle + out * 0.34 + Vector((0, 0, -0.1))
-        points = [base, base + out * long * 0.34 + side_way * bend + Vector((0, 0, -0.05)),
-                  Vector((base.x, base.y, 0.15)) + out * long * 0.7 - side_way * bend * 0.4,
-                  Vector((base.x, base.y, 0.02)) + out * long]
-        g.tube(points, [r, r * 0.74, r * 0.45, 0.02], [f, (f, bone, 0.55), bone, bone], "bark" if k % 2 else "bark_dark",
-               6, 0.1, seed=100 + k + int(s) * 7, caps=(True, True))
+# Where the ground is on the trunk as it stands (treant_anim.py lifts the whole of it by as much).
+SOIL = -1.0
+
+
+def _stem(m, g):
+    """The trunk it stands on, from the waist down: cracked through, flaring into the ground, and under the ground the
+    torn plate of its roots, which is seen only when it falls. The top follows the hips, the foot the bone "stem"."""
+    t, p = "stem", "pelvis"
+
+    def held(z):
+        u = max(0.0, min(1.0, (z - 0.2) / 2.8))
+        return (t, p, u * u * (3 - 2 * u)) if 0.0 < u < 1.0 else (p if u >= 1.0 else t)
+
+    line = [((0.0, -0.95, 3.5), 1.0), ((0.05, -0.95, 2.7), 1.06), ((0.0, -0.9, 1.9), 1.0), ((-0.08, -0.8, 1.1), 1.08),
+            ((-0.05, -0.72, 0.3), 1.28), ((0.0, -0.66, -0.45), 1.62), ((0.0, -0.62, SOIL), 2.15), ((0.0, -0.6, -1.6), 2.3),
+            ((0.0, -0.6, -2.2), 1.7), ((0.0, -0.6, -2.7), 0.7)]
+
+    def paint(centre, normal):
+        if centre.z < SOIL - 0.35:
+            return "bark_dark"
+        angle = math.atan2(normal.x, normal.y)
+        if abs(angle - 2.2 - 0.3 * noise.noise(centre * 1.4)) < 0.5 * max(0.0, math.sin(math.pi * (centre.z + 0.9) / 3.6)):
+            return "deadwood"
+        return None
+
+    g.tube([q for q, _ in line], [r for _, r in line], [held(q[2]) for q, _ in line], segments=14, rough=0.13, seed=91,
+           twist=0.1, scale=(1.2, 1.0), cracks=((2, 0, 7, 0.22), (7, 1, 7, 0.24), (11, 0, 6, 0.18)), paint=paint)
+    # old roots wound round it, as thick as a man
+    for start, turns, thick, z0, z1 in ((0.9, 0.45, 0.3, -1.2, 3.6), (3.4, -0.4, 0.26, -1.2, 3.2), (5.0, 0.35, 0.3, -1.3, 2.4)):
+        points = []
+        for i in range(8):
+            z = z0 + (z1 - z0) * i / 7
+            wide = 1.06 + 1.0 * max(0.0, min(1.0, (0.4 - z) / 1.5)) ** 1.3
+            a = start + math.tau * turns * i / 7
+            points.append((math.sin(a) * wide * 1.2, -0.75 + math.cos(a) * wide, z))
+        g.tube(points, [thick * (1.25 - 0.9 * i / 7) for i in range(8)], [held(q[2]) for q in points], "bark_dark", 6, 0.12,
+               seed=int(start * 9), twist=0.25)
+    for at, size, seed in (((0.85, 0.1, 1.5), (0.5, 0.45, 0.6), 161), ((-1.15, -0.5, 0.5), (0.6, 0.6, 0.55), 162),
+                           ((0.5, -1.8, 1.9), (0.5, 0.45, 0.5), 163)):
+        g.knot(Vector(at), size, held(at[2]), "bark", seed=seed, cuts=4)
+    g.bough([(1.0, -0.7, 2.0), (1.75, -0.5, 2.35), (2.1, -0.35, 3.0)], 0.24, p, seed=164, pale=0.6)
+    g.bough([(-1.0, -1.1, 1.5), (-1.7, -1.5, 1.7), (-2.0, -1.8, 2.3)], 0.22, held(1.5), seed=165, pale=0.6)
+    # the plate: roots torn off short, pale where they broke
+    for k in range(17):
+        a = math.tau * k / 17 + 0.3 * math.sin(k * 1.7)
+        low = 0.35 + 0.65 * abs(math.sin(k * 2.3))
+        out = Vector((math.sin(a), math.cos(a), 0.0))
+        base = Vector((0.0, -0.6, SOIL - 0.45 - 0.6 * low)) + out * (1.9 - 0.8 * low)
+        way = (out * (1.1 - 0.6 * low) + Vector((0, 0, -0.5 - 0.7 * low))).normalized()
+        long = 1.0 + 1.1 * abs(math.sin(k * 3.7))
+        bend = Vector((out.y, -out.x, 0.0)) * 0.3 * math.sin(k * 2.9)
+        g.bough([base - way * 0.3, base + way * long * 0.5 + bend, base + way * long], 0.3 + 0.14 * math.cos(k * 2.1), t,
+                "bark_dark" if k % 2 else "bark", seed=170 + k, pale=0.5, tip=0.12)
+    g.take_surface()
+    g.crack([(0.35, 3.1), (0.15, 2.4), (0.45, 1.7), (0.2, 0.9), (0.5, 0.1), (0.3, -0.7)], 0.24, held(1.2), "charge_vein", proud=0.05)
+    g.crack([(-0.55, 1.9), (-0.75, 1.2), (-0.5, 0.5), (-0.85, -0.2)], 0.2, held(0.9), "charge_vein", proud=0.05)
+    for at, long, wide, seed in (((0.95, -0.2, 2.9), 1.7, 0.26, 191), ((-1.15, -0.9, 2.8), 1.5, 0.24, 192)):
+        g.hang(at, long, wide, p, seed=seed)
+
+
+def _collar(m, g):
+    """What it is grown into the ground by: thick roots that come down off the trunk and run away through the earth in
+    humps, forking. Bone "base": it stays in the ground when the tree falls. In the world's own height: the ground is 0."""
+    middle = Vector((0.0, -0.65, 0.0))
+    for k in range(11):
+        a = math.tau * k / 11 + 0.3 * math.sin(k * 2.7)
+        out = Vector((math.sin(a), math.cos(a), 0.0))
+        along = Vector((out.y, -out.x, 0.0))
+        long = 0.85 + 0.45 * abs(math.sin(k * 1.9 + 0.4))
+        high = 1.0 + 0.7 * abs(math.sin(k * 2.3))
+        thick = 0.42 + 0.2 * abs(math.cos(k * 1.3))
+        bend = 0.55 * math.sin(k * 3.1 + 0.5)
+        path = ((1.25, high, 0.0), (1.85, high * 0.72, 0.15), (2.45, 0.3, 0.5), (3.2, 0.1, 1.0), (4.0, 0.3, 0.8), (4.8, 0.0, 0.1),
+                (5.6, -0.35, -0.5))
+        points = [middle + out * (1.25 + (far - 1.25) * long) + along * bend * side + Vector((0, 0, z)) for far, z, side in path]
+        g.tube(points, [thick * r for r in (1.0, 1.1, 0.95, 0.8, 0.62, 0.42, 0.06)], "base", "bark" if k % 3 else "bark_dark",
+               7, 0.13, seed=130 + k, twist=0.22, caps=(True, True))
+        fork = points[3]
+        way = (out * 0.75 + along * (0.8 if k % 2 else -0.8)).normalized()
+        g.tube([fork - way * 0.2, fork + way * 0.8 + Vector((0, 0, 0.12)), fork + way * 1.7 + Vector((0, 0, -0.3))],
+               [thick * 0.55, thick * 0.4, 0.05], "base", "bark_dark", 5, 0.12, seed=145 + k, twist=0.2)
+        if k % 2:
+            g.knot(middle + out * 1.9 + along * 0.55 + Vector((0, 0, 0.1)), (0.8, 0.75, 0.42), "base", "bark_dark", seed=150 + k, cuts=4)
