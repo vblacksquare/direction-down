@@ -14,6 +14,8 @@ const SKIN := 0.93
 const CHUNK := 64.0
 ## Metres of bark a tile covers, round a root and along it.
 const TILE := Vector2(4.6, 9.2)
+## The bark and leaves of this planet's trees (tools/textures/great_roots_trees.py).
+const OWN := "res://mods/core/level/great_roots/trees/"
 
 var planet := ""
 ## The height of what is solid at (x, z), for the skin of the roots.
@@ -157,7 +159,12 @@ func _grow_roots(plan: Dictionary) -> Array:
 func _materials() -> void:
 	if _bark:
 		return
-	_kit = TreeView.materials()
+	var plates := {"bark_albedo": load(OWN + "bark_albedo.png"), "bark_normal": load(OWN + "bark_normal.png")}
+	_kit = TreeView.materials({
+		"bark": plates.merged({"tint": Vector3(1.5, 1.4, 1.24)}),
+		"dead": plates,
+		"leaf": {"atlas": load(OWN + "leaves.png")},
+	})
 	_bark = TreeView.bark_material({"of_roots": true})
 	_vein = ShaderMaterial.new()
 	_vein.shader = load("res://mods/core/root_vein.gdshader")
