@@ -499,7 +499,7 @@ func _pad(leaves: Dictionary, middle: Vector3, radius: float, salt: int, light: 
 		var r := sqrt(maxf(1.0 - y * y, 0.0))
 		var a := spin + i * 2.39996
 		var d := Vector3(cos(a) * r, y, sin(a) * r)
-		var p := middle + d * wide * (rng.randf_range(0.68, 1.02) + (0.16 if i % 5 == 0 else 0.0))
+		var p := middle + d * wide * (rng.randf_range(0.68, 1.02) + (0.16 if posmod(i, 5) == 0 else 0.0))
 		var face := (d * Vector3(0.7, 1.0, 0.7) + Vector3(rng.randf_range(-0.55, 0.55), 0.75 + rng.randf_range(-0.4, 0.4),
 				rng.randf_range(-0.55, 0.55))).normalized()
 		var across := face.cross(Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0),
@@ -507,7 +507,7 @@ func _pad(leaves: Dictionary, middle: Vector3, radius: float, salt: int, light: 
 		var down := face.cross(across)
 		var s := size * rng.randf_range(0.8, 1.2) * 0.5
 		var lit := light * clampf(0.62 + 0.42 * y + rng.randf_range(-0.1, 0.1), 0.12, 1.0)
-		_leaf_card(mesh, p, middle, across * s, down * s, Color(lit, 0.12, hue), rng.randi() % 4)
+		_leaf_card(mesh, p, middle, across * s, down * s, Color(lit, 0.12, hue), posmod(rng.randi(), 4))
 
 
 ## One card of the leaf atlas's cluster, lit as a part of the cloud round `middle`.
@@ -516,7 +516,7 @@ func _leaf_card(mesh: _Skin, p: Vector3, middle: Vector3, half_u: Vector3, half_
 	for k in 4:
 		var corner: Vector2 = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)][k]
 		var at := p + half_u * corner.x + half_v * corner.y
-		var uv: Vector2 = [Vector2(0.0, 1.0), Vector2(0.665, 1.0), Vector2(0.665, 0.0), Vector2(0.0, 0.0)][(k + turn) % 4]
+		var uv: Vector2 = [Vector2(0.0, 1.0), Vector2(0.665, 1.0), Vector2(0.665, 0.0), Vector2(0.0, 0.0)][posmod(k + turn, 4)]
 		var out := (at - middle).normalized()
 		mesh.add(at, (out + Vector3(0.0, 0.5, 0.0)).normalized(), half_u.normalized(), 1.0, uv, color)
 	mesh.indices.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
