@@ -14,6 +14,9 @@ const SKIN := 0.93
 const CHUNK := 64.0
 ## Metres of bark a tile covers, round a root and along it.
 const TILE := Vector2(4.6, 9.2)
+## The tree that wears the generated bark and leaves of tools/textures/great_roots_trees.py, as a sample for the others.
+const SAMPLE := "res://mods/core/level/great_roots/gr_tree_2x2_a.glb"
+const OWN := "res://mods/core/level/great_roots/trees/"
 
 var planet := ""
 ## The height of what is solid at (x, z), for the skin of the roots.
@@ -27,6 +30,7 @@ var _crown: ShaderMaterial
 var _sprig: ShaderMaterial
 ## The materials of the tree kit's models, and the leaves of the crowns grown here.
 var _kit: Dictionary = {}
+var _sample: Dictionary = {}
 ## [spine, radii] of the thin roots drawn last.
 var _runners: Array = []
 
@@ -158,6 +162,11 @@ func _materials() -> void:
 	if _bark:
 		return
 	_kit = TreeView.materials()
+	_sample = TreeView.materials({
+		"bark": {"bark_albedo": load(OWN + "bark_albedo.png"), "bark_normal": load(OWN + "bark_normal.png"),
+				"tint": Vector3(1.5, 1.4, 1.24)},
+		"leaf": {"atlas": load(OWN + "leaves.png")},
+	})
 	_bark = TreeView.bark_material({"of_roots": true})
 	_vein = ShaderMaterial.new()
 	_vein.shader = load("res://mods/core/root_vein.gdshader")
@@ -179,6 +188,7 @@ func _materials() -> void:
 func _bark_pieces(level: Level) -> void:
 	var drawn := {"bark": _wood, "deadwood": _dead, "crown": _crown, "sprig": _sprig}
 	drawn.merge(_kit)
+	TreeView.dress(level, _sample, SAMPLE)
 	TreeView.dress(level, drawn)
 
 
