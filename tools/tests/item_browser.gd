@@ -80,7 +80,7 @@ func _check_pack() -> void:
 func _check_power() -> void:
 	_check("every card and inborn ability says its power", Content.items.values().filter(func(d: ItemDef) -> bool:
 		return d.pack != "" and d.variant_of == "" and d.power <= 0.0).map(func(d: ItemDef) -> String: return d.id), [])
-	for hero: Array in [["navij", "64.9"], ["ruda", "66.5"], ["hex", "68.8"]]:
+	for hero: Array in [["navij", "64.9"], ["ruda", "66.5"], ["hex", "68.8"], ["toll", "66.6"]]:
 		var items := Content.innate_items(hero[0])
 		items.merge(Content.character(hero[0]).items)
 		_check("%s's power at the start" % hero[0], "%.1f" % Power.of_build(hero[0], items), hero[1])

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Toll: a dead knight in a hooded robe with a two-handed sword, the one hero who has to come close. Two cuts and a
 ## wide blow; a chain that takes him to whoever it meets, up into the air as well, holds him there for two seconds and is
-## ready again if that one dies in them; a run that makes a ghost of him; a debt: half of what a blow took he can strike back
+## ready again if that one dies in them; a run that makes a ghost of him; a debt: most of what a blow took he can strike back
 ## out of whoever is near; and a duel with the strongest of them on a graveyard that rises round the two, which leaves its
 ## mark on his sword for the rest of the run if he wins it.
 ## His body, his clips and his look are made by tools/blender/toll.py, what is seen of his abilities is toll_fx.gd.
@@ -16,7 +16,7 @@ const SOUL := Color(0.72, 0.86, 0.80)
 
 ## The blows of the combo in their order: a cut to his left, one back to his right and the wide one, which turns him round.
 enum Blow { CUT, BACK, WIDE }
-const DAMAGE := [48.0, 48.0, 80.0]
+const DAMAGE := [55.0, 55.0, 92.0]
 const REACH := [4.5, 4.5, 5.5]
 ## Half the angle each reaches, degrees.
 const ANGLE := [60.0, 60.0, 90.0]
@@ -74,9 +74,9 @@ const AIR_GRACE := TollFx.AIR_GRACE
 
 ## The debt: the share of a blow's damage that is written into it, never more than his full health; the percent of what
 ## he was owed after the last blow on him that burns off every second (10: gone in 10 s); and the share of it that any healing but the levy's brings on top, once in a while.
-const DEBT_SHARE := 50.0
+const DEBT_SHARE := 60.0
 const DEBT_BURN := 10.0
-const DEBT_AMP := 5.0
+const DEBT_AMP := 10.0
 const AMP_EVERY := 1.0
 ## The levy: the share of the debt that one blow of his that met somebody takes, and the percent more than that it heals.
 const LEVY_BACK := 10.0
@@ -104,7 +104,7 @@ const DUEL_HEALTH := 2.5
 
 ## What each is worth at its first level (ItemDef.power), and his body. A hero who fights hand to hand gets an advance of two
 ## legendary cards: the ruler counts every second as a second of hitting, and he spends some of them on the way.
-const POWER := {"toll_blade": 39.6, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 1.0, "toll_levy": 5.9, "toll_duel": 9.0}
+const POWER := {"toll_blade": 45.5, "toll_chain": 9.0, "toll_run": 12.6, "toll_debt": 7.2, "toll_levy": 5.9, "toll_duel": 9.0}
 const MELEE_ADVANCE := 36.0
 const BODY_POWER := CharacterDef.BODY_POWER - MELEE_ADVANCE
 
@@ -672,7 +672,7 @@ func _on_object_used(ctx: Dictionary) -> void:
 
 # --- The debt ----------------------------------------------------------------
 
-## Half of what a blow took is written into his debt: the effect's stacks are the health.
+## A share of what a blow took is written into his debt: the effect's stacks are the health.
 func owe(t: ItemTriggers.Trigger) -> void:
 	var p: Player = t.world.players.get(t.owner.id)
 	if p == null:

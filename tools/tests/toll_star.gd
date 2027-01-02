@@ -51,7 +51,7 @@ func _check_wave() -> void:
 	var beyond := _enemy(p, 20.0)
 	var aside := _enemy(p, 10.0, Vector3(6.0, 0.0, 0.0))
 	_run(p, 3.2, ["blade_wave"])
-	_check_near("the third blow at the air sends a wave that far", _lost(far) / _armor(far), 42.0, 0.5)
+	_check_near("the third blow at the air sends a wave that far", _lost(far) / _armor(far), 48.0, 0.5)
 	_check("... no farther, and not aside", [_lost(beyond), _lost(aside)], [0.0, 0.0])
 
 
@@ -64,7 +64,7 @@ func _check_slab() -> void:
 	_run(p, 0.6)
 	_check("the slab is slow to come down", _lost(one), 0.0)
 	_run(p, 0.3)
-	_check_near("... and hits whoever is under it", _lost(one) / _armor(one), 75.0, 0.5)
+	_check_near("... and hits whoever is under it", _lost(one) / _armor(one), 86.0, 0.5)
 	_check("... all of them, and no others", [_lost(other) > 0.0, _lost(out)], [true, 0.0])
 	_check("... who are stunned", Effects.stacks(_world, {"kind": "enemy", "id": one}, "stun"), 1)
 	var hits := 0
@@ -84,7 +84,7 @@ func _check_wounds() -> void:
 	_run(p, 0.6)
 	var foe := {"kind": "enemy", "id": e}
 	_check("a blow leaves two wounds", Effects.stacks(_world, foe, "bleed"), 2)
-	_check_near("... for thirty damage", _lost(e) / _armor(e), 30.0, 0.5)
+	_check_near("... for its damage", _lost(e) / _armor(e), 34.0, 0.5)
 	_run(p, 3.4, ["blade_wounds"])
 	_check("five at most", Effects.stacks(_world, foe, "bleed"), 5)
 
@@ -121,7 +121,7 @@ func _check_echo() -> void:
 	var first := _lost(e)
 	p.position += Vector3(30.0, 0.0, 0.0)
 	_run(p, 0.8)
-	_check_near("his ghost strikes once more where he stood", (_lost(e) - first) / _armor(e), 40.0 * 0.30, 0.3)
+	_check_near("his ghost strikes once more where he stood", (_lost(e) - first) / _armor(e), 45.0 * 0.30, 0.3)
 
 
 # --- The chain ---------------------------------------------------------------
@@ -334,5 +334,5 @@ func _check_prize() -> void:
 	var e := _enemy(p, 3.0)
 	_tick(p, ["blade_echo"])
 	_run(p, 0.6)
-	_check_near("ten wins are two damage in another sword too", _lost(e) / _armor(e), 42.0, 0.3)
+	_check_near("ten wins are two damage in another sword too", _lost(e) / _armor(e), 47.0, 0.3)
 	_check("... and stand on the icon", (Content.abilities.duel_vassal as AbilityDef).tallied(p).size(), 2)

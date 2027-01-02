@@ -82,7 +82,7 @@ func _check_combo() -> void:
 			dealt.append(snappedf((hp - _world.enemies.hp[slot]) / _armor(slot), 0.1))
 			at.append(steps * DT)
 			hp = _world.enemies.hp[slot]
-	_check("two cuts and the wide blow, over and over", dealt, [48.0, 48.0, 80.0, 48.0, 48.0, 80.0, 48.0] as Array[float])
+	_check("two cuts and the wide blow, over and over", dealt, [55.0, 55.0, 92.0, 55.0, 55.0, 92.0, 55.0] as Array[float])
 	if at.size() == 7:
 		_check_near("a round takes 3.2 s", at[3] - at[0], 3.2, 0.08)
 
@@ -336,7 +336,7 @@ func _check_debt() -> void:
 	Combat.deal(_world, {"kind": "enemy", "id": 0}, _ref(p), 40.0, "physical", 1.0, {})
 	var lost: float = float(p.stats.max_health) - p.hp
 	var e := Effects.index_of("toll_debt")
-	_check("half of what he lost is owed (%.1f lost)" % lost, [lost > 20.0, int(p.effects[e][1]) if p.effects.has(e) else 0], [true, roundi(lost * 0.5)])
+	_check("three fifths of what he lost is owed (%.1f lost)" % lost, [lost > 20.0, int(p.effects[e][1]) if p.effects.has(e) else 0], [true, roundi(lost * 0.6)])
 	var owed := Toll.owed_to(p)
 	var health: float = p.hp
 	_blow(p)
@@ -345,8 +345,8 @@ func _check_debt() -> void:
 	owed = Toll.owed_to(p)
 	health = p.hp
 	_world.ref_heal(_ref(p), 6.0, _ref(p))
-	var more := ceili(owed * 0.05)
-	_check_near("any other healing brings a twentieth of the debt on top", p.hp - health, 6.0 + more, 0.01)
+	var more := ceili(owed * 0.1)
+	_check_near("any other healing brings a tenth of the debt on top", p.hp - health, 6.0 + more, 0.01)
 	_check("... out of the debt", Toll.owed_to(p), owed - more)
 	health = p.hp
 	_world.ref_heal(_ref(p), 6.0, _ref(p))
@@ -413,12 +413,12 @@ func _check_duel() -> void:
 	var hp: float = _world.enemies.hp[weak]
 	_world.enemies.pos[weak] = p.position + Vector3(0.0, 0.0, -3.0)
 	_blow(p)
-	_check_near("ten wins are two damage a blow", (hp - _world.enemies.hp[weak]) / _armor(weak), 50.0, 0.15)
+	_check_near("ten wins are two damage a blow", (hp - _world.enemies.hp[weak]) / _armor(weak), 57.0, 0.15)
 	_run(p, 2.0)
 	p.stats["damage_pct"] = 100.0
 	hp = _world.enemies.hp[weak]
 	_blow(p)
-	_check_near("... which cards multiply with the rest of the blow", (hp - _world.enemies.hp[weak]) / _armor(weak), 100.0, 0.3)
+	_check_near("... which cards multiply with the rest of the blow", (hp - _world.enemies.hp[weak]) / _armor(weak), 114.0, 0.3)
 	_world_tick()
 	_run(p, 0.1)
 	_check("the duel is over", p.effects.has(Effects.index_of("toll_duel")), false)

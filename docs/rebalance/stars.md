@@ -285,17 +285,21 @@ the crowd.
 Counted on Dec 29, 2026, after his sword was slowed: base values are those of `toll.md`. They are new, so there is no
 "before". As above it is arithmetic; `tools/tests/toll_star.gd` checks what they do, not what they are worth.
 
-### Blade: base 39.6, target 42.6 to 45.6 (mean 44.1, spread 1%)
+Since Jan 1, 2027 the sword is worth 45.5 (55 / 55 / 92 damage), and its variations went up with it, by about 13% in damage.
+`run_ambush` adds 95% instead of 110%, which is the same damage as before out of the stronger blow.
+The debt writes down 60% instead of 50 and gives 10% instead of 5, in its variations too; `debt_usury` writes 90% instead of 80.
+
+### Blade: base 45.5, target 48.5 to 51.5 (mean 49.9, spread 1%)
 
 | Variation | Worth | Price | What it does |
 |---|---|---|---|
-| `blade_wave` | 44.2 | none (another weapon) | 40 / 70 damage, the third blow always wide; its wave 42 over 14 m |
-| `blade_slab` | 44.2 | none (another weapon) | one blow every 1.9 s: 75 damage within 3 m, stun 0.5 s |
-| `blade_wounds` | 44.2 | none (another weapon) | 30 / 50 damage and 2 wounds a blow, 5 at most, 5.4 a second each |
-| `blade_leap` | 43.6 | -10 armor | the base blows; leaps up to 7 m to whom they would not reach |
-| `blade_echo` | 44.3 | none (another weapon) | 40 / 68 damage; his ghost repeats 30% of it after 0.7 s |
+| `blade_wave` | 50.0 | none (another weapon) | 45 / 79 damage, the third blow always wide; its wave 48 over 14 m |
+| `blade_slab` | 49.9 | none (another weapon) | one blow every 1.9 s: 86 damage within 3 m, stun 0.5 s |
+| `blade_wounds` | 50.1 | none (another weapon) | 34 / 57 damage and 2 wounds a blow, 5 at most, 6.1 a second each |
+| `blade_leap` | 49.5 | -10 armor | the base blows; leaps up to 7 m to whom they would not reach |
+| `blade_echo` | 50.0 | none (another weapon) | 45 / 77 damage; his ghost repeats 30% of it after 0.7 s |
 
-On a lone enemy, against 3300 of the base: wave 3600, slab 2370, wounds 3680.
+On a lone enemy, against 3790 of the base: wave 4070, slab 2720, wounds 4170.
 
 ### Chain: base 9, target 12.0 to 15.0 (mean 13.4, spread 4%)
 
@@ -314,10 +318,13 @@ On a lone enemy, against 3300 of the base: wave 3600, slab 2370, wounds 3680.
 | `run_reap` | 16.5 | -10 armor | 25 damage to whom he runs through, once a second each |
 | `run_bell` | 17.2 | -10% attack speed | 35 damage within 5 m and a stun of 0.7 s as the ghost ends |
 | `run_shroud` | 17.1 | -25 health | ghost of 5 s, unseen, +40% speed |
-| `run_ambush` | 16.9 | -20 mana | +110% for the blow out of the run |
+| `run_ambush` | 16.9 | -20 mana | +95% for the blow out of the run |
 | `run_rest` | 16.1 | -10% damage | 8 health a second as a ghost, 4.5 s of rest |
 
 ### Debt: base 4.7, target 7.7 to 10.7 (mean 8.5, spread 4%)
+
+This table is of Dec 29, 2026, before the debt and the Levy were parted, and is not counted again: the debt is worth 7.2 now
+and the Levy 5.9.
 
 | Variation | Worth | Price | What it does |
 |---|---|---|---|
@@ -327,12 +334,12 @@ On a lone enemy, against 3300 of the base: wave 3600, slab 2370, wounds 3680.
 | `debt_collector` | 8.7 | -10% attack speed | 6 s; a kill gives the whole debt back |
 | `debt_anger` | 8.2 | -4 armor | up to +50% attack speed at a debt of 30 |
 
-### Duel: base 9, target 12.0 to 15.0 (mean 13.2, spread 2%)
+### Duel: base 9, target 12.0 to 15.0 (mean 13.3, spread 2%)
 
 | Variation | Worth | Price | What it does |
 |---|---|---|---|
 | `duel_pit` | 13.2 | none (another weapon) | 6 s, 7 m: all around are dragged in and kept, 90 damage each |
-| `duel_verdict` | 13.3 | none (another weapon) | 6 s: +50% damage to the bound one, 250 if it outlives the time, and then no win |
+| `duel_verdict` | 13.6 | none (another weapon) | 6 s: +50% damage to the bound one, 250 if it outlives the time, and then no win |
 | `duel_hands` | 13.2 | none (another weapon) | nobody is kept out; 14 damage every 0.5 s and a slow to all on it |
 | `duel_tourney` | 13.0 | none (another weapon) | 7 s; after a win it is ready at once and its mana is back |
 | `duel_vassal` | 13.5 | none (another weapon) | the beaten one serves 20 s, two at most |

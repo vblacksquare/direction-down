@@ -230,17 +230,17 @@ Toll ([rebalance/toll.md](rebalance/toll.md)):
 
 | Toll | How it is counted | Value |
 |---|---|---|
-| Sword, 4.5 m and 5.5 m | 48, 48 and 80 in 3.2 s, 3300 DPM: 22.0 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both | 39.6 |
+| Sword, 4.5 m and 5.5 m | 55, 55 and 92 in 3.2 s, 3790 DPM: 25.3 on a lone enemy; in a crowd 2.6 are met on average, an even mean of both | 45.5 |
 | Ghost run | sprint 3.6, no harm for up to 4 s in 12 no such card 9 | 12.6 |
 | Chain, 25 m | takes him to anybody, up into the air as well, for 2 s; ready again at once after a kill in them; no such card | 9 |
-| Debt | 5% of the debt on top of other healing, at most once a second; a round figure | 1 |
+| Debt | 10% of the debt a second on top of other healing, and health that comes back by itself is such: 6 a second at a debt of 60; the Levy takes its share of 60 and not of 50, 1.2 more | 7.2 |
 | Levy | 10% of the debt a blow that lands and a quarter more, 6.25 health at a debt of 50; 0.94 blows a second: 5.9 health a second | 5.9 |
 | Duel, 2 a minute | nobody else within 4 m of him for 8 s, no such card; what the wins add is counted as it comes, 0.2 for each: 0.1 of damage and 0.1 of health | 9 |
 | Jump | 1.5 m | 1.3 |
 | Body | 100 health 4.0, 5 m/s 7.1, 1 health a second 1 | 12.1 |
-| **Sum** | | **88.3** |
+| **Sum** | | **102.6** |
 | Advance for the melee | | **-36** |
-| **All** | | **52.3** |
+| **All** | | **66.6** |
 
 ## 8. The number the player sees
 
@@ -259,7 +259,7 @@ A hero's total (`Power.of_hero`, `src/shared/power.gd`) is the body, plus every 
 unit for each further copy (a level card of 1, 2, 4 or 10 points adds 0.5, 1, 2 or 5), plus every card times its copies.
 An inborn item of a mod written for an API before 1.32 adds a whole unit a copy: its copies are whole levels. An ability
 is counted once, by the item that gives it. Copies past a card's most or past the end of its numbers add nothing; an item
-of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.5 for Ruda and 68.8 for Hex.
+of levels ends only where every number its cards raise has an end. At the start of a run that is 64.9 for Navij, 66.5 for Ruda, 68.8 for Hex and 66.6 for Toll.
 
 Each ability is shown with what the hero's cards add to it (`Power.of_grown`): its own number, plus the part of every
 card's value that is of use to it. That part is the card's stats by section 2 and, if its behaviour concerns the ability,
