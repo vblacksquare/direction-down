@@ -2328,8 +2328,8 @@ api.item({"id": "my_hide", "pack": "innate", "rarity": "innate", "hidden": true,
 - `player.hero_level`, `player.xp` and `Experience.needed(level)` tell where a hero stands, on the server and on clients.
   The rules `xp_first`, `xp_growth`, `xp_slowdown`, `xp_slowdown_level`, `xp_bend_at`, `xp_bend_power`, `xp_split`,
   `xp_planet_levels` and `xp_over_share` and the dial `xp` set the pace (see [Rules](#rules)).
-- Since API 1.32 a kill of an enemy the director's waves or alarms sent gives less experience in a bigger crowd, by the
-  same divisor as its gold (`kill_gold_crowd_power`), a group shares a kill out evenly (`xp_split`), and one kill never
+- Since API 1.32 a kill of an enemy the director's waves or alarms sent gives less experience in a bigger crowd
+  (`kill_gold_crowd_power`; gold is not cut by the crowd), a group shares a kill out evenly (`xp_split`), and one kill never
   brings more than one level.
 - On one planet a hero gains `xp_planet_levels` levels at the full pace. After the last of them only `xp_over_share` of
   a kill's experience counts until the next planet; a kill that goes past the limit is cut only in the part past it.
@@ -4519,7 +4519,7 @@ console's stay. A value outside the limits is kept within them.
 | `xp_over_share` | 0.1 | 0-1 | The share of a kill's experience that counts once the planet's levels are gained (since API 1.30) |
 | `xp_split` | 1 | 0-1 | How a kill's experience is divided in a group: each of `n` heroes gets its worth / (1 + this × (n - 1)); 0 all of it to each, 1 evenly (0.35 before API 1.32) (since API 1.29) |
 | `kill_gold_exponent` | 0 | 0-3 | A kill pays the enemy's gold × difficulty to this power; 0: the same all run (1 before API 1.32) |
-| `kill_gold_crowd_power` | 1 | 0-3 | The gold and experience for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power: the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold, and then as many times more as fewer bodies come than a straight line of income would send (rule `director_rate_difficulty_power`, also to this power). Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
+| `kill_gold_crowd_power` | 1 | 0-3 | The experience for a kill of an enemy the director's waves or alarms sent is divided by the crowd to this power (gold is too, but only by a crowd below 1: more players or a lower `spawn_rate` pay more, bigger waves take nothing): the size of the waves × the square root of the dial `spawn_rate` × the players' share of the income, 1 for a lone hero on normal in a level's first wave. It pays at most 3 times and at least a quarter of the plain gold, and then as many times more as fewer bodies come than a straight line of income would send (rule `director_rate_difficulty_power`, also to this power). Bosses, mini-bosses, camps and whatever else comes pay their plain gold; 0: nothing is divided (since API 1.32) |
 | `price_step` | 0.05 | 0-100 | Share of its first price a chest (or any object with `price_curve`) gets dearer with each one its buyer has bought in the run (since API 1.32) |
 | `price_bend` | 0.7 | 0-1000 | What the bend of that curve adds, as a share of the first price, at `price_bend_at` bought (since API 1.32) |
 | `price_bend_at` | 20 | 1-100000 | The number bought at which the bend takes over (since API 1.32) |
