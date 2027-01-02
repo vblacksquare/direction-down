@@ -6,7 +6,8 @@
 Unlike the hero she is not modelled by code. Her body was grown from the approved concept (docs/images/ruda/turnaround.png)
 by an image-to-3D generator, then cut into parts, fitted to the drawing, painted from it and skinned. Later her metal was
 calmed to the game's flat tones, her mask painted anew and her hood drawn closer to her head (ruda_surface.py and
-ruda_mask.py, run once over the older model). So mods/core/models/ruda.glb is its own source: this script reads it,
+ruda_mask.py, run once over the older model), her seat and chest made fuller and the way from her breastplate to her belly evened
+out (ruda_seat.py, ruda_belly.py, ruda_bust.py, run once too). So mods/core/models/ruda.glb is its own source: this script reads it,
 throws its clips away, authors them anew (ruda_clips.py) and writes the file again. The mesh, the weights and the
 textures pass through unchanged. To change her body, open the glb in Blender, edit it there and export it with
 write().
