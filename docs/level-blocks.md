@@ -390,10 +390,19 @@ shot or hidden behind that cannot be seen (`tools/tests/tree_solid.gd`). Rebuild
 files; delete both to make the model itself solid again.
 
 The builders leave every stone with sharp edges. `tools/soften.sh <folders or files>`, run over what they wrote, takes
-them off (`tools/blender/soft_edges.py`: a bevel of a few centimetres, at most 24 on what was cut and 50 on large natural rock, and light
-that turns softly over it; boulders, the roots and the loose stone of the Hollow are rounded whole, and snow on stones
-becomes one cap)
-and first writes `<model>.sharp.res`, the model as it was: that stays solid, so the bevels are only drawn and a level
+them off (`tools/blender/soft_edges.py`):
+
+* a stone that bulges everywhere is made anew as if a ball had rolled over it, of up to 55 cm on what was cut and up to
+  90 on natural rock, never more than about a third of its thinnest side; stones built in one piece are first split at
+  their joints, and toward the next stone each is rounded only a little, so that no gap opens;
+* every other shape has a bevel along each hard edge, as wide as its faces leave room;
+* boulders, loose lumps, the roots and the loose stone of the Hollow are rounded whole, and the foot of a boulder goes up to
+  40 cm down into the ground, or it would touch it in one place and seem to float;
+* rock the salt has eaten, a dense grid of small faces, is drawn smooth, and stays within about half a metre of what it was;
+* snow is laid anew on the rounded stones, and icicles move to the edge they hang from, or go where there is none.
+
+The light turns softly over all of it (`SOFT_LIGHT` in `painted_light.gdshaderinc` also widens the steps between lit and
+shaded on stone). The script first writes `<model>.sharp.res`, the model as it was: that stays solid, so the bevels are only drawn and a level
 of a given seed plays as before. A model that a mod puts in the place of the game's (`overrides/`) is solid as the mod
 drew it, or as the `.sharp.res` beside it in the mod says. After rebuilding a model run it again over that file. Creatures are left alone: the
 UVs of their models are the numbers of their vertices.

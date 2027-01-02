@@ -95,7 +95,9 @@ func _check_softened() -> void:
 			var scene := ModFiles.scene(piece.glb)
 			var drawn := _box(PieceSolid._faces(scene))
 			var solid := _box(PieceSolid.faces_of(piece.glb, scene))
-			if not solid.grow(0.2).encloses(drawn) or not drawn.grow(0.6).encloses(solid):
+			# A boulder's foot goes down into the ground (soft_edges.py), nothing comes out anywhere else.
+			var room := solid.grow(0.2).expand(solid.position - Vector3(0.0, 0.45, 0.0))
+			if not room.encloses(drawn) or not drawn.grow(0.6).encloses(solid):
 				off.append(piece.id)
 			if checked == 1:
 				ModResourceLoader._packed[piece.glb] = true

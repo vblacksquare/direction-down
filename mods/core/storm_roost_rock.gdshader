@@ -106,10 +106,10 @@ void fragment() {
 	EMISSION = low_mist.rgb * mist;
 }
 
-// The three bands of painted_light.gdshaderinc, none darker than what the sky gives.
+// The bands of painted_light.gdshaderinc, soft as on all stone (SOFT_LIGHT), none darker than what the sky gives.
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	float shadow = LIGHT_IS_DIRECTIONAL ? smoothstep(0.3, 0.7, ATTENUATION) : ATTENUATION;
-	float band = smoothstep(-0.02, 0.06, ndl) * half_level + smoothstep(0.2, 0.3, ndl) * (lit_level - half_level);
+	float band = smoothstep(-0.16, 0.26, ndl) * half_level + smoothstep(0.06, 0.52, ndl) * (lit_level - half_level);
 	DIFFUSE_LIGHT += LIGHT_COLOR * max(band * shadow, LIGHT_IS_DIRECTIONAL ? fill : 0.0) / PI;
 }

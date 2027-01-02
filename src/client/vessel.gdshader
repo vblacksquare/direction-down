@@ -12,6 +12,7 @@ uniform float reach = 0.11;  // metres the ground climbs up it
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/ground_blend.gdshaderinc"
+#define SOFT_LIGHT
 #include "res://src/client/painted_light.gdshaderinc"
 
 varying vec3 local_pos;

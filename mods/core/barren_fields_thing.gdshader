@@ -6,6 +6,7 @@ render_mode cull_disabled;
 
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
+#define SOFT_LIGHT
 #include "res://src/client/painted_light.gdshaderinc"
 
 const vec3 PALETTE[16] = {

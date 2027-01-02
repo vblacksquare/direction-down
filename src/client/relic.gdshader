@@ -31,6 +31,7 @@ uniform float indoors = 0.0;
 #include "res://src/client/meadow.gdshaderinc"
 #include "res://src/client/weather_surface.gdshaderinc"
 #include "res://src/client/ground_blend.gdshaderinc"
+#define SOFT_LIGHT
 #include "res://src/client/painted_light.gdshaderinc"
 
 varying vec3 world_pos;

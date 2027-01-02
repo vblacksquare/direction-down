@@ -1,5 +1,5 @@
-"""Takes the sharp edges off finished models (.glb): a narrow bevel along every hard edge, and normals that stay flat on
-broad faces and turn softly over the bevels and from facet to facet.
+"""Takes the sharp edges off finished models (.glb): stones are remade as if a ball had rolled over them, what is not a
+plain stone has a bevel along every hard edge, and normals stay flat on broad faces and turn softly over the rest.
 
 Call it through tools/soften.sh, which first keeps what the models are solid as:
 
@@ -12,8 +12,9 @@ takes it all the same, which bevels what is bevelled.
 Not for creatures: their UVs are the numbers of their vertices in a baked animation (vat.py). They, and what has a
 skeleton or pictures of its own, are passed over.
 
-Only the corners of a shape are cut, by some centimetres, and nothing grows. Everything of the file but the triangles of
-the hard materials is kept to the byte: nodes, materials, other surfaces.
+Only the corners of a shape are cut and nothing grows, but for the foot of a boulder, which goes down into the ground.
+Everything of the file but the triangles of the hard materials, the snow on them and the icicles is kept to the byte:
+nodes, materials, other surfaces.
 """
 
 import json
@@ -24,8 +25,10 @@ import struct
 import sys
 
 import bmesh
+import bpy
 import numpy as np
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import tessellate_polygon
 
 MARK = 1
 # What is soft already, is a light, or is a leaf, a blade or cloth: one material a pattern, without Blender's ".001".
@@ -41,25 +44,49 @@ ROUND_STONE = re.compile(r"/hw_(boulders|heap|fallen|teeth|stubs|hang|ridge|fang
 ROUND_FACES = 260  # a part with more faces than this is round enough as it is
 ROUND_LEAST = 0.45  # m, and one smaller than this is only a pebble
 
-# Rock that was never cut is worn rounder than a block: a wider bevel, in two bends.
-WORN = re.compile(r"^(rock|rock_brown|cave)$")
-WORN_WIDEST, WORN_SHARE = 0.5, 0.19
-# A boulder of it, a part of at most so many faces and so many metres, is rounded whole, as wide and as tall as it was;
-# not the courses of a spire (one on another), not a block somebody cut, and not a stone with snow on it, which lies on
-# its flat faces.
-BOULDER_FACES, BOULDER_MOST = 120, 7.0
-SNOW_SHRUNK = 0.94  # frozen_blocks.py lays snow on a face triangle by triangle, each drawn in by this
-SNOW_SLOPE = 0.16  # m, how wide the edge of such a cap slopes down
+# What salt has eaten is a dense grid of small jagged faces: they are only drawn together, so that it reads as worn and not
+# as broken glass. Not the statues.
+EATEN = re.compile(r"/salt_waste/(sw_(cliff|stack|beacon|gateway|stelae|spires|terrace|shelf|ridge|needle|colonnade|stair|steps|blocks)"
+                   r"|vista/(mesas|stacks|needles|shore|waist|backbone))[^/]*\.glb$")
+EATEN_FACES, EATEN_TIMES, EATEN_FAR = 600, 5, 0.3  # a part with at least so many faces is such a grid; m, how far a corner goes
 
-WIDEST = 0.24  # m, how much of a face the bevel takes at most
-SHARE = 0.12  # ... and of the thinnest side of the part
+# Rock that was never cut is worn rounder than a block: a wider bevel, in three bends, over blunter edges too.
+WORN = re.compile(r"^(rock|rock_brown|cave)$")
+WORN_WIDEST, WORN_SHARE = 0.9, 0.34
+WORN_SHARP = math.cos(math.radians(24.0))
+# A boulder of it, or a loose lump of the ancients' stone (_lump), of at most so many faces and so many metres, is rounded
+# whole, as wide and as tall as it was; not the courses of a spire (one on another) and not a block somebody cut.
+LUMPS = re.compile(r"^native_stone$")
+LUMP_FACES, LUMP_MOST = (40, 64), 3.0
+BOULDER_FACES, BOULDER_MOST = 200, 10.0
+BOULDER_TWICE = 1.2  # m, and one larger than this in two rounds, or its faces would still be seen
+BOULDER_SINK, BOULDER_DEEP = 1.0, 0.4  # its lower half goes down by this share and at most so many metres: round, it would
+# touch the ground in one place and seem to float
+BOULDER_OUT = 0.05  # m, how far it may come out of what it was: held to its old faces it would be faceted as before
+# Snow that frozen_blocks.py laid on a face of a stone, a triangle by itself, is laid anew on the stone as it is now.
+SNOW_UP = 0.68  # what looks up at least so much has snow
+SNOW_EDGE, SNOW_DEEP = 0.015, 0.075  # m, at its edge and on a level top
+ICICLE_FAR, ICICLE_IN = 0.6, 0.03  # m: one further from any stone hangs from nothing and goes; how deep it is set in
+
+WIDEST = 0.55  # m, how much of a face the bevel takes at most
+SHARE = 0.3  # ... and of the thinnest side of the part
+COURSE = 0.55  # ... and this much of that on the courses of a spire: rounder, they would be beads on a string
+ROOM = 0.42  # ... and of the room its faces leave it, each edge by itself: a small step does not keep a whole wall sharp
+LEAST = 0.012  # m, a bevel narrower than this is none
+SEAM = 0.5  # the share of its ball a stone is rounded with toward the next one of its wall
+JOINT = math.cos(math.radians(14.0))  # a surface that turns inward more than this has a joint there
+MOST_STONES = 120
+ONE_FACE = math.cos(math.radians(52.0))  # an edge that turns less than this is rolled over in one face, not two
+SAME_COLOUR = 0.08  # colours and UVs this close are one at a corner, whatever face it is seen from
+SHRINKS = 0.35  # m, a part whose tip would go back further is rolled with a smaller ball
 THINNEST = 0.14  # m, a part thinner than this has no bevel
 SHARP = math.cos(math.radians(34.0))  # an edge that turns more than this is bevelled
+SEAM_BACK = 0.1  # m, ... and a stone with others over and under it, or there would be a gap between them
 TURNS = math.cos(math.radians(62.0))  # across an edge that turns less than this the light is soft
 BROAD = math.cos(math.radians(34.0))  # ... where both its faces are broad: over more, light would smear in wedges
 PLACE = 1e4  # vertices this close (1 / m) are one
 
-COUNTS = {"rounded": 0, "parts": 0, "in places": 0, "given up": 0}
+COUNTS = {"rounded": 0, "rolled": 0, "parts": 0, "in places": 0, "given up": 0}
 
 KINDS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -131,9 +158,15 @@ def _made(points, faces, corners):
     return bm, carried
 
 
+def carried_of(bm, corners):
+    """The layers of the corners of a part, by name: another BMesh has its own."""
+    return [bm.loops.layers.float_color["c%d" % k] for k in range((corners.shape[2] + 3) // 4)]
+
+
 def _wrong(old, new, cut):
     """Where the bevel did more than take a corner off: places of the one far from the other, and faces that turned over."""
-    out = []
+    box = [[pick(v.co[a] for v in old.bm.verts) for a in range(3)] for pick in (min, max)]
+    out = [v.co.copy() for v in new.bm.verts if any(not box[0][a] - 0.03 < v.co[a] < box[1][a] + 0.03 for a in range(3))]
     for one, other in ((old, new), (new, old)):
         for face in one.bm.faces:
             for at in [face.calc_center_median()] + [v.co for v in face.verts]:
@@ -146,6 +179,9 @@ def _wrong(old, new, cut):
             _, normal, _, _ = old.tree.find_nearest(middle)
             if normal.dot(face.normal) < -0.1:
                 out += [middle] + [v.co.copy() for v in face.verts]
+    # A face the triangles do not fill leaves a gap.
+    for face in new.torn:
+        out += [face.calc_center_median()] + [v.co.copy() for v in face.verts]
     # Taking corners off makes no hollows: a new one is a fold.
     hollows = np.array([[v.co[:] for v in edge.verts] for edge in old.bm.edges if _hollow(edge)]).reshape(-1, 2, 3)
     for edge in new.bm.edges:
@@ -193,13 +229,68 @@ def _reach(edge, at):
     return (a + way * min(max((at - a).dot(way) / max(way.length_squared, 1e-12), 0.0), 1.0) - at).length
 
 
+def _triangles(face):
+    """The triangles an n-gon is drawn with: numbers of its corners."""
+    return tessellate_polygon([[v.co for v in face.verts]])
+
+
+def _room(edge):
+    """How wide a bevel this edge has room for: by its own length and by how far its faces go from it at its ends."""
+    least = ROOM * edge.calc_length()
+    for loop in edge.link_loops:
+        way = (loop.link_loop_next.vert.co - loop.vert.co).normalized()
+        for side, at in ((loop.link_loop_prev, loop.vert), (loop.link_loop_next, loop.link_loop_next.vert)):
+            off = side.edge.other_vert(at).co - at.co
+            least = min(least, ROOM * max((off - way * off.dot(way)).length, 0.25 * off.length))
+    return least
+
+
+_bench = {}
+
+
+def _bevelled(bm, widths, cut, bends):
+    """A copy of the part with every edge bevelled as wide as `widths` (edge number -> m) says. Blender's operator has one
+    width for all edges, and cuts it down for all to what the tightest place allows; its modifier takes a weight an edge."""
+    if not _bench:
+        _bench["object"] = bpy.data.objects.new("soft", bpy.data.meshes.new("soft"))
+        bpy.context.scene.collection.objects.link(_bench["object"])
+        made = _bench["object"].modifiers.new("soft", "BEVEL")
+        made.limit_method, made.offset_type, made.profile = "WEIGHT", "OFFSET", 0.5
+        made.use_clamp_overlap, made.loop_slide = False, True
+    body, modifier = _bench["object"], _bench["object"].modifiers["soft"]
+    weight = bm.edges.layers.float["bevel_weight_edge"]
+    bm.edges.index_update()
+    for edge in bm.edges:
+        edge[weight] = widths.get(edge.index, 0.0) / cut
+    bm.to_mesh(body.data)
+    modifier.width, modifier.segments = cut, bends
+    body.data.update()
+    body.update_tag()
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    out = bmesh.new()
+    out.from_mesh(body.evaluated_get(depsgraph).data)
+    bmesh.ops.dissolve_degenerate(out, dist=1e-4, edges=out.edges[:])
+    out.normal_update()
+    return out
+
+
 class _Solid:
     def __init__(self, bm):
         self.bm, self.tree = bm, BVHTree.FromBMesh(bm)
+        self.torn = []
+        for face in bm.faces:
+            if len(face.verts) > 4:
+                whole = face.calc_area()
+                flat = [(b.co - a.co).cross(c.co - a.co) * 0.5 for a, b, c in
+                        ([face.loops[i].vert for i in tri] for tri in _triangles(face))]
+                if abs(sum(t.length for t in flat) - whole) > 0.01 * whole + 1e-5 or any(t.dot(face.normal) < -1e-5 for t in flat):
+                    self.torn.append(face)
 
 
-def _rounded(bm):
+def _rounded(bm, rounds=1):
     """Every face in four, and the corners drawn in toward their neighbours; open ends stay where they are."""
+    if rounds > 1:
+        _rounded(bm, rounds - 1)
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
     inner = [v for v in bm.verts if not v.is_boundary]
@@ -209,16 +300,22 @@ def _rounded(bm):
 
 
 def _as_large(bm, points, old):
-    """Smoothing draws a stone in: back to the box it filled, or it would stand over its own foot, but nowhere out of what
-    it was (`old`, its tree), which stays solid."""
+    """Smoothing draws a stone in: back to the height it had and most of the way to its width, or it would stand over its
+    own foot, but hardly out of what it was (`old`, its tree), which stays solid."""
     low, high = points.min(axis=0), points.max(axis=0)
     now = np.array([v.co[:] for v in bm.verts])
     least, size = now.min(axis=0), np.maximum(np.ptp(now, axis=0), 1e-6)
-    for v, at in zip(bm.verts, low + (now - least) / size * (high - low)):
+    full = low + (now - least) / size * (high - low)
+    full[:, [0, 2]] = now[:, [0, 2]] * 0.5 + full[:, [0, 2]] * 0.5
+    for v, at in zip(bm.verts, full):
         v.co = at.tolist()
         near, normal, _, far = old.find_nearest(v.co)
-        if near is not None and far > 0.01 and (v.co - near).dot(normal) > 0.0:
-            v.co = near
+        if near is not None and far > BOULDER_OUT and (v.co - near).dot(normal) > 0.0:
+            v.co = near + (v.co - near) * (BOULDER_OUT / far)
+    middle = float(low[1] + high[1]) * 0.5
+    sink = min(BOULDER_SINK, BOULDER_DEEP / max(middle - float(low[1]), 1e-6))
+    for v in bm.verts:
+        v.co.y -= max(middle - v.co.y, 0.0) * sink
     bm.normal_update()
 
 
@@ -235,56 +332,353 @@ def _cut(points, faces):
     return area[along].sum() > 0.8 * area.sum()
 
 
-def soften_part(points, faces, corners, bevel, rounded=False, worn=False, loose=False):
+def _lump(points, faces):
+    """Whether this part is loose rubble: a closed stone about as tall as it is wide, broken on all sides (no block, drum or
+    slab: those look along few directions, and each of their faces has one that looks the other way)."""
+    size = np.ptp(points, axis=0)
+    if not LUMP_FACES[0] <= len(faces) <= LUMP_FACES[1] or size.max() > LUMP_MOST or size.min() < 0.42 * size.max():
+        return False
+    sides = {}
+    for face in faces:
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            key = (min(face[a], face[b]), max(face[a], face[b]))
+            sides[key] = sides.get(key, 0) + 1
+    if any(n != 2 for n in sides.values()):
+        return False
+    corner = points[np.asarray(faces)]
+    turned = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+    area = np.linalg.norm(turned, axis=1)
+    normal = turned / np.maximum(area, 1e-9)[:, None]
+    return area[(normal @ normal.T).min(axis=1) < -0.999].sum() < 0.85 * area.sum()
+
+
+def _flat(corners):
+    """Whether these triangles lie in one plane."""
+    at = corners.reshape(-1, 3).astype(float)
+    return np.linalg.svd(at - at.mean(axis=0), compute_uv=False)[-1] < 0.01
+
+
+def _told(tree, points, faces, corners, at):
+    """The numbers (colour, UV) the old surface has nearest to this place. Asked a little toward the middle of a face, so
+    that a corner asks the side it belongs to."""
+    place, _, which, _ = tree.find_nearest(at)
+    a, b, c = (points[v].astype(float) for v in faces[which])
+    uv = np.linalg.lstsq(np.stack([b - a, c - a]).T, np.array(place[:]) - a, rcond=None)[0]
+    share = np.clip([1.0 - uv.sum(), uv[0], uv[1]], 0.0, 1.0)
+    return (share / share.sum() @ corners[which]).tolist()
+
+
+def _shrunk(points, now):
+    """How far, in metres, a part fell short of where it reached: a sharp tip goes long before an edge does."""
+    now = np.asarray(now)
+    return float(max((now.min(axis=0) - points.min(axis=0)).max(), (points.max(axis=0) - now.max(axis=0)).max()))
+
+
+def _stones(points, faces, touching=False):
+    """The stones one part was welded of: [which faces, edges it shares with its neighbours] each, edges in its own numbers. Where four faces meet in
+    an edge two closed stones touch; where a surface turns inward round a stone its neighbour begins (a joint of a wall); not with `touching`: closed ones only."""
+    faces = np.asarray(faces)
+    at = points[faces].astype(float)
+    normal = np.cross(at[:, 1] - at[:, 0], at[:, 2] - at[:, 0])
+    normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-9)[:, None]
+    edges = {}
+    for i, face in enumerate(faces.tolist()):
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            edges.setdefault((min(face[a], face[b]), max(face[a], face[b])), []).append(i)
+    owner, seams = list(range(len(faces))), []
+
+    def find(i):
+        while owner[i] != i:
+            owner[i] = owner[owner[i]]
+            i = owner[i]
+        return i
+
+    for key, two in edges.items():
+        if len(two) == 2:
+            one, other = two
+            far = next((v for v in faces[other].tolist() if v not in key), key[0])
+            if not touching and normal[one] @ normal[other] < JOINT and (points[far] - points[key[0]]) @ normal[one] > 0.004:
+                seams.append(key)
+            else:
+                owner[find(one)] = find(other)
+        elif len(two) > 2:
+            seams.append(key)
+    whole = np.array([find(i) for i in range(len(faces))])
+    out = []
+    for name in np.unique(whole):
+        its = np.flatnonzero(whole == name)
+        number = {v: k for k, v in enumerate(np.unique(faces[its]).tolist())}
+        out.append((its, [(number[a], number[b]) for a, b in seams if any(whole[i] == name for i in edges[a, b])]))
+    return out
+
+
+def _rolled(points, faces, corners, wide, joints=(), touching=False):
+    """A part that bulges everywhere, made anew as a ball of `wide` metres would wear it: its broad planes moved in by that
+    much, and the ball rolled over what they enclose. So a narrow bevel the builder gave it goes, and no edge is skipped for
+    want of room. `joints`: edges where a neighbour goes on; it is closed there, and round. Returns places, normals and rows
+    as soften_part does, or None: not such a part."""
+    faces, asked = np.asarray(faces), wide
+    at = points[faces].astype(float)
+    turned = np.cross(at[:, 1] - at[:, 0], at[:, 2] - at[:, 0])
+    area = np.linalg.norm(turned, axis=1)
+    keep = area > 1e-9
+    normal, area = turned[keep] / area[keep][:, None], area[keep] * 0.5
+    size = np.ptp(points, axis=0)
+    off = (points[None].astype(float) @ normal.T[None])[0] - (at[keep][:, 0] * normal).sum(axis=1)
+    if area[off.max(axis=0) > 0.012 + 0.01 * size.min()].sum() > 0.02 * area.sum():
+        return None
+    shared = points[np.array(joints)] if len(joints) else np.zeros((0, 2, 3))
+
+    def ringed(own):
+        """Whether shared edges run all the way round in this plane, not only along one side of it; of stones that only
+        touch they need not: one lies on the other."""
+        if touching and abs(own[0][1]) > 0.8:
+            return (np.abs(shared.reshape(-1, 3) @ own[0] - own[1]) < 0.02).sum() >= 3
+        inside = np.flatnonzero((np.abs(shared @ own[0] - own[1]) < 0.02).all(axis=1))
+        ends = [v for k in inside for v in joints[k]]
+        return len(inside) >= 3 and all(ends.count(v) > 1 for v in ends)
+
+    # The planes of its hull; an open side, which another stone or the ground closes, is one of them.
+    hull = bmesh.new()
+    for p in points:
+        hull.verts.new(p)
+    bmesh.ops.convex_hull(hull, input=hull.verts[:])
+    hull.normal_update()
+    planes = []  # [normal, distance, area, places]
+    for face in sorted(hull.faces, key=lambda f: -f.calc_area()):
+        n, d = np.array(face.normal[:]), float(face.normal.dot(face.verts[0].co))
+        for own in planes:
+            if own[0] @ n > 0.9986 and all(abs(own[0] @ np.array(v.co[:]) - own[1]) < 0.01 for v in face.verts):
+                own[2] += face.calc_area()
+                own[3] += [v.co[:] for v in face.verts]
+                break
+        else:
+            planes.append([n, d, face.calc_area(), [v.co[:] for v in face.verts]])
+    hull.free()
+    edges = {}
+    for face in faces:
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            key = (min(face[a], face[b]), max(face[a], face[b]))
+            edges[key] = edges.get(key, 0) + 1
+    rim = points[sorted({v for key, n in edges.items() if n == 1 for v in key} - {v for pair in joints for v in pair})]
+    caps, closed = [], np.zeros(len(rim), bool)
+    for own in planes:
+        on = np.abs(rim @ own[0] - own[1]) < 0.02 if len(rim) else closed
+        if on.sum() >= 3 and not (normal @ own[0] > 0.99).any():
+            caps.append(own)
+            closed |= on
+    if not closed.all():
+        return None
+    # Toward a neighbour it is rounded only a little, or a dark gap would open between them.
+    seams = [own for own in planes if len(shared) and ringed(own) and not any(own is cap for cap in caps)
+             and (touching or not (normal @ own[0] > 0.99).any())]
+
+    def breadth(own):
+        """How wide a plane's face is: a bevel is a long narrow one."""
+        q = np.array(own[3])
+        return own[2] / max(np.linalg.norm(q.max(axis=0) - q.min(axis=0)), 1e-6)
+    broad = [own for own in planes if breadth(own) > 0.75 * wide or any(own is cap for cap in caps + seams)]
+    if len(broad) < 4 or len(broad) > 60:
+        return None
+    for _ in range(3):
+        n = np.array([own[0] for own in broad])
+        d = np.array([own[1] + (wide if any(own is cap for cap in caps) else -SEAM * wide if any(own is seam for seam in seams) else -wide)
+                      for own in broad])
+        i, j, k = np.array([(a, b, c) for a in range(len(n)) for b in range(a) for c in range(b)]).T
+        sets = np.stack([n[i], n[j], n[k]], axis=1)
+        fit = np.abs(np.linalg.det(sets)) > 1e-4
+        inner = np.linalg.solve(sets[fit], np.stack([d[i], d[j], d[k]], axis=1)[fit][:, :, None])[:, :, 0]
+        inner = inner[(inner @ n.T <= d + 1e-5).all(axis=1)]
+        if len(inner) >= 4:
+            break
+        wide *= 0.6  # thinner somewhere than the ball is
+    else:
+        return None
+    _, first = np.unique(np.round(inner * 1e3).astype(np.int64), axis=0, return_index=True)
+    places, ways = [], []
+    for v in inner[first]:
+        near = n[np.abs(n @ v - d) < 2e-4 * (1.0 + np.abs(d))]
+        out = list(near)
+        for a in range(len(near)):
+            for b in range(a):
+                if near[a] @ near[b] > ONE_FACE:
+                    continue  # so blunt that one face and the light on it make it round
+                between = near[a] + near[b]
+                # Only two planes that share an edge: nothing else of this corner looks further that way.
+                if np.linalg.norm(between) > 0.3 and ((near @ between) <= near[a] @ between + 1e-6).all():
+                    out.append(between)
+        if len(out) > len(near) + 1:
+            out.append(near.sum(axis=0))
+        for way in out:
+            length = np.linalg.norm(way)
+            if length > 1e-6:
+                places.append(v + way / length * wide)
+                ways.append(way / length)
+    places, ways = np.array(places), np.array(ways)
+    _, first = np.unique(np.round(places * 2e3).astype(np.int64), axis=0, return_index=True)
+    places, ways = places[first], ways[first]
+    made = bmesh.new()
+    turn = [made.verts.new(p) for p in places]
+    made.verts.index_update()
+    bmesh.ops.convex_hull(made, input=turn)
+    made.normal_update()
+    light = made.loops.layers.float_color.new("light")
+    for face in made.faces:
+        for loop in face.loops:
+            loop[light] = [*ways[loop.vert.index], 0.0]
+    for cap in caps:
+        bmesh.ops.bisect_plane(made, geom=made.verts[:] + made.edges[:] + made.faces[:], plane_co=cap[0] * cap[1],
+                               plane_no=cap[0], clear_outer=True)
+    for seam in seams:
+        cut = bmesh.ops.bisect_plane(made, geom=made.verts[:] + made.edges[:] + made.faces[:], plane_co=seam[0] * seam[1],
+                                     plane_no=seam[0], clear_outer=True)["geom_cut"]
+        ring = [e for e in cut if isinstance(e, bmesh.types.BMEdge) and e.is_boundary]
+        for face in bmesh.ops.holes_fill(made, edges=ring, sides=0)["faces"] if ring else ():
+            if face.normal.dot(seam[0]) < 0.0:
+                face.normal_flip()
+            for loop in face.loops:
+                loop[light] = [*seam[0], 0.0]
+    # The colours run over the old corners: cuts at the heights where it had some keep the grime at its foot.
+    level, heights = -math.inf, []
+    for y in np.unique(np.round(points[:, 1], 2)):
+        if y > level + 0.3:
+            heights.append(float(y))
+            level = y
+    for y in heights[1:-1]:
+        bmesh.ops.bisect_plane(made, geom=made.verts[:] + made.edges[:] + made.faces[:], plane_co=(0.0, y, 0.0), plane_no=(0.0, 1.0, 0.0))
+    bmesh.ops.triangulate(made, faces=[f for f in made.faces if len(f.verts) > 3])
+    made.normal_update()
+    tree = BVHTree.FromPolygons(points.tolist(), faces.tolist())
+    out_p, out_n, out_c = [], [], []
+    told = {}
+    for face in made.faces:
+        if face.calc_area() < 1e-8:
+            continue
+        for loop in face.loops:
+            row = _told(tree, points, faces, corners, loop.vert.co.lerp(face.calc_center_median(), 0.03))
+            for other in told.setdefault(loop.vert, []):
+                if np.abs(np.asarray(other) - np.asarray(row)).max(initial=0.0) < SAME_COLOUR:
+                    row = other
+                    break
+            else:
+                told[loop.vert].append(row)
+            out_p.append(loop.vert.co[:])
+            way = face.normal.copy()
+            way.x, way.y, way.z = loop[light][0], loop[light][1], loop[light][2]
+            out_n.append((way if way.length > 0.1 else face.normal).normalized()[:])
+            out_c.append(row)
+    made.free()
+    # A tip that went too far back, or a stone that lost the plane that ended it.
+    if len(out_p) < 12 or _shrunk(points, out_p) > (SEAM_BACK if len(joints) and touching else SHRINKS) or _shrunk(np.array(out_p), points) > 0.03:
+        return _rolled(points, faces, corners, asked * 0.6, joints, touching) if asked > 0.05 else None
+    return out_p, out_n, out_c
+
+
+def soften_part(points, faces, corners, bevel, rounded=False, worn=False, loose=False, lumps=False, joints=(), eaten=False):
     """One part. `corners`: a row of numbers (colour, UV) for each corner of each face. Returns places, normals and rows,
     three to a triangle."""
     bm, carried = _made(points, faces, corners)
     size = points.max(axis=0) - points.min(axis=0)
-    boulder = loose and worn and bevel and len(faces) <= BOULDER_FACES and size.max() <= BOULDER_MOST and size.min() >= THINNEST
-    boulder = boulder and not _cut(points, faces)
+    boulder = loose and bevel and len(faces) <= BOULDER_FACES and size.max() <= BOULDER_MOST and size.min() >= THINNEST
+    boulder = boulder and not _cut(points, faces) and (worn or lumps and _lump(points, faces))
     rounded = (rounded and len(faces) <= ROUND_FACES or boulder) and size.max() >= ROUND_LEAST
     if rounded:
         old = BVHTree.FromBMesh(bm)
-        _rounded(bm)
+        _rounded(bm, 2 if boulder and size.max() > BOULDER_TWICE else 1)
         if boulder:
             _as_large(bm, points, old)
         bevel = False
         COUNTS["rounded"] += 1
+    elif eaten and len(faces) >= EATEN_FACES:
+        before = [v.co.copy() for v in bm.verts]
+        for _ in range(EATEN_TIMES):
+            bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=0.5,
+                                  use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        for v, was in zip(bm.verts, before):  # it stays solid where it was: no corner goes far from there
+            way = v.co - was
+            v.co = was + way * min(1.0, EATEN_FAR / max(way.length, 1e-6))
+        # Those held back stand out as thorns: once more, and the silhouette still ends where it did.
+        high = max(v.co.y for v in bm.verts)
+        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=0.5,
+                              use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        low = min(v.co.y for v in bm.verts)
+        tall = max(max(v.co.y for v in bm.verts) - low, 1e-6)
+        for v in bm.verts:
+            v.co.y = low + (v.co.y - low) * (high - low) / tall
+        bm.normal_update()
+        bevel, rounded = False, True
+        COUNTS["rounded"] += 1
     widest, share = (WORN_WIDEST, WORN_SHARE) if worn else (WIDEST, SHARE)
+    if not loose:
+        widest, share = widest * COURSE, share * COURSE
+    if bevel and size.min() >= THINNEST:
+        ball = min(widest, share * float(size.min()))
+        got = _rolled(points, np.asarray(faces), corners, ball, joints, True)
+        if not got:
+            stones = _stones(points, faces, True)
+            # A few faces by themselves are the flat lid of a stone: the stone is left open there, and not rounded.
+            if 1 < len(stones) <= MOST_STONES and all(len(mine) >= 8 or _flat(points[np.asarray(faces)[mine]]) for mine, _ in stones):
+                bm.free()
+                got = [[], [], []]
+                for mine, shared in stones:
+                    used, own = np.unique(np.asarray(faces)[mine], return_inverse=True)
+                    row = soften_part(points[used], own.reshape(-1, 3), corners[mine], bevel, False, worn, loose, False,
+                                      () if worn else shared)
+                    for all_, its in zip(got, row):
+                        all_ += its
+                return tuple(got)
+            stones = _stones(points, faces)
+            got = [[], [], []] if 1 < len(stones) <= MOST_STONES else None
+            for mine, joints in stones if got else ():
+                used, own = np.unique(np.asarray(faces)[mine], return_inverse=True)
+                one = points[used]
+                wide = min(widest, share * float(np.ptp(one, axis=0).min()), ball)
+                row = _rolled(one, own.reshape(-1, 3), corners[mine], wide * (1.0 if loose and worn else COURSE),
+                              joints) if wide > LEAST else None
+                if not row:
+                    got = None
+                    break
+                for all_, its in zip(got, row):
+                    all_ += its
+        if got:
+            bm.free()
+            COUNTS["rolled"] += 1
+            return tuple(got)
     narrow = 0.0 if bevel else min(widest, share * float(size.min()))  # how wide its bevels are, or its builder's
     if bevel and size.min() >= THINNEST:
         old = _Solid(bm)
-        cut, left = min(widest, share * float(size.min())), []  # `left`: places whose edges stay as they are
-        for again in range(8):
-            new, layers = _made(points, faces, corners)
-            _join_flat(new, layers)
-            sharp = []
-            for edge in new.edges:
-                turn = _meet(edge)
-                if (turn is not None and turn < SHARP and edge.is_convex and edge.calc_length() > (1.8 if worn else 2.5) * cut
-                        and not any(_reach(edge, at) < 2.0 * cut for at in left)):
-                    sharp.append(edge)
-            if not sharp:
-                new.free()
-                COUNTS["given up"] += bool(left)
+        cut = min(widest, share * float(size.min()))
+        base, _ = _made(points, faces, corners)
+        base.edges.layers.float.new("bevel_weight_edge")  # first of all: a new layer makes every edge held so far void
+        _join_flat(base, carried_of(base, corners))
+        base.edges.index_update()
+        widths, ends = {}, {}
+        for edge in base.edges:
+            turn = _meet(edge)
+            if turn is not None and turn < (WORN_SHARP if worn else SHARP) and edge.is_convex:
+                wide = min(cut, _room(edge))
+                if wide > LEAST:
+                    widths[edge.index], ends[edge.index] = wide, edge
+        for again in range(9):
+            if not widths:
+                COUNTS["given up"] += again > 0
                 break
-            bmesh.ops.bevel(new, geom=sharp, offset=cut, offset_type="OFFSET", segments=2 if worn else 1, profile=0.5, affect="EDGES",
-                            clamp_overlap=True, loop_slide=True)
-            bmesh.ops.dissolve_degenerate(new, dist=1e-4, edges=new.edges[:])
-            new.normal_update()
+            new = _bevelled(base, widths, cut, 3 if worn else 2)
             wrong = _wrong(old, _Solid(new), cut)
             if not wrong:
                 bm.free()
-                bm, carried, narrow = new, layers, cut
-                COUNTS["in places"] += bool(left)
+                bm, carried, narrow = new, carried_of(new, corners), cut  # its builder's own bevels are as wide
+                COUNTS["in places"] += again > 0
                 break
             new.free()
-            if again == 0:
-                cut *= 0.5  # a narrower one may fit everywhere
-            else:
-                left += wrong
+            tight = [i for i, edge in ends.items() if i in widths and any(_reach(edge, at) < 1.2 * widths[i] + 0.1 * cut for at in wrong)]
+            for i in tight or list(widths):
+                widths[i] *= 0.5
+                if widths[i] < LEAST:
+                    del widths[i]
         else:
             COUNTS["given up"] += 1
+        base.free()
         COUNTS["parts"] += 1
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
     bm.normal_update()
@@ -347,64 +741,74 @@ def soften_part(points, faces, corners, bevel, rounded=False, worn=False, loose=
     return out_p, out_n, out_c
 
 
-def _near(triangles):
-    """Which of these triangles, at their full size, share a corner: lists of their numbers."""
-    corner, owner = {}, list(range(len(triangles)))
+def _snow(stones):
+    """Snow on what looks up of `stones`, [places, normals] each, three rows to a triangle: thin at its edge, deeper where
+    the stone is level. The same pair."""
+    at = np.concatenate([p for p, _ in stones]).reshape(-1, 3, 3).astype(float)
+    light = np.concatenate([n for _, n in stones]).reshape(-1, 3, 3).astype(float)
+    turned = np.cross(at[:, 1] - at[:, 0], at[:, 2] - at[:, 0])
+    size = np.linalg.norm(turned, axis=1)
+    keep = (size > 1e-7) & (turned[:, 1] > 0.3 * size)
+    # Cut where the light says it is too steep, not along the triangles: the edge of the snow is a line, not a row of teeth.
+    held, lit = [], []
+    for tri, ways in zip(at[keep], light[keep]):
+        up = ways[:, 1] - SNOW_UP
+        ring = []
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            if up[a] >= 0.0:
+                ring.append((tri[a], ways[a]))
+            if (up[a] >= 0.0) != (up[b] >= 0.0):
+                k = up[a] / (up[a] - up[b])
+                ring.append((tri[a] + (tri[b] - tri[a]) * k, ways[a] + (ways[b] - ways[a]) * k))
+        for k in range(1, len(ring) - 1):
+            held += [ring[0][0], ring[k][0], ring[k + 1][0]]
+            lit += [ring[0][1], ring[k][1], ring[k + 1][1]]
+    if not held:
+        return np.zeros((0, 3)), np.zeros((0, 3))
+    at, light = np.array(held).reshape(-1, 3, 3), np.array(lit).reshape(-1, 3, 3)
+    _, same = np.unique(np.round(at.reshape(-1, 3) * 1e3).astype(np.int64), axis=0, return_inverse=True)
+    corner = same.ravel().reshape(-1, 3)
+    edges = np.sort(np.concatenate([corner[:, [0, 1]], corner[:, [1, 2]], corner[:, [2, 0]]]), axis=1)
+    edge, often = np.unique(edges, axis=0, return_counts=True)
+    level = np.zeros((corner.max() + 1, 3))
+    np.add.at(level, corner.ravel(), light.reshape(-1, 3))
+    level /= np.maximum(np.linalg.norm(level, axis=1), 1e-9)[:, None]
+    deep = np.clip((level[:, 1] - SNOW_UP) / (0.97 - SNOW_UP), 0.0, 1.0)
+    deep[edge[often == 1].ravel()] = 0.0
+    lift = SNOW_EDGE + (SNOW_DEEP - SNOW_EDGE) * deep[corner.ravel()]
+    out = at.reshape(-1, 3).copy()
+    out[:, 1] += lift
+    return out, level[corner.ravel()]
 
-    def find(i):
-        while owner[i] != i:
-            owner[i] = owner[owner[i]]
-            i = owner[i]
-        return i
 
-    for i, tri in enumerate(triangles):
-        middle = tri.mean(axis=0)
-        for at in middle + (tri - middle) / SNOW_SHRUNK:
-            own = np.round(at / 0.012).astype(int)
-            for step in np.ndindex(2, 2, 2):
-                key = tuple(own + np.array(step))
-                if key in corner:
-                    owner[find(i)] = find(corner[key])
-                corner[key] = i
-    groups = {}
-    for i in range(len(triangles)):
-        groups.setdefault(find(i), []).append(i)
-    return list(groups.values())
-
-
-def _cap(points, corners):
-    """One cover of the loose triangles snow was laid in on a stone: no gaps, and an edge that slopes down. `points`: three
-    rows to a triangle."""
-    bm = bmesh.new()
-    for tri in points.reshape(-1, 3, 3):
-        middle = tri.mean(axis=0)
-        bm.faces.new([bm.verts.new(middle + (p - middle) / SNOW_SHRUNK) for p in tri])
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.012)
-    bm.normal_update()
-    bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts[:], edges=bm.edges[:], use_dissolve_boundaries=False)
-    size = np.ptp(points, axis=0)
-    wide = min(SNOW_SLOPE, 0.2 * float(min(size[0], size[2])))
-    if wide > 0.02:
-        bmesh.ops.inset_region(bm, faces=bm.faces[:], thickness=wide, use_boundary=True, use_even_offset=True)
-        for v in bm.verts:
-            if v.is_boundary:
-                v.co.y -= 0.6 * wide
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    bm.normal_update()
-    out_p, out_n = [], []
-    for face in bm.faces:
-        if face.normal.y < 0.0:
-            face.normal_flip()
-    bm.normal_update()
-    for face in bm.faces:
-        for v in face.verts:
-            turned = face.normal * 0.0
-            for other in v.link_faces:
-                turned = turned + other.normal * other.calc_area()
-            out_p.append(v.co[:])
-            out_n.append((turned if turned.length > 1e-9 else face.normal).normalized()[:])
-    bm.free()
-    return out_p, out_n, [corners.reshape(-1, corners.shape[-1])[0].tolist()] * len(out_p)
+def _icicles(points, index, stones):
+    """Icicles hang from an edge of a stone that is not where it was: each is moved to the stone, or goes where there is
+    none. `points`: of the surface, changed in place; returns the triangles that stay."""
+    _, same = np.unique(np.round(points * PLACE).astype(np.int64), axis=0, return_inverse=True)
+    faces = same.ravel()[index]
+    part = parts_of(faces, int(faces.max()) + 1)
+    spikes, stay = [], np.ones(len(index), bool)
+    for which in np.unique(part):
+        mine = np.flatnonzero(part == which)
+        rows = np.unique(index[mine])
+        y = points[rows, 1]
+        # Four sides that meet in one tip below (icicles() in frozen_blocks.py).
+        if len(mine) == 4 and len(np.unique(faces[mine])) == 5 and (y > y.max() - 1e-3).sum() == len(rows) - (y < y.max() - 0.1).sum():
+            spikes.append((mine, rows, points[rows[y > y.max() - 1e-3]].mean(axis=0)))
+    if not spikes:
+        return index
+    apart = np.ones(len(index), bool)
+    for mine, _, _ in spikes:
+        apart[mine] = False
+    solid = np.concatenate([np.asarray(s, float) for s in stones] + [points[index[apart]].reshape(-1, 3)]).reshape(-1, 3)
+    tree = BVHTree.FromPolygons(solid.tolist(), np.arange(len(solid)).reshape(-1, 3).tolist())
+    for mine, rows, top in spikes:
+        near, normal, _, far = tree.find_nearest(top.tolist())
+        if near is None or far > ICICLE_FAR:
+            stay[mine] = False
+        elif far > ICICLE_IN:
+            points[rows] += np.array(near[:]) - np.array(normal[:]) * ICICLE_IN - top
+    return index[stay]
 
 
 def _stacked(boxes):
@@ -423,22 +827,23 @@ def _stacked(boxes):
     return found
 
 
-def soften_surface(doc, chunk, prim, bevel, rounded=False, worn=False, snow=False, snowed=False):
-    """The new arrays of a surface: {attribute: values}, index."""
+def soften_surface(doc, chunk, prim, bevel, rounded=False, worn=False, snow=(), lumps=False, eaten=False, made=None):
+    """The new arrays of a surface: {attribute: values}, index. `snow`: the stones it lies on, for a surface of snow;
+    `made`: its places and triangles, where they are not those of the file any more."""
     names = [n for n in prim["attributes"] if n not in ("POSITION", "NORMAL")]
     got = {n: values(doc, chunk, prim["attributes"][n]) for n in names}
-    points = values(doc, chunk, prim["attributes"]["POSITION"])
-    index = values(doc, chunk, prim["indices"])[:, 0].astype(np.int64).reshape(-1, 3)
+    points, index = made or (values(doc, chunk, prim["attributes"]["POSITION"]),
+                             values(doc, chunk, prim["indices"])[:, 0].astype(np.int64).reshape(-1, 3))
     extra = [got[n] / (np.iinfo(got[n].dtype).max if got[n].dtype != np.float32 else 1.0) for n in names]
     extra = np.concatenate(extra + [np.zeros((len(points), 0))], axis=1)
     _, first, same = np.unique(np.round(points * PLACE).astype(np.int64), axis=0, return_index=True, return_inverse=True)
     same = same.ravel()
     faces = same[index]
     part = parts_of(faces, len(first))
-    p, n, c, loose = [], [], [], {}
+    p, n, c, loose = [], [], [], []
     light = values(doc, chunk, prim["attributes"]["NORMAL"])
     stacked = set()
-    if worn and not snowed:
+    if worn:
         every = np.unique(part)
         boxes = [points[index[part == which].ravel()] for which in every]
         stacked = {every[i] for i in _stacked([(b.min(axis=0), b.max(axis=0)) for b in boxes])}
@@ -447,8 +852,7 @@ def soften_surface(doc, chunk, prim, bevel, rounded=False, worn=False, snow=Fals
         if snow:
             row = index[mine].ravel()
             if len(mine) == 1:
-                # Snow on one stone: triangles that lie within reach of each other.
-                loose[int(mine[0])] = row
+                loose += row.tolist()
             else:
                 p += points[row].tolist()
                 n += light[row].tolist()
@@ -456,26 +860,38 @@ def soften_surface(doc, chunk, prim, bevel, rounded=False, worn=False, snow=Fals
             continue
         used, local = np.unique(faces[mine], return_inverse=True)
         a, b, d = soften_part(points[first[used]], local.reshape(-1, 3).tolist(), extra[index[mine]], bevel, rounded, worn,
-                              not snowed and which not in stacked)
+                              which not in stacked, lumps, (), eaten)
         p += a
         n += b
         c += d
-    for group in _near([points[row] for row in loose.values()]):
-        rows = np.concatenate([list(loose.values())[i] for i in group])
-        a, b, d = _cap(points[rows], extra[rows])
-        p += a
-        n += b
-        c += d
+    if loose:
+        a, b = _snow(snow)
+        p += a.tolist()
+        n += b.tolist()
+        c += [extra[loose[0]].tolist()] * len(a)
     flat = np.concatenate([np.array(p, np.float32), np.array(n, np.float32), np.array(c, np.float32).reshape(len(p), -1)], axis=1)
-    _, first, same = np.unique(np.round(flat * 1e5).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    # As close as the game keeps them itself: what differs by less is one corner.
+    fine = np.array([1e4] * 3 + [250.0] * 3 + [w for name in names for w in
+                    [2e4 if name.startswith("TEXCOORD") else 128.0] * got[name].shape[1]])
+    _, first, same = np.unique(np.round(flat * fine).astype(np.int64), axis=0, return_index=True, return_inverse=True)
     flat, out, at = flat[first], {"POSITION": None, "NORMAL": None}, 6
     out["POSITION"], out["NORMAL"] = flat[:, :3], flat[:, 3:6]
     for name in names:
         kind, width = got[name].dtype, got[name].shape[1]
         own = flat[:, at:at + width]
+        if name.startswith("COLOR") and kind == np.float32 and not len(own[(own < 0.0) | (own > 1.0)]):
+            kind = np.uint8  # four times smaller, and all the game keeps
         out[name] = own if kind == np.float32 else np.round(np.clip(own, 0.0, 1.0) * np.iinfo(kind).max).astype(kind)
         at += width
     return out, same.ravel()
+
+
+def _keep(fresh, prim, out, index):
+    """Notes the new arrays of a surface by the numbers of their accessors; how many triangles it has."""
+    for key, got in out.items():
+        fresh[prim["attributes"][key]] = got
+    fresh[prim["indices"]] = index.astype(np.uint32 if index.max() > 65534 else np.uint16)[:, None]
+    return len(index) // 3
 
 
 def soften(path, normals_only=False, again=False):
@@ -487,23 +903,41 @@ def soften(path, normals_only=False, again=False):
     if doc.get("skins") or doc.get("images") or os.path.exists(path[:-4] + ".vat"):
         return None
     fresh, before, after = {}, 0, 0  # number of an accessor -> its new values
-    snowed = any(m["name"].startswith("snow") for m in doc.get("materials", []))
+    stones, late = [], []  # what snow lies on and ice hangs from, as it is now; what waits for it. Props and decor apart
     for mesh in doc.get("meshes", []):
         for prim in mesh["primitives"]:
             count = doc["accessors"][prim["indices"]]["count"] // 3
             before += count
             name = re.sub(r"\.\d+$", "", doc["materials"][prim["material"]]["name"]) if "material" in prim else ""
-            snow = name == "snow" and not normals_only
-            if LEFT.match(name) and not snow or prim.get("targets") or prim.get("mode", 4) != 4:
+            plain = not prim.get("targets") and prim.get("mode", 4) == 4
+            if name in ("snow", "ice") and plain and not normals_only:
+                late.append((name, prim))
+                continue
+            if LEFT.match(name) or not plain:
                 after += count
+                if plain and not name.startswith(("eye", "shade")):
+                    row = values(doc, chunk, prim["indices"])[:, 0].astype(np.int64)
+                    stones.append([values(doc, chunk, prim["attributes"][key])[row] for key in ("POSITION", "NORMAL")] + [name])
                 continue
             rounded = not normals_only and bool(ROUND.match(name) or name == "cave" and ROUND_STONE.search("/" + path))
             out, index = soften_surface(doc, chunk, prim, not (normals_only or THIN.match(name)), rounded, bool(WORN.match(name)),
-                                        snow, snowed)
-            after += len(index) // 3
-            for key, got in out.items():
-                fresh[prim["attributes"][key]] = got
-            fresh[prim["indices"]] = index.astype(np.uint32 if len(out["POSITION"]) > 65535 else np.uint16)[:, None]
+                                        (), bool(LUMPS.match(name)), bool(EATEN.search("/" + path)))
+            stones.append([out["POSITION"][index], out["NORMAL"][index], name])
+            after += _keep(fresh, prim, out, index)
+    for name, prim in sorted(late, key=lambda one: one[0]):  # ice first: nothing of it is under snow
+        bare = [s[:2] for s in stones if not s[2].startswith("tree_")]
+        if name == "ice":
+            places = values(doc, chunk, prim["attributes"]["POSITION"]).copy()
+            index = values(doc, chunk, prim["indices"])[:, 0].astype(np.int64).reshape(-1, 3)
+            index = _icicles(places, index, [s[0] for s in stones])
+            # Where no icicle is left a surface still has a triangle, of no size.
+            out, index = soften_surface(doc, chunk, prim, True, made=(places, index)) if len(index) else ({}, np.zeros(3, np.int64))
+        elif bare:
+            out, index = soften_surface(doc, chunk, prim, False, snow=bare)
+        else:
+            after += doc["accessors"][prim["indices"]]["count"] // 3
+            continue
+        after += _keep(fresh, prim, out, index)
     if not fresh:
         return None
     # The file again from its accessors, one view for each.
@@ -516,6 +950,8 @@ def soften(path, normals_only=False, again=False):
         else:
             a["count"] = len(got)
             a["componentType"] = {v: k for k, v in KINDS.items()}[got.dtype.type]
+            if got.dtype == np.uint8:
+                a["normalized"] = True
             if "min" in a:
                 a["min"], a["max"] = got.min(axis=0).tolist(), got.max(axis=0).tolist()
         a.pop("byteOffset", None)
