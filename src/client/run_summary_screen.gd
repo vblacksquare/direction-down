@@ -591,7 +591,16 @@ func _add_name_and_numbers(box: VBoxContainer, entry: Dictionary, own: bool) -> 
 		of_hero.name = "Hero"
 		of_hero.text = Describe.label(hero.name_key, hero.id).to_upper()
 		of_hero.clip_text = true
-		box.add_child(of_hero)
+		of_hero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var portrait := HudStyle.portrait(hero, 26.0 if _crowded else 40.0)
+		if portrait:
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 8)
+			line.add_child(portrait)
+			line.add_child(of_hero)
+			box.add_child(line)
+		else:
+			box.add_child(of_hero)
 
 	var grid := GridContainer.new()
 	grid.columns = 2

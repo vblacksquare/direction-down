@@ -65,6 +65,10 @@ func _run() -> void:
 	(select._cards[first] as Button).pressed.emit()
 	_check("... and the other one", Net.arg("character"), first)
 
+	for id: String in select._ids:
+		_check("%s has a portrait on the card" % id, (select._cards[id] as Button).has_node("Portrait"), true)
+	_check("a hero without a picture has none", HudStyle.portrait(CharacterDef.new({"id": "nobody"}, "core"), 60.0), null)
+
 	var before := menu.stage.yaw()
 	_drag(select, 120.0)
 	_check("dragging right turns the hero right", menu.stage.yaw() > before + 0.5, true)

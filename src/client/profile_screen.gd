@@ -124,6 +124,7 @@ func _characters(data: Dictionary) -> void:
 	var grid := _grid(body)
 	grid.name = "Heroes"
 	grid.columns = 3
+	grid.add_theme_constant_override("v_separation", 4)
 	var ids: Array = Content.characters.keys().filter(func(id: String) -> bool:
 		return (Content.characters[id] as CharacterDef).selectable or data.characters.has(id))
 	# One of a mod that is gone keeps its line.
@@ -140,7 +141,15 @@ func _characters(data: Dictionary) -> void:
 		var counts: Dictionary = data.characters.get(id, {"runs": 0, "wins": 0})
 		var hero := HudStyle.label(17, 600, UiStyle.bone)
 		hero.text = Describe.label(def.name_key, id) if def else id
-		grid.add_child(hero)
+		var portrait := HudStyle.portrait(def, 32.0)
+		if portrait:
+			var who := HBoxContainer.new()
+			who.add_theme_constant_override("separation", 8)
+			who.add_child(portrait)
+			who.add_child(hero)
+			grid.add_child(who)
+		else:
+			grid.add_child(hero)
 		var bar := Share.new(def.color if def else UiStyle.spirit, float(counts.runs) / most, float(counts.wins) / most)
 		grid.add_child(bar)
 		var told := HudStyle.label(14, 400, UiStyle.text_dim)
